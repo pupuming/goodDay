@@ -1,0 +1,10 @@
+<view class="page-shell settings-page {{themeClass}}" style="padding-top:{{topInset}}px">
+  <view class="settings-brand"><text class="back-link" bindtap="goBack">‹</text><view><text class="wordmark">拾光</text><text class="settings-caption">把共同经历，认真收好</text></view></view>
+  <view class="settings-profile"><view class="profile-avatar">{{user.name[0]}}</view><view><text class="profile-name">{{user.name}}</text><text class="profile-subtitle">个人与偏好</text></view></view>
+  <view class="settings-group">
+    <view class="settings-row"><view><text class="settings-title">深色模式</text><text class="settings-detail">为夜晚换一套柔和底色</text></view><switch checked="{{darkMode}}" color="#cf3d6a" bindchange="toggleDarkMode"/></view>
+    <view class="settings-row" bindtap="openCompanions"><view><text class="settings-title">我的搭子</text><text class="settings-detail">查看一起记录的人</text></view><text class="settings-arrow">›</text></view>
+    <view class="settings-row" bindtap="showAbout"><view><text class="settings-title">关于拾光</text><text class="settings-detail">本地演示与隐私说明</text></view><text class="settings-arrow">›</text></view>
+  </view>
+  <text class="settings-footnote">每段相聚，都是只属于你们的共同记忆。</text>
+</view>

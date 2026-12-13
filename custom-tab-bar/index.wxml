@@ -1,0 +1,7 @@
+<view class="tabbar {{themeClass}}">
+  <view class="tab {{selected === 0 ? 'selected' : ''}}" data-index="0" bindtap="switchTab"><text class="icon home-icon">⌂</text><text>拾光</text></view>
+  <view class="tab {{selected === 1 ? 'selected' : ''}}" data-index="1" bindtap="switchTab"><text class="icon">◷</text><text>时间线</text></view>
+  <view class="create-tab" bindtap="createEvent">＋</view>
+  <view class="tab {{selected === 2 ? 'selected' : ''}}" data-index="2" bindtap="switchTab"><text class="icon">◎</text><text>见面中</text></view>
+  <view class="tab {{selected === 3 ? 'selected' : ''}}" data-index="3" bindtap="switchTab"><text class="icon">▦</text><text>记忆</text></view>
+</view>

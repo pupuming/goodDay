@@ -1,0 +1,19 @@
+<view class="page-shell memories-page {{themeClass}}" style="padding-top:{{topInset}}px">
+  <view class="memory-header"><view><text class="eyebrow">MEMORY ARCHIVE</text><text class="page-heading">专属记忆</text></view><text class="filter-button" bindtap="toggleFilter">{{selectedCompanion || '全部搭子'}}　⌄</text></view>
+  <view wx:if="{{activeMemory}}" class="memory-context"><text class="memory-name">{{activeMemory.title}}</text><text class="memory-date">{{activeMemory.dateRange}}　·　和{{activeMemory.companionNames || '重要的人'}}</text></view>
+  <view class="map-wrap">
+    <map class="map" latitude="{{center.latitude}}" longitude="{{center.longitude}}" scale="{{scale}}" markers="{{markers}}" polyline="{{polylines}}" show-location="{{false}}" enable-scroll="{{true}}" enable-zoom="{{true}}" bindmarkertap="openMarker" bindcallouttap="openMarker">
+      <cover-view class="map-badge">{{activeMemory ? activeMemory.title : '每段相聚，都有自己的坐标'}}</cover-view>
+      <cover-view class="map-zoom" bindtap="zoomIn">＋</cover-view><cover-view class="map-zoom zoom-out" bindtap="zoomOut">−</cover-view>
+      <cover-view class="map-legend"><cover-view class="legend-line"></cover-view>{{activeMemory ? activeMemory.places.length + '个记忆地点' : '共同走过的路线'}}</cover-view>
+    </map>
+  </view>
+  <view wx:if="{{activeMemory}}" class="place-strip"><view wx:for="{{activeMemory.places}}" wx:key="*this" class="place-chip {{selectedPlaceIndex === index ? 'selected' : ''}}" data-index="{{index}}" bindtap="selectPlace">{{item}}</view></view>
+  <view wx:if="{{activeMemory}}" class="reflection-card"><text class="reflection-label">这段相聚</text><text class="reflection-quote">“大漠、落日、风沙，还有最合拍的我们。下一次还要一起走遍远方。”</text><text class="reflection-author">— 林林</text><text class="reflection-link" bindtap="openMemoryTimeline">打开完整时间线　↗</text></view>
+  <view class="section-title-row"><view><text class="section-title">回忆照片墙</text><text class="section-meta">点击照片查看大图</text></view><text class="text-link" bindtap="newEvent">＋ 下一次相聚</text></view>
+  <view class="photo-grid"><image wx:for="{{memoryPhotos}}" wx:key="index" class="memory-photo" src="{{item.src}}" mode="aspectFill" data-index="{{index}}" bindtap="previewMemoryPhoto" /></view>
+  <view class="section-title-row trips-heading"><view><text class="section-title">地图上的相聚</text><text class="section-meta">{{filteredMemories.length}} 段记忆</text></view></view>
+  <view class="memory-list-card" wx:for="{{filteredMemories}}" wx:key="id" data-id="{{item.id}}" bindtap="openMemory"><image src="{{item.photos[0].src || '/assets/travel/desert-dunes.jpg'}}" mode="aspectFill"/><view class="memory-info"><text class="memory-title">{{item.title}}</text><text class="memory-meta">{{item.companionNames}} · {{item.dateRange}}</text><text class="memory-route">{{item.placesLabel}}</text></view><text class="memory-arrow">›</text></view>
+  <view class="empty-map" wx:if="{{filteredMemories.length === 0}}"><text>路线还在等第一段故事</text><button class="small-button" bindtap="newEvent">创建一场相聚</button></view>
+  <view class="tabbar-spacer"></view>
+</view>

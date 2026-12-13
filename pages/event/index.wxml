@@ -1,0 +1,28 @@
+<view class="page-shell event-page {{themeClass}}" style="padding-top:{{topInset}}px">
+  <view class="event-topbar"><view><text class="eyebrow">{{phaseCaption}} · {{countdownText}}</text><text class="page-heading">{{event.title || '共同时间线'}}</text></view><button class="more-button" wx:if="{{isCreator}}" bindtap="editEvent">编辑</button></view>
+  <view class="event-cover" bindtap="openDuring">
+    <image src="{{event.coverImage || '/assets/travel/travel-hero.jpg'}}" mode="aspectFill"/>
+    <view class="cover-scrim"></view>
+    <view class="cover-caption"><text class="cover-title">{{event.subtitle || event.title}}</text><text>{{memberNames}}　·　{{eventRange}}</text><text class="cover-route">{{routeLabel}}</text></view>
+    <text class="cover-action">见面中　↗</text>
+  </view>
+  <view class="phase-tabs"><view wx:for="{{phases}}" wx:key="key" class="phase-tab {{selectedPhase === item.key ? 'active' : ''}}" data-phase="{{item.key}}" bindtap="selectPhase">{{item.label}}</view></view>
+  <view class="timeline-head"><view><text class="timeline-title">{{selectedPhase === 'before' ? '共同期待' : selectedPhase === 'during' ? '现场足迹' : '相聚回味'}}</text><text class="privacy-label">仅成员可见</text></view><text class="list-link" bindtap="openDuring">见面中　›</text></view>
+  <view class="empty-state" wx:if="{{filteredMoments.length === 0}}"><text class="empty-title">这一段还没有记录</text><text class="empty-copy">把准备、心情或当下看到的风景留在这里。</text></view>
+  <view class="feed-list">
+    <view wx:for="{{filteredMoments}}" wx:key="id" class="feed-post">
+      <view class="post-header">
+        <view class="post-avatar-ring"><text class="post-avatar">{{item.authorName[0]}}</text></view>
+        <view class="post-author"><text>{{item.authorName}}</text><text class="post-location" wx:if="{{item.locationName}}">⌖ {{item.locationName}}</text></view>
+        <text class="time">{{item.timeLabel}}</text><text class="moment-menu" wx:if="{{item.canEdit}}" data-id="{{item.id}}" bindtap="manageMoment">···</text>
+      </view>
+      <view class="post-image-wrap" wx:if="{{item.images.length}}"><image wx:for="{{item.images}}" wx:for-item="photo" wx:key="*this" class="post-image" src="{{photo}}" mode="aspectFill" bindtap="previewImage" data-current="{{photo}}" data-moment="{{item.id}}" /></view>
+      <view class="post-actions"><text class="heart-action {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}}　{{item.likeCount}}</text><text class="comment-action" data-id="{{item.id}}" bindtap="addComment">◯　{{item.commentCount}}</text><text class="mood-tag" wx:if="{{item.mood}}">{{item.mood}}</text></view>
+      <text class="post-copy" wx:if="{{item.text}}"><text class="copy-author">{{item.authorName}}</text>　{{item.text}}</text>
+      <view wx:if="{{item.comments.length}}" class="comment-preview" data-id="{{item.id}}" bindtap="addComment">{{item.comments[item.comments.length - 1].authorName}}：{{item.comments[item.comments.length - 1].text}}</view>
+    </view>
+  </view>
+  <view class="composer" wx:if="{{composerOpen}}"><view class="composer-heading"><text>{{editingMomentId ? '编辑动态' : '记下一刻'}}</text><text class="composer-close" bindtap="cancelComposer">×</text></view><textarea class="composer-input" placeholder="写下这一刻…" maxlength="500" value="{{draftText}}" bindinput="onDraftInput" auto-height /><view class="composer-options"><view class="moods"><text wx:for="{{moods}}" wx:key="*this" class="mood-option {{selectedMood === item ? 'chosen' : ''}}" data-mood="{{item}}" bindtap="selectMood">{{item}}</text></view><view class="composer-actions"><button class="photo-button" bindtap="choosePhotos">＋ 照片</button><button class="publish-button" loading="{{submitting}}" disabled="{{submitting}}" bindtap="publishMoment">发布</button></view></view><picker wx:if="{{stopOptions.length}}" mode="selector" range="{{stopOptions}}" bindchange="selectStop"><view class="stop-picker">⌖　{{selectedStopName || '关联地点'}}</view></picker><view class="image-preview" wx:if="{{draftImages.length}}"><image wx:for="{{draftImages}}" wx:key="*this" src="{{item}}" mode="aspectFill" /><text class="clear-photos" bindtap="clearPhotos">清除</text></view></view>
+  <view class="record-button" bindtap="openComposer">＋　{{recordAction}}</view>
+  <view class="tabbar-spacer"></view>
+</view>

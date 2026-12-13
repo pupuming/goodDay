@@ -1,0 +1,37 @@
+{
+  "pages": [
+    "pages/home/index",
+    "pages/event/index",
+    "pages/during/index",
+    "pages/event-form/index",
+    "pages/memories/index",
+    "pages/event-list/index",
+    "pages/companions/index",
+    "pages/settings/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "拾光",
+    "navigationStyle": "custom",
+    "navigationBarBackgroundColor": "#fafafa",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#fafafa",
+    "backgroundTextStyle": "light"
+  },
+  "tabBar": {
+    "custom": true,
+    "color": "#777777",
+    "selectedColor": "#cf3d6a",
+    "backgroundColor": "#fafafa",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/home/index", "text": "拾光" },
+      { "pagePath": "pages/event/index", "text": "时间线" },
+      { "pagePath": "pages/during/index", "text": "见面中" },
+      { "pagePath": "pages/memories/index", "text": "记忆" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents",
+  "requiredPrivateInfos": ["chooseLocation"]
+}

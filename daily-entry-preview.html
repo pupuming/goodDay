@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>拾光 · 每日进入动画预览</title>
+  <style>
+    :root{--ink:#473731;--muted:#9a877d;--coral:#c97661;--paper:#f5efe7;--cream:#fffaf3;--line:#eadfd3;--sage:#88947e}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 17% 12%,#fffdf7 0,transparent 34%),radial-gradient(ellipse at 88% 78%,#ead8c8 0,transparent 27%),#f4eee6;color:var(--ink);font-family:"PingFang SC","Noto Sans CJK SC",system-ui,sans-serif}.page{max-width:1120px;margin:0 auto;padding:34px 28px 54px}.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}.brand{display:flex;align-items:center;gap:11px;font:24px Georgia,"Songti SC",serif;letter-spacing:.08em}.mark{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#d9917d;color:white;font-size:19px}.top-note{font-size:11px;color:#a38f82;letter-spacing:.16em}.intro{display:flex;align-items:end;justify-content:space-between;gap:28px;margin-bottom:25px}.eyebrow{font-size:11px;letter-spacing:.23em;color:#b87564}.intro h1{margin:8px 0 7px;font:500 clamp(25px,3vw,36px)/1.25 Georgia,"Songti SC",serif}.intro p{max-width:590px;margin:0;color:#8e7c72;font-size:13px;line-height:1.8}.switcher{display:flex;gap:6px;padding:5px;border:1px solid #e9ddd0;border-radius:999px;background:#fffaf4}.switcher button{padding:10px 15px;border:0;border-radius:999px;background:transparent;color:#947f73;font:12px inherit;cursor:pointer;white-space:nowrap}.switcher button.active{background:#d17f69;color:#fff8ef;box-shadow:0 5px 15px #b9725e35}.stage{position:relative;display:grid;place-items:center;min-height:720px;overflow:hidden;border:1px solid #ede3d7;border-radius:32px;background:linear-gradient(135deg,#fbf7f0,#efe3d7);box-shadow:0 24px 70px #57423213}.stage:before,.stage:after{content:"";position:absolute;border:1px solid #d9c8b780;border-radius:50%;width:550px;height:550px;left:-320px;bottom:-370px;box-shadow:0 0 0 22px #fff3,0 0 0 44px #fff2}.stage:after{width:370px;height:370px;left:auto;bottom:auto;right:-195px;top:-210px}.device{position:relative;width:345px;height:675px;padding:9px;border:1px solid #302421;background:#211a18;border-radius:43px;box-shadow:0 22px 55px #53382935;z-index:1}.screen{position:relative;height:100%;overflow:hidden;border-radius:35px;background:#fffaf3}.status{position:absolute;z-index:8;top:0;right:0;left:0;height:32px;padding:9px 19px 0;display:flex;justify-content:space-between;font-size:10px;font-weight:700;color:#59433a}.status span:last-child{letter-spacing:2px}.base{position:absolute;inset:0;padding:43px 20px 22px;transition:opacity .45s,transform .55s}.planned .base{background:linear-gradient(160deg,#fffaf2 0%,#f9ede3 100%)}.unplanned .base{background:linear-gradient(155deg,#fffaf2 0%,#f5eadc 100%)}.pagehead{display:flex;align-items:center;justify-content:space-between}.greeting{font:17px Georgia,"Songti SC",serif}.day{margin-top:4px;color:#a18d80;font-size:10px;letter-spacing:.04em}.avatar{display:grid;place-items:center;width:34px;height:34px;border:2px solid #fffaf3;border-radius:50%;background:#e4dfcf;color:#72806b;font-size:11px}.art{position:relative;height:228px;margin:22px -3px 0;overflow:hidden;border-radius:25px;background:linear-gradient(164deg,#f1cfbd 0%,#e8bfae 49%,#d8a795 100%);box-shadow:0 13px 32px #c17a6123}.art:before{content:"";position:absolute;right:-54px;top:-79px;width:230px;height:230px;border:1px solid #fff9;border-radius:50%;box-shadow:0 0 0 14px #fff2,0 0 0 30px #fff2}.art:after{content:"";position:absolute;inset:auto 0 0;height:92px;background:linear-gradient(0deg,#a86f60b8,transparent)}.sun{position:absolute;top:45px;right:54px;width:38px;height:38px;border-radius:50%;background:#fff2db;box-shadow:0 0 27px #fff5}.hill{position:absolute;bottom:19px;left:-23px;width:220px;height:86px;border-radius:55% 55% 0 0;background:#83907a;transform:rotate(-9deg)}.hill.two{bottom:1px;left:146px;width:218px;height:105px;background:#bd826d;transform:rotate(8deg)}.sea{position:absolute;right:0;bottom:0;left:0;height:53px;background:linear-gradient(#c9bca8,#a4a08a)}.glowline{position:absolute;z-index:1;right:46px;bottom:52px;left:46px;height:1px;background:#fff9}.figure{position:absolute;z-index:2;bottom:53px;width:25px;height:69px;transition:transform 1.2s cubic-bezier(.2,.8,.2,1)}.figure.left{left:33px}.figure.right{right:33px;transform:scaleX(-1)}.figure .face{position:absolute;left:8px;top:0;width:13px;height:13px;border-radius:50%;background:#8d5b4f}.figure .coat{position:absolute;top:14px;left:4px;width:21px;height:37px;border-radius:12px 12px 5px 5px;background:#fff5e7}.figure.right .coat{background:#cf8069}.figure .foot{position:absolute;top:45px;left:8px;width:4px;height:20px;border-radius:4px;background:#8d5b4f;transform:rotate(8deg)}.figure .foot.b{left:16px;transform:rotate(-8deg)}.wish{position:absolute;z-index:3;top:15px;left:17px;padding:7px 10px;border:1px solid #fff8;border-radius:99px;background:#fff4eb8a;color:#765248;font-size:9px;letter-spacing:.08em}.count{position:relative;z-index:2;margin:-11px 4px 0}.countlabel{font-size:10px;color:#936e61;letter-spacing:.08em}.days{display:flex;align-items:baseline;gap:7px;margin-top:1px;color:#563b34;font:62px/.96 Georgia,serif;letter-spacing:-.07em}.days small{font:11px system-ui;letter-spacing:0}.date{margin-top:5px;color:#896f65;font-size:10px}.message{margin-top:16px;color:#755d54;font:13px/1.7 Georgia,"Songti SC",serif}.journey{display:flex;justify-content:space-between;align-items:center;margin-top:11px;padding:9px 11px;border:1px solid #eddfd2;border-radius:14px;background:#fff9f0;color:#927d71;font-size:9px}.journey b{font-weight:500;color:#bd7968}.unplanned .art{height:286px;background:linear-gradient(160deg,#e4dfcc,#c9ceb9 57%,#b5bea7)}.unplanned .art:before{right:-15px;top:-90px;width:235px;height:235px;border-color:#fff8;box-shadow:0 0 0 16px #fff2,0 0 0 34px #fff1}.window{position:absolute;top:25px;left:50%;width:135px;height:145px;transform:translateX(-50%);border:7px solid #f7eee0;border-bottom:0;border-radius:70px 70px 0 0;background:linear-gradient(150deg,#d6e0db,#f7d9ba 65%,#e8c09d);box-shadow:0 0 0 1px #a8978160}.window:before,.window:after{content:"";position:absolute;background:#f5eee0}.window:before{top:0;bottom:0;left:50%;width:5px;transform:translateX(-50%)}.window:after{top:53%;right:0;left:0;height:5px}.windowlight{position:absolute;top:69px;left:50%;width:75px;height:75px;transform:translateX(-50%);border-radius:50%;background:#fff0c8;box-shadow:0 0 35px #fff4}.plant{position:absolute;bottom:7px;right:28px;width:64px;height:94px}.plant .pot{position:absolute;bottom:0;left:15px;width:38px;height:34px;background:#b88069;clip-path:polygon(8% 0,92% 0,80% 100%,20% 100%);border-radius:3px}.leaf{position:absolute;bottom:25px;left:29px;width:25px;height:59px;border-radius:100% 0 100% 0;background:#778872;transform:rotate(-30deg);transform-origin:bottom}.leaf.two{left:11px;height:49px;transform:rotate(-60deg);background:#9caa8e}.leaf.three{left:34px;height:45px;transform:rotate(21deg);background:#687c68}.mug{position:absolute;bottom:13px;left:29px;width:49px;height:39px;border-radius:5px 5px 14px 14px;background:#f4e9d7;box-shadow:0 5px 9px #766e5a30}.mug:after{content:"";position:absolute;right:-13px;top:8px;width:15px;height:16px;border:4px solid #f4e9d7;border-left:0;border-radius:0 11px 11px 0}.steam{position:absolute;bottom:55px;left:40px;width:8px;height:24px;border-left:1px solid #fff9;border-radius:50%;transform:rotate(-15deg)}.plantlabel{position:absolute;z-index:2;bottom:17px;left:18px;color:#fff5eb;font:10px Georgia,serif;letter-spacing:.14em}.unplanned .message{margin:22px 4px 0;font-size:16px;line-height:1.75;color:#66584c}.unplanned .submessage{margin:9px 4px 0;color:#978477;font-size:10px;line-height:1.7}.dots{position:absolute;left:50%;bottom:31px;display:flex;gap:7px;transform:translateX(-50%);z-index:3}.dots i{width:5px;height:5px;border-radius:50%;background:#bd9f8b65}.dots i.on{width:17px;border-radius:9px;background:#bf7968}.skip{position:absolute;z-index:5;right:19px;top:42px;border:0;background:transparent;color:#8f786c;font:10px system-ui;cursor:pointer}.skip:after{content:"";position:absolute;inset:-9px -8px}.bottom{position:absolute;z-index:2;right:20px;bottom:20px;left:20px;display:flex;justify-content:space-between;align-items:center;color:#b09a8b;font-size:9px}.bottom .brand-mini{font:12px Georgia,serif;letter-spacing:.08em}.explainer{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:20px}.note{padding:17px 19px;border:1px solid #ebdfd3;border-radius:19px;background:#fffaf4c9}.note strong{display:block;margin-bottom:6px;font:15px Georgia,"Songti SC",serif}.note p{margin:0;color:#8e7c72;font-size:11px;line-height:1.8}.note .tag{display:inline-block;margin-top:8px;color:#b87967;font-size:9px;letter-spacing:.08em}.footer{text-align:center;margin-top:16px;color:#a59083;font-size:10px}.footer kbd{padding:4px 8px;border:1px solid #e3d5c8;border-radius:7px;background:#fffaf3;color:#8b7568;font:10px system-ui}
+    .planned{padding:58px 24px 28px;background:linear-gradient(160deg,#fffaf2 0%,#f9ede3 100%);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}.planned::-webkit-scrollbar{display:none}
+    .planned-count{text-align:center}.planned-count .countlabel{font-size:13px;letter-spacing:.08em;color:#8f685c}.planned-count .days{justify-content:center;margin-top:10px;font-size:82px}.planned-count .days small{font-size:13px;color:#8d756a}.meeting-art{position:relative;height:250px;margin:18px -4px 0;overflow:hidden;border-radius:28px;background:radial-gradient(circle at 52% 34%,#fff5dc 0 12%,transparent 13%),linear-gradient(165deg,#f4d2c2,#e8b8a4 56%,#c98f7d);box-shadow:0 14px 34px #b8755b25}.meeting-art:before{content:"";position:absolute;inset:auto -30px -72px;height:155px;border-radius:50%;background:#87947f;transform:rotate(-4deg)}.meeting-art:after{content:"";position:absolute;right:-52px;bottom:-76px;width:235px;height:155px;border-radius:50%;background:#b87f6c;transform:rotate(9deg)}.meeting-line{position:absolute;z-index:1;left:31px;right:31px;bottom:70px;height:1px;background:#fff9}.planned .figure{bottom:70px;transition:left .3s ease,right .3s ease}.planned .figure.left{left:28px}.planned .figure.right{right:28px;transform:scaleX(-1)}.planned .figure .coat{background:#fff5e7}.planned .figure.right .coat{background:#c97863}.mood-panel{margin-top:22px;text-align:center}.mood-title{font:13px Georgia,"Songti SC",serif;color:#6f574e}.mood-options{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-top:13px}.mood-option{padding:11px 8px;border:1px solid #ead8cb;border-radius:999px;background:#fffaf4;color:#8a7166;font:12px inherit;cursor:pointer;transition:.2s}.mood-option.selected{border-color:#ca826d;background:#d78a73;color:#fffaf3;box-shadow:0 6px 15px #b96e5730}.mood-status{min-height:18px;margin-top:9px;color:#aa8a7c;font-size:9px}.preview-replay{margin-left:8px;padding:5px 9px;border:1px solid #dfcec1;border-radius:7px;background:#fffaf3;color:#8b7568;font:10px system-ui;cursor:pointer}.entered-home{position:absolute;inset:0;padding:56px 21px 28px;background:linear-gradient(160deg,#fffaf2,#f7ece2);animation:appear .35s both}.entered-home[hidden]{display:none}.home-greeting{font:19px Georgia,"Songti SC",serif}.home-date{margin-top:5px;color:#a18d80;font-size:10px}.home-count-card{position:relative;overflow:hidden;margin-top:22px;padding:19px;border-radius:23px;background:linear-gradient(145deg,#f1d0c1,#dfaa98);color:#573d38}.home-count-card:after{content:"";position:absolute;right:-50px;top:-60px;width:170px;height:170px;border:1px solid #fff9;border-radius:50%;box-shadow:0 0 0 14px #fff2,0 0 0 30px #fff2}.home-count-label{position:relative;z-index:1;font-size:11px}.home-count-number{position:relative;z-index:1;margin-top:7px;font:54px/.95 Georgia,serif}.home-count-number small{font:11px system-ui}.home-count-caption{position:relative;z-index:1;margin-top:6px;font-size:10px;color:#765a50}.home-section-title{margin:22px 0 10px;font:15px Georgia,"Songti SC",serif}.home-memory{padding:14px;border:1px solid #eee1d5;border-radius:16px;background:#fffdf8;color:#68534a;font-size:11px;line-height:1.7}.home-memory small{display:block;margin-top:7px;color:#a28e82;font-size:9px}.home-nav{position:absolute;right:0;bottom:0;left:0;display:flex;justify-content:space-around;padding:15px 8px 20px;border-top:1px solid #eee4d9;background:#fffaf3;color:#a1887a;font-size:9px}.home-nav span:first-child{color:#c47763}.entering-note{position:absolute;z-index:10;inset:0;display:grid;place-items:center;background:#fffaf3d9;color:#795d52;font:16px Georgia,"Songti SC",serif;opacity:0;pointer-events:none;transition:opacity .16s}.screen.entering .entering-note{opacity:1}
+    @keyframes appear{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}.screen.enter .base{animation:appear .75s both}
+    @media(max-width:700px){.page{padding:20px 14px 34px}.header{margin-bottom:15px}.intro{display:block;margin-bottom:15px}.intro p{font-size:11px}.switcher{display:inline-flex;margin-top:13px}.switcher button{padding:9px 13px}.stage{min-height:calc(100dvh - 270px);padding:22px 0;border-radius:25px}.device{width:min(345px,calc(100vw - 48px));height:min(675px,calc(100dvh - 305px));min-height:575px}.explainer{grid-template-columns:1fr;gap:9px;margin-top:13px}.note{padding:13px 15px}.top-note{font-size:9px}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="header"><div class="brand"><span class="mark">✦</span>拾光</div><div class="top-note">A GENTLE MOMENT, EVERY DAY</div></header>
+    <section class="intro"><div><div class="eyebrow">每日进入动画 · 视觉提案</div><h1>先被温柔接住，再走进今天。</h1><p>同一份视觉语言，根据用户是否有即将到来的相聚，呈现不同的每日开场。点击右侧切换查看，也可以按键盘 ← → 切换。</p></div><div class="switcher"><button class="active" data-mode="planned">有计划 · 等待相聚</button><button data-mode="unplanned">无计划 · 温柔陪伴</button></div></section>
+    <section class="stage"><div class="device"><div class="screen enter" id="screen">
+      <div class="status"><span>9:41</span><span>● ● ●　▰</span></div>
+      <button class="skip" id="skip" hidden>轻轻进入　›</button>
+      <section class="base planned" id="planned">
+        <div class="planned-count"><div class="countlabel">和阿禾见面倒计时</div><div class="days"><span id="days">20</span><small>天</small></div></div>
+        <div class="meeting-art" id="meetingArt"><div class="meeting-line"></div><div class="figure left" id="leftFigure"><i class="face"></i><i class="coat"></i><i class="foot"></i><i class="foot b"></i></div><div class="figure right" id="rightFigure"><i class="face"></i><i class="coat"></i><i class="foot"></i><i class="foot b"></i></div></div>
+        <div class="mood-panel"><div class="mood-title">今天想到这次见面，是什么心情？</div><div class="mood-options" id="moodOptions"><button class="mood-option" data-mood="开心">开心</button><button class="mood-option" data-mood="期待">期待</button><button class="mood-option" data-mood="着急">着急</button><button class="mood-option" data-mood="忙碌">忙碌</button></div><div class="mood-status" id="moodStatus"></div></div>
+      </section>
+      <section class="base unplanned" id="unplanned" hidden>
+        <div class="pagehead"><div><div class="greeting">早上好，林林</div><div class="day">12月12日 · 星期六</div></div><div class="avatar">林</div></div>
+        <div class="art"><div class="window"><div class="windowlight"></div></div><div class="plant"><div class="leaf"></div><div class="leaf two"></div><div class="leaf three"></div><div class="pot"></div></div><div class="mug"></div><div class="steam"></div><div class="plantlabel">A LITTLE PAUSE</div></div>
+        <div class="message">今天没有要赶去的地方，<br>也可以慢慢过。</div>
+        <div class="submessage">给自己一点空白，<br>想念会在合适的时候，长成下一场相见。</div>
+        <div class="dots"><i></i><i class="on"></i></div><div class="bottom"><span class="brand-mini">SHIGUANG</span><span>今天也值得被温柔对待</span></div>
+      </section>
+      <section class="entered-home" id="enteredHome" hidden>
+        <div class="home-greeting">早上好，林林</div><div class="home-date">12月12日 · 和阿禾的日常</div>
+        <div class="home-count-card"><div class="home-count-label">下一次见面还有</div><div class="home-count-number">20<small> 天</small></div><div class="home-count-caption">12月24日 · 杭州见</div></div>
+        <div class="home-section-title">最近的期待</div><div class="home-memory"><span id="homeMood">今天的心情已记下</span><small>和阿禾见面倒计时 · 今天</small></div>
+        <div class="home-section-title">慢慢靠近的日子</div><div class="home-memory">把冬天留给海，找一家能看见海的咖啡店。<small>查看共同动态　›</small></div>
+        <nav class="home-nav"><span>⌂　首页</span><span>◷　事件</span><span>♡　记忆</span><span>☻　我们</span></nav>
+      </section>
+      <div class="entering-note" id="enteringNote">今天的心情已记下，正在进入…</div>
+    </div></div></section>
+    <section class="explainer"><article class="note"><strong>有计划时</strong><p>暖色海边插画承载两人相向而行，倒计时成为主信息。文案表达“时间靠近，我们也靠近”，每日更新一条轻柔期待。</p><span class="tag">视觉焦点　倒计时 + 相遇</span></article><article class="note"><strong>没有计划时</strong><p>窗边晨光、绿植与热饮营造安静陪伴。不给用户制造“必须计划”的压力，让空档也成为值得享受的日常。</p><span class="tag">视觉焦点　晨光 + 被陪伴感</span></article></section>
+    <div class="footer">点击按钮即可预览两种进入状态　·　按 <kbd>←</kbd> <kbd>→</kbd> 快速切换 <button class="preview-replay" id="replay">重播靠近动画</button></div>
+  </main>
+  <script>
+    const screen = document.getElementById('screen')
+    const planned = document.getElementById('planned')
+    const unplanned = document.getElementById('unplanned')
+    const enteredHome = document.getElementById('enteredHome')
+    const enteringNote = document.getElementById('enteringNote')
+    const skipButton = document.getElementById('skip')
+    const buttons = [...document.querySelectorAll('[data-mode]')]
+    const moodButtons = [...document.querySelectorAll('[data-mood]')]
+    const moodStatus = document.getElementById('moodStatus')
+    const leftFigure = document.getElementById('leftFigure')
+    const rightFigure = document.getElementById('rightFigure')
+    const daysElement = document.getElementById('days')
+    const plan = { id: 'preview-plan-001', createdAt: new Date(2026, 11, 1), meetAt: new Date(2027, 0, 1) }
+    const previewToday = new Date(2026, 11, 12)
+    const allowedMoods = ['开心', '期待', '着急', '忙碌']
+    const dayMs = 24 * 60 * 60 * 1000
+    let mode = 'planned'
+
+    function localDateKey(date) {
+      const year = date.getFullYear()
+      const month = String(date.getMonth() + 1).padStart(2, '0')
+      const day = String(date.getDate()).padStart(2, '0')
+      return `${year}-${month}-${day}`
+    }
+
+    function planProgress(today = previewToday) {
+      const total = plan.meetAt - plan.createdAt
+      if (total <= 0) return 1
+      return Math.max(0, Math.min(1, (today - plan.createdAt) / total))
+    }
+
+    function countdownDays(today = previewToday) {
+      return Math.max(0, Math.ceil((plan.meetAt - today) / dayMs))
+    }
+
+    function targetOffset(progress = planProgress()) {
+      return Math.round(progress * 91)
+    }
+
+    function placeFigures(progress = planProgress()) {
+      const offset = targetOffset(progress)
+      leftFigure.style.left = `${28 + offset}px`
+      rightFigure.style.right = `${28 + offset}px`
+    }
+
+    function playApproach(force = false) {
+      const seenKey = `shiguang:entry-seen:${plan.id}`
+      const hasSeen = localStorage.getItem(seenKey) === '1'
+      const offset = targetOffset()
+      placeFigures()
+      if (hasSeen && !force) return
+      leftFigure.animate([{ left: '28px' }, { left: `${28 + offset}px` }], { duration: 1500, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' })
+      rightFigure.animate([{ right: '28px' }, { right: `${28 + offset}px` }], { duration: 1500, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' })
+      if (!force) localStorage.setItem(seenKey, '1')
+    }
+
+    function moodStorageKey() {
+      return `shiguang:mood:${plan.id}:${localDateKey(previewToday)}`
+    }
+
+    function readMood() {
+      try {
+        const record = JSON.parse(localStorage.getItem(moodStorageKey()) || 'null')
+        return record && allowedMoods.includes(record.mood) ? record : null
+      } catch (_) {
+        return null
+      }
+    }
+
+    function renderMood() {
+      const record = readMood()
+      moodButtons.forEach(button => button.classList.toggle('selected', button.dataset.mood === record?.mood))
+      moodStatus.textContent = record ? `今天已记下：${record.mood} · 可以随时修改` : '可以选择，也可以直接进入'
+    }
+
+    function saveMood(mood) {
+      if (!allowedMoods.includes(mood)) return
+      const record = { planId: plan.id, date: localDateKey(previewToday), mood, updatedAt: Date.now() }
+      localStorage.setItem(moodStorageKey(), JSON.stringify(record))
+      renderMood()
+      enterApp(mood)
+    }
+
+    function enterApp(mood = '') {
+      if (mood) document.getElementById('homeMood').textContent = `今天的心情：${mood}`
+      enteringNote.textContent = mood ? '心情已记下，正在进入…' : '正在进入拾光…'
+      screen.classList.add('entering')
+      window.setTimeout(() => {
+        planned.hidden = true
+        unplanned.hidden = true
+        skipButton.hidden = true
+        enteredHome.hidden = false
+        enteringNote.hidden = true
+        screen.classList.remove('entering')
+      }, 180)
+    }
+
+    function show(next) {
+      mode = next
+      enteredHome.hidden = true
+      enteringNote.hidden = true
+      skipButton.hidden = next !== 'unplanned'
+      planned.hidden = next !== 'planned'
+      unplanned.hidden = next !== 'unplanned'
+      buttons.forEach(button => button.classList.toggle('active', button.dataset.mode === next))
+      screen.classList.remove('enter')
+      void screen.offsetWidth
+      screen.classList.add('enter')
+      if (next === 'planned') { placeFigures(); renderMood() }
+    }
+
+    daysElement.textContent = countdownDays()
+    placeFigures()
+    renderMood()
+    playApproach()
+    buttons.forEach(button => button.addEventListener('click', () => show(button.dataset.mode)))
+    moodButtons.forEach(button => button.addEventListener('click', () => saveMood(button.dataset.mood)))
+    document.getElementById('replay').addEventListener('click', () => playApproach(true))
+    document.getElementById('skip').addEventListener('click', () => enterApp())
+    document.addEventListener('keydown', event => {
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') show(mode === 'planned' ? 'unplanned' : 'planned')
+    })
+  </script>
+</body>
+</html>

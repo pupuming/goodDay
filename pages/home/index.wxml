@@ -1,0 +1,78 @@
+<view wx:if="{{hasEvent}}" class="page-shell home-page {{themeClass}}" style="padding-top:{{topInset}}px">
+  <view class="home-header">
+    <view class="brand-row"><text class="wordmark">拾光</text><text class="date-label">{{monthLabel}} · 共同日常</text></view>
+    <button class="profile-button" bindtap="openSettings">{{userName[0]}}</button>
+  </view>
+
+  <view class="meet-countdown" bindtap="openEvent">
+    <text class="count-kicker">COUNTDOWN · {{eventBuddy}} {{event.title}}</text>
+    <view class="count-title-line"><text>距离见面还有</text><text class="count-days">{{eventPhase === 'before' ? countdown.days : eventPhase === 'during' ? '今天' : '已珍藏'}}</text><text wx:if="{{eventPhase === 'before'}}">天</text></view>
+    <text class="count-subtitle">{{eventDate}} · {{eventPlace}}相聚</text>
+    <view class="count-status-row">
+      <view class="status-person" bindtap="editOwnStatus">
+        <view class="story-ring"><view class="story-avatar">{{userName[0]}}</view></view>
+        <view class="note-bubble">{{ownStatus}}　⌄</view><text class="person-name">{{userName}}</text><text class="person-city">杭州</text>
+      </view>
+      <view class="route-distance"><view class="route-rule"></view><text>2100 km</text><text class="flight-symbol">✈</text></view>
+      <view class="status-person">
+        <view class="story-ring"><view class="story-avatar companion-avatar">{{eventBuddy[0]}}</view></view>
+        <view class="note-bubble companion-note">{{buddyStatus}}</view><text class="person-name">{{eventBuddy}}</text><text class="person-city">兰州</text>
+      </view>
+    </view>
+    <image class="hero-photo" src="{{heroImage}}" mode="aspectFill" />
+    <view class="hero-caption"><text class="hero-caption-kicker">NEXT CHAPTER</text><text class="hero-caption-title">{{event.subtitle || event.title}}</text><text class="hero-caption-place">{{eventRoute}}</text></view>
+    <view class="count-footer"><text>{{lastSeenLabel}}</text><text class="arrow-link">打开相聚　↗</text></view>
+  </view>
+
+  <view class="section-title-row"><view><text class="section-title">今日准备</text><text class="section-meta">{{prepCompleted}} / {{prepTotal}} 已完成</text></view><text class="text-link" bindtap="openTimelineList">全部事件　›</text></view>
+  <view class="preparation-list">
+    <view wx:for="{{event.prepItems}}" wx:key="id" class="preparation-row" data-id="{{item.id}}" bindtap="togglePreparation">
+      <view class="check-dot {{item.completed ? 'checked' : ''}}">{{item.completed ? '✓' : ''}}</view>
+      <text class="preparation-title {{item.completed ? 'completed' : ''}}">{{item.title}}</text>
+      <text class="preparation-state">{{item.completed ? '已完成' : '待完成'}}</text>
+    </view>
+    <view wx:if="{{event.prepItems.length === 0}}" class="preparation-empty" bindtap="openEvent">写下一件一起期待的事　＋</view>
+  </view>
+  <view class="anticipation-row"><text>今日期待值　<text class="anticipation-value">{{event.anticipationCount || 0}}%</text></text><text class="anticipation-action" bindtap="increaseAnticipation">轻点 +1%　♡</text></view>
+
+  <view class="section-title-row route-heading"><view><text class="section-title">行程计划</text><text class="section-meta">{{event.stops.length}} 站</text></view><text class="text-link" bindtap="openEvent">查看时间线　›</text></view>
+  <view class="route-strip" bindtap="openEvent"><text wx:for="{{event.stops}}" wx:key="id" class="route-stop"><text class="route-stop-dot"></text>{{item.name}}</text></view>
+
+  <view class="section-title-row"><view><text class="section-title">最近留下的瞬间</text><text class="section-meta">{{eventPhase === 'during' ? '一起记录此刻' : '期待中的小事'}}</text></view><text class="text-link" bindtap="openTimelineList">更多　›</text></view>
+  <view wx:if="{{event.moments.length}}" class="latest-moment" bindtap="openEvent">
+    <image wx:if="{{event.moments[0].images.length}}" class="latest-photo" src="{{event.moments[0].images[0]}}" mode="aspectFill" />
+    <view class="latest-copy"><text class="latest-author">{{event.moments[0].authorName}} · {{event.moments[0].mood || '记下一刻'}}</text><text class="latest-text">{{event.moments[0].text}}</text></view>
+  </view>
+  <button class="quick-create" bindtap="openDuring">＋　记录这一刻</button>
+  <view class="tabbar-spacer"></view>
+</view>
+
+<view wx:if="{{!hasEvent && !entryVisible}}" class="page-shell empty-home {{themeClass}}">
+  <text class="wordmark">拾光</text><text class="empty-title">把想念的日子，过成值得记住的日子。</text>
+  <text class="empty-copy">创建一次相聚，开始记录你们的期待和回忆。</text>
+  <button class="primary-button" bindtap="createFirstEvent">创建第一次相聚</button>
+</view>
+
+<view wx:if="{{entryVisible}}" class="daily-entry {{themeClass}}">
+  <scroll-view class="entry-scroll" scroll-y enhanced show-scrollbar="false">
+    <view class="entry-sheet" style="padding-top:{{topInset + 18}}px">
+      <view class="entry-topline"><text>{{todayLabel}}</text><text class="entry-skip" bindtap="skipEntry">跳过</text></view>
+      <view wx:if="{{hasEvent && eventPhase === 'before'}}" class="entry-planned">
+        <text class="entry-count-label">和{{eventBuddy}}见面倒计时</text>
+        <view class="entry-days"><text>{{countdown.days}}</text><text class="entry-day-unit">天</text></view>
+        <view class="entry-art"><image src="{{heroImage}}" mode="aspectFill" class="entry-art-photo"/><view class="entry-art-shade"></view><view class="entry-ground-line"></view><view class="entry-person entry-person-left" style="transform:translateX({{entryApproachOffset}}rpx)"><view class="entry-head"></view><view class="entry-body"></view><view class="entry-leg entry-leg-left"></view><view class="entry-leg entry-leg-right"></view></view><view class="entry-person entry-person-right" style="transform:scaleX(-1) translateX({{entryApproachOffset}}rpx)"><view class="entry-head"></view><view class="entry-body companion-body"></view><view class="entry-leg entry-leg-left"></view><view class="entry-leg entry-leg-right"></view></view></view>
+        <view class="entry-mood-block">
+          <text class="entry-prompt">今天想到这次见面，是什么心情？</text>
+          <view class="entry-moods"><button wx:for="{{entryMoods}}" wx:key="*this" class="entry-mood {{selectedEntryMood === item ? 'selected' : ''}}" data-mood="{{item}}" bindtap="selectEntryMood">{{item}}</button></view>
+          <text class="entry-hint">选择后记下今天的心情，直接进入拾光</text>
+        </view>
+      </view>
+      <view wx:if="{{!hasEvent || eventPhase !== 'before'}}" class="entry-unplanned">
+        <image class="unplanned-photo" src="/assets/travel/ocean-memory.jpg" mode="aspectFill"/>
+        <text class="entry-rest-title">今天也要好好生活　♡</text>
+        <text class="entry-rest-copy">今天没有要赶去的地方，<br/>也可以慢慢过。</text>
+        <button class="entry-continue" bindtap="skipEntry">进入拾光</button>
+      </view>
+    </view>
+  </scroll-view>
+</view>

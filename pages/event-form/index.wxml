@@ -1,0 +1,16 @@
+<view class="page-shell form-page {{themeClass}}" style="padding-top:{{topInset}}px">
+  <view class="page-title-row"><text class="back" bindtap="goBack">‹</text><view><text class="page-heading">{{editing ? '编辑这场相聚' : '新建一场相聚'}}</text><text class="subtitle">把期待，先放进日历里</text></view></view>
+
+  <view class="form-stack">
+    <view class="input-card"><text class="input-label">这次想做什么</text><input class="text-input" placeholder="给这场相聚起个名字" maxlength="40" value="{{title}}" bindinput="onTitleInput" /></view>
+
+    <view class="input-card"><view class="label-line"><text class="input-label">一起去的人</text><text class="soft-hint">你和至少一位搭子</text></view><view class="member-list"><view wx:for="{{companions}}" wx:key="id" class="member-chip {{item.selected ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="toggleMember"><text class="member-avatar">{{item.name[0]}}</text><text>{{item.name}}</text><text class="check-mark">{{item.selected ? '✓' : '+'}}</text></view><view class="member-chip invite-chip" bindtap="inviteCompanion">＋ 邀请搭子</view></view></view>
+
+    <view class="input-card"><text class="input-label">相聚时间</text><view class="date-row"><view class="date-cell"><text class="date-label">开始</text><picker mode="date" value="{{startDate}}" start="{{today}}" bindchange="onStartDate"><view class="picker-value">{{startDate || '选择日期'}}</view></picker><picker mode="time" value="{{startTime}}" bindchange="onStartTime"><view class="picker-time">{{startTime || '10:00'}}</view></picker></view><view class="date-separator">→</view><view class="date-cell"><text class="date-label">结束</text><picker mode="date" value="{{endDate}}" start="{{startDate || today}}" bindchange="onEndDate"><view class="picker-value">{{endDate || '选择日期'}}</view></picker><picker mode="time" value="{{endTime}}" bindchange="onEndTime"><view class="picker-time">{{endTime || '18:00'}}</view></picker></view></view></view>
+
+    <view class="input-card"><view class="label-line"><text class="input-label">相聚地点 / 行程站点</text><text class="soft-hint">拖动可调整顺序</text></view><view class="stop-list"><view wx:for="{{stops}}" wx:key="id" class="stop-item"><view class="stop-index {{index === stops.length - 1 ? 'last' : ''}}">{{index + 1}}</view><view class="stop-info"><text>{{item.name}}</text><text class="stop-address" wx:if="{{item.address && item.address !== item.name}}">{{item.address}}</text></view><text class="move-control" data-index="{{index}}" data-direction="up" bindtap="moveStop" wx:if="{{index > 0}}">↑</text><text class="move-control" data-index="{{index}}" data-direction="down" bindtap="moveStop" wx:if="{{index < stops.length - 1}}">↓</text><text class="remove-control" data-id="{{item.id}}" bindtap="removeStop">×</text></view><view class="add-stop" bindtap="addStop">＋ 添加地点</view></view></view>
+
+    <view class="privacy-row"><view><text class="privacy-title">谁可以看见</text><text class="privacy-subtitle">仅这场事件的成员可以查看和记录</text></view><text class="lock">🔒</text></view>
+    <button class="primary-button submit-button" loading="{{saving}}" disabled="{{saving}}" bindtap="saveEvent">{{editing ? '保存修改' : '创建事件　·　一起开始期待'}}</button>
+  </view>
+</view>

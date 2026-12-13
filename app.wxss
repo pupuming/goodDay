@@ -1,0 +1,26 @@
+page {
+  min-height: 100%;
+  background: #fafafa;
+  color: #171717;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  font-size: 28rpx;
+}
+
+button { font-family: inherit; }
+.page-shell { min-height: 100vh; padding: 24rpx 32rpx 48rpx; box-sizing: border-box; }
+.eyebrow { color: #cf3d6a; font-size: 20rpx; letter-spacing: 4rpx; }
+.page-heading { font-family: "Songti SC", "Noto Serif CJK SC", serif; font-size: 42rpx; font-weight: 500; }
+.muted { color: #888; }
+.card { border: 1rpx solid #e7e7e7; border-radius: 22rpx; background: #fff; box-shadow: 0 8rpx 22rpx rgba(0,0,0,.03); }
+.primary-button { display: flex; align-items: center; justify-content: center; height: 92rpx; border-radius: 22rpx; background: #171717; color: #fff; font-size: 28rpx; box-shadow: 0 14rpx 30rpx rgba(0,0,0,.12); }
+.primary-button::after { border: 0; }
+.pill { display: inline-flex; align-items: center; justify-content: center; padding: 12rpx 20rpx; border-radius: 999rpx; background: #f1f1f1; color: #555; font-size: 22rpx; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; margin: 40rpx 2rpx 20rpx; }
+.section-heading text:first-child { font-size: 30rpx; font-weight: 600; }
+.section-heading text:last-child { color: #cf3d6a; font-size: 22rpx; }
+.avatar { display: inline-flex; align-items: center; justify-content: center; width: 62rpx; height: 62rpx; border: 4rpx solid #fffaf3; border-radius: 50%; background: #f3d8c9; color: #8c5b4b; }
+.avatar.sage { background: #dfe6d8; color: #52614f; }
+.input-card { padding: 24rpx; border: 1rpx solid #e7e7e7; border-radius: 20rpx; background: #fff; }
+.input-label { display: block; margin-bottom: 14rpx; color: #888; font-size: 20rpx; }
+.text-input { width: 100%; min-height: 48rpx; color: #53433d; font-size: 26rpx; }
+.divider { height: 1rpx; background: #eadfd2; }
