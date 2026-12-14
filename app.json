@@ -3,7 +3,10 @@
     "pages/home/index",
     "pages/event/index",
     "pages/during/index",
+    "pages/comments/index",
     "pages/event-form/index",
+    "pages/invite/index",
+    "pages/dynamic/index",
     "pages/memories/index",
     "pages/event-list/index",
     "pages/companions/index",
@@ -25,13 +28,15 @@
     "borderStyle": "white",
     "list": [
       { "pagePath": "pages/home/index", "text": "拾光" },
-      { "pagePath": "pages/event/index", "text": "时间线" },
-      { "pagePath": "pages/during/index", "text": "见面中" },
+      { "pagePath": "pages/dynamic/index", "text": "动态" },
       { "pagePath": "pages/memories/index", "text": "记忆" }
     ]
   },
   "style": "v2",
+  "permission": {
+    "scope.userLocation": { "desc": "用于在地图上选择并保存事件的相聚地点" }
+  },
+  "requiredPrivateInfos": ["chooseLocation"],
   "sitemapLocation": "sitemap.json",
-  "lazyCodeLoading": "requiredComponents",
-  "requiredPrivateInfos": ["chooseLocation"]
+  "lazyCodeLoading": "requiredComponents"
 }

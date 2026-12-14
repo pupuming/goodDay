@@ -1,0 +1,90 @@
+<view wx:if="{{syncFailed}}" class="retry-sync" bindtap="onShow">同步失败，点此重试</view>
+<block wx:else>
+<view class="page-shell dynamic-page {{themeClass}}" style="padding-top:{{topInset}}px">
+  <view class="dynamic-header">
+    <view><text class="eyebrow">TOGETHER, EVERY DAY</text><text class="page-heading">动态</text></view>
+    <text class="dynamic-count">{{moments.length}} 条记录</text>
+  </view>
+  <scroll-view class="group-filter" scroll-x show-scrollbar="{{false}}">
+    <view class="group-chip {{selectedGroupId === '' ? 'selected' : ''}}" data-id="" bindtap="selectGroup">全部分组</view>
+    <view wx:for="{{groups}}" wx:key="id" class="group-chip {{selectedGroupId === item.id ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="selectGroup">{{item.name}}</view>
+  </scroll-view>
+  <view class="saved-controls"><text class="saved-filter {{onlyBookmarks ? 'selected' : ''}}" aria-role="button" bindtap="toggleBookmarkFilter">{{onlyBookmarks ? '查看全部动态' : '查看我的收藏'}}</text></view>
+  <view wx:if="{{!moments.length}}" class="dynamic-empty">
+    <text class="empty-title">{{onlyBookmarks ? '还没有收藏的动态' : '还没有新的动态'}}</text>
+    <text class="empty-copy">{{onlyBookmarks ? '收藏的动态会显示在这里。' : '从右下角的「＋」添加动态。'}}</text>
+  </view>
+
+  <view class="dynamic-feed">
+    <view wx:for="{{moments}}" wx:key="key" class="dynamic-post">
+      <view class="post-header">
+        <view class="post-avatar">{{item.avatarLabel}}</view>
+        <view class="post-author">
+          <text class="author-name">{{item.authorName}}</text>
+          <text class="post-meta">{{item.groupName}}<text wx:if="{{item.locationName}}"> · {{item.locationName}}</text></text>
+        </view>
+        <view class="post-menu" aria-role="button" aria-label="动态选项" data-key="{{item.key}}" bindtap="openPostMenu">···</view>
+      </view>
+
+      <view wx:if="{{item.images.length}}" class="post-gallery">
+        <image wx:if="{{item.images.length === 1}}" class="post-photo" src="{{item.images[0]}}" mode="aspectFill" lazy-load data-key="{{item.key}}" data-src="{{item.images[0]}}" bindtap="previewPhoto" />
+        <block wx:else>
+          <swiper class="post-swiper" current="{{item.imageIndex}}" data-key="{{item.key}}" bindchange="changePhoto">
+            <swiper-item wx:for="{{item.images}}" wx:for-item="photo" wx:for-index="photoIndex" wx:key="*this">
+              <image class="post-photo" src="{{photo}}" mode="aspectFill" lazy-load data-key="{{item.key}}" data-src="{{photo}}" bindtap="previewPhoto" />
+            </swiper-item>
+          </swiper>
+          <view class="carousel-dots" aria-hidden="{{true}}">
+            <view wx:for="{{item.images}}" wx:for-item="photo" wx:for-index="photoIndex" wx:key="*this" class="carousel-dot {{item.imageIndex === photoIndex ? 'current' : ''}}"></view>
+          </view>
+        </block>
+      </view>
+
+      <view class="post-actions">
+        <view class="post-action heart-action" aria-role="button" aria-label="{{item.liked ? '取消点赞' : '点赞'}}" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}}</view>
+        <view class="post-action" aria-role="button" aria-label="回应动态" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="addComment">◯</view>
+        <view class="post-action" aria-role="button" aria-label="查看所属事件" data-event-id="{{item.eventId}}" bindtap="openEvent">⌁</view>
+        <view class="post-action bookmark-action {{item.bookmarked ? 'bookmarked' : ''}}" aria-role="button" aria-label="{{item.bookmarked ? '取消收藏' : '收藏'}}" data-key="{{item.key}}" bindtap="toggleBookmark">{{item.bookmarked ? '♣' : '♧'}}</view>
+      </view>
+      <view wx:if="{{item.textPreview}}" class="post-caption">
+        <text class="caption-author">{{item.authorName}}</text>
+        <text class="caption-text" user-select>{{item.expanded ? item.text : item.textPreview}}</text>
+        <text wx:if="{{item.hasLongText}}" class="caption-more" aria-role="button" data-key="{{item.key}}" bindtap="toggleText">{{item.expanded ? '收起' : '更多'}}</text>
+      </view>
+      <view wx:if="{{item.timeLabel || item.mood}}" class="post-footer">
+        <text>{{item.timeLabel}}</text>
+        <text wx:if="{{item.timeLabel && item.mood}}" class="footer-divider">·</text>
+        <text wx:if="{{item.mood}}">{{item.mood}}</text>
+      </view>
+    </view>
+  </view>
+</view>
+
+<view wx:if="{{composerOpen}}" class="composer-backdrop {{themeClass}} {{composerKeyboardHeight ? 'sheet-keyboard-open' : ''}}" style="padding-bottom: {{composerKeyboardHeight}}px" bindtap="closeComposer">
+  <view class="composer" catchtap="noop">
+    <view class="composer-heading"><text>{{editingMomentId ? '编辑动态' : '添加动态'}}</text><text bindtap="closeComposer" aria-role="button" aria-label="关闭">×</text></view>
+    <view class="composer-fields">
+      <picker mode="selector" range="{{targetOptions}}" range-key="title" value="{{targetEventIndex}}" disabled="{{submitting || !!editingMomentId}}" bindchange="selectTarget">
+        <view class="dynamic-target">记录到　{{targetTitle}}　⌄</view>
+      </picker>
+      <view wx:if="{{targetEventId}}" class="dynamic-publish-context">{{targetPhaseLabel}} · 仅该相聚成员可见</view>
+      <textarea class="composer-input" placeholder="写下此刻…" maxlength="500" value="{{draftText}}" disabled="{{submitting}}"
+        fixed="{{true}}" adjust-position="{{false}}" bindkeyboardheightchange="onComposerKeyboardChange" bindblur="onComposerBlur" bindinput="onDraftInput" />
+      <view class="moods">
+        <text wx:for="{{moods}}" wx:key="*this" class="mood-option {{selectedMood === item ? 'chosen' : ''}}" data-mood="{{item}}" bindtap="selectMood">{{item}}</text>
+      </view>
+      <picker wx:if="{{stopOptions.length > 1}}" mode="selector" range="{{stopOptions}}" range-key="name" value="{{selectedStopIndex}}" disabled="{{submitting}}" bindchange="selectStop">
+        <view class="dynamic-target">地点　{{stopOptions[selectedStopIndex].name}}　⌄</view>
+      </picker>
+      <view class="image-preview" wx:if="{{draftImages.length}}">
+        <view wx:for="{{draftImages}}" wx:key="index" class="draft-photo"><image src="{{item}}" mode="aspectFill" /><text data-index="{{index}}" bindtap="removePhoto" aria-role="button" aria-label="移除照片">×</text></view>
+      </view>
+    </view>
+    <view class="sheet-actions">
+      <button class="sheet-secondary" disabled="{{submitting || draftImages.length >= 9}}" bindtap="choosePhotos">添加照片</button>
+      <button class="sheet-primary publish-button" loading="{{submitting}}" disabled="{{submitting}}" bindtap="publishMoment">{{editingMomentId ? '保存修改' : '发布动态'}}</button>
+    </view>
+  </view>
+</view>
+
+</block>

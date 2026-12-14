@@ -1,0 +1,166 @@
+{
+  "environment": "nonline-d5gidzvdec12faa19",
+  "appId": "wx3010a5fbe5e2a213",
+  "requests": {
+    "collections": "1cda78cc-1772-4e37-bca5-d8b92f19f648",
+    "permissions": "4a352d87-193a-40fb-89fd-68ee6e2c22df",
+    "indexes": "da073164-154e-4fa0-bcce-0548f1eb37f4"
+  },
+  "tables": [
+    {
+      "name": "users",
+      "permissions": "ADMINONLY",
+      "indexes": []
+    },
+    {
+      "name": "companion_links",
+      "permissions": "ADMINONLY",
+      "indexes": [
+        {
+          "keys": {
+            "ownerId": 1,
+            "status": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    {
+      "name": "events",
+      "permissions": "ADMINONLY",
+      "indexes": [
+        {
+          "keys": {
+            "creatorId": 1,
+            "startAt": -1
+          },
+          "unique": false
+        }
+      ]
+    },
+    {
+      "name": "event_members",
+      "permissions": "ADMINONLY",
+      "indexes": [
+        {
+          "keys": {
+            "userId": 1,
+            "status": 1
+          },
+          "unique": false
+        },
+        {
+          "keys": {
+            "eventId": 1,
+            "userId": 1
+          },
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "event_stops",
+      "permissions": "ADMINONLY",
+      "indexes": [
+        {
+          "keys": {
+            "eventId": 1,
+            "order": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    {
+      "name": "preparations",
+      "permissions": "ADMINONLY",
+      "indexes": [
+        {
+          "keys": {
+            "eventId": 1,
+            "order": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    {
+      "name": "moments",
+      "permissions": "ADMINONLY",
+      "indexes": [
+        {
+          "keys": {
+            "eventId": 1,
+            "createdAt": -1
+          },
+          "unique": false
+        }
+      ]
+    },
+    {
+      "name": "moment_media",
+      "permissions": "ADMINONLY",
+      "indexes": [
+        {
+          "keys": {
+            "momentId": 1,
+            "sortOrder": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    {
+      "name": "moment_comments",
+      "permissions": "ADMINONLY",
+      "indexes": [
+        {
+          "keys": {
+            "momentId": 1,
+            "createdAt": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    {
+      "name": "moment_likes",
+      "permissions": "ADMINONLY",
+      "indexes": [
+        {
+          "keys": {
+            "momentId": 1,
+            "userId": 1
+          },
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "daily_moods",
+      "permissions": "ADMINONLY",
+      "indexes": [
+        {
+          "keys": {
+            "userId": 1,
+            "eventId": 1,
+            "date": 1
+          },
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "invites",
+      "permissions": "ADMINONLY",
+      "indexes": [
+        {
+          "keys": {
+            "tokenHash": 1
+          },
+          "unique": true
+        }
+      ]
+    }
+  ]
+}

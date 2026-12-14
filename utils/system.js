@@ -7,4 +7,14 @@ function topInset() {
   }
 }
 
-module.exports = { topInset }
+function contentTopInset() {
+  const fallback = topInset() + 38
+  try {
+    const bottom = wx.getMenuButtonBoundingClientRect().bottom
+    return bottom > 0 ? bottom + 10 : fallback
+  } catch (error) {
+    return fallback
+  }
+}
+
+module.exports = { topInset, contentTopInset }

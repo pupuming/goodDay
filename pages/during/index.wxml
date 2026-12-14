@@ -1,8 +1,12 @@
+<view wx:if="{{syncFailed}}" class="retry-sync" bindtap="onShow">同步失败，点此重试</view>
+<block wx:else>
 <view class="page-shell during-page {{themeClass}}" style="padding-top:{{topInset}}px">
-  <view class="during-header"><view><text class="eyebrow">LIVE TOGETHER</text><text class="page-heading">我们见面啦</text></view><text class="day-pill">进行中 · 第 {{dayNumber}} 天</text></view>
+  <view class="route-back-row"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text></view>
+  <block wx:if="{{event.id}}">
+  <view class="during-header"><view><text class="eyebrow">{{phaseLabel}}</text><text class="page-heading">{{actualPhase === 'before' ? '一起期待' : actualPhase === 'during' ? '我们见面啦' : '这段相聚已珍藏'}}</text></view><text class="day-pill">{{phaseLabel}} · 第 {{dayNumber}} 天</text></view>
   <view class="journey-card"><image src="{{event.coverImage || '/assets/travel/travel-hero.jpg'}}" mode="aspectFill"/><view class="journey-shade"></view><view class="journey-copy"><text>{{event.title}}</text><text>{{dateLabel}} · {{activeStopName}}</text></view></view>
-  <view class="crew-summary"><view class="member-stack"><view wx:for="{{members}}" wx:key="id" class="member-ring"><text>{{item.name[0]}}</text></view></view><text class="crew-names">{{members.length}} 人一起记录</text><text class="distance-pill">{{distanceLabel}}</text></view>
-  <view class="section-title-row"><view><text class="section-title">共同相册</text><text class="section-meta">{{moments.length}} 个瞬间</text></view><text class="text-link" bindtap="openTimeline">完整时间线　›</text></view>
+  <view class="crew-summary"><view class="member-stack"><view wx:for="{{members}}" wx:key="id" class="member-ring"><text>{{item.name[0]}}</text></view></view><text class="crew-names">{{members.length}} 人一起记录</text></view>
+  <view class="section-title-row"><view><text class="section-title">{{actualPhase === 'before' ? '共同期待' : actualPhase === 'during' ? '共同相册' : '相聚回味'}}</text><text class="section-meta">{{moments.length}} 条记录</text></view><text class="text-link" bindtap="openTimeline">完整时间线　›</text></view>
   <view wx:if="{{moments.length === 0}}" class="during-empty"><text class="empty-title">先享受相聚，再把想留下的记下来</text><text class="empty-copy">照片和一句话，就能成为今天的回忆。</text></view>
   <view class="feed-list">
     <view wx:for="{{moments}}" wx:key="id" class="feed-post">
@@ -13,17 +17,9 @@
       <view wx:if="{{item.lastComment}}" class="comment-preview" data-id="{{item.id}}" bindtap="addComment">{{item.lastComment.authorName}}：{{item.lastComment.text}}</view>
     </view>
   </view>
-  <button class="record-button" bindtap="openComposer">＋　记录这一刻</button>
+  </block>
+  <view wx:else class="during-empty">这场相聚已无法查看。</view>
   <view class="tabbar-spacer"></view>
 </view>
 
-<view wx:if="{{composerOpen}}" class="composer-backdrop" bindtap="closeComposer">
-  <view class="composer" catchtap="noop">
-    <view class="composer-heading"><text>记录这一刻</text><text class="composer-close" bindtap="closeComposer">×</text></view>
-    <textarea class="composer-input" placeholder="千年壁画真的太震撼了…" maxlength="500" value="{{draftText}}" bindinput="onDraftInput" auto-height />
-    <view class="moods"><text wx:for="{{moods}}" wx:key="*this" class="mood-option {{selectedMood === item ? 'chosen' : ''}}" data-mood="{{item}}" bindtap="selectMood">{{item}}</text></view>
-    <picker wx:if="{{event.stops.length}}" mode="selector" range="{{event.stops}}" range-key="name" value="{{selectedStopIndex}}" bindchange="selectStop"><view class="stop-picker">⌖　{{event.stops[selectedStopIndex].name || '关联地点'}}　⌄</view></picker>
-    <view class="image-preview" wx:if="{{draftImages.length}}"><image wx:for="{{draftImages}}" wx:key="*this" src="{{item}}" mode="aspectFill"/><text class="clear-photos" bindtap="clearPhotos">清除</text></view>
-    <view class="composer-actions"><button class="photo-button" bindtap="choosePhotos">＋ 照片</button><button class="publish-button" loading="{{submitting}}" disabled="{{submitting}}" bindtap="publishMoment">发布</button></view>
-  </view>
-</view>
+</block>

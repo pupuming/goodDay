@@ -1,1 +1,5 @@
-{ "navigationBarTitleText": "时间线", "usingComponents": {} }
+{
+  "navigationBarTitleText": "时间线",
+  "usingComponents": {},
+  "enablePullDownRefresh": true
+}

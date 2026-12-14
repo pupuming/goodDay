@@ -1,19 +1,68 @@
 const store = require('../../utils/store')
 const system = require('../../utils/system')
+const navigation = require('../../utils/navigation')
 
 Page({
-  data: { companions: [], topInset: 32, themeClass: '' },
-  onLoad() { this.setData({ topInset: system.topInset() }) },
-  onShow() { this.setData({ themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' }); this.load(); this.getTabBar()?.setTheme(this.data.themeClass) },
+  data: { companions: [], topInset: 72, themeClass: '' },
+  onLoad() { this.setData({ topInset: system.contentTopInset() }) },
+  async onPullDownRefresh() {
+    try { await this.onShow() } finally { wx.stopPullDownRefresh() }
+  },
+  async onShow() {
+    const synced = await store.refresh()
+    const stack = getCurrentPages()
+    if (stack[stack.length - 1] !== this) return
+    this.setData({ syncFailed: !synced })
+    if (!synced) {
+      if (this.stopTimer) this.stopTimer()
+      return
+    }
+
+    this.setData({ themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' })
+    this.load()
+  },
   load() {
-    const events = store.getEvents()
-    const companions = store.getCompanions().map(item => ({ ...item, eventCount: events.filter(event => event.memberIds.includes(item.id)).length }))
+    const events = store.getMemberEvents()
+    const companions = store.getCompanions().map(item => ({
+      ...item, eventCount: events.filter(event => event.memberIds.includes(item.id)).length
+    }))
     this.setData({ companions })
   },
-  inviteCompanion() {
-    wx.showModal({ title: '邀请搭子', content: '当前是本地演示版本。接入微信登录和云端服务后，这里会生成可分享的邀请卡片。', showCancel: false, confirmText: '知道了' })
+  editCompanion(event) {
+    const id = event.currentTarget.dataset.id
+    const current = this.data.companions.find(item => item.id === id)
+    if (id && !current) return
+    wx.showModal({
+      title: current ? '编辑搭子' : '添加搭子备注',
+      content: current?.name || '',
+      editable: true,
+      placeholderText: '输入搭子昵称',
+      confirmText: '保存',
+      success: async result => {
+        if (!result.confirm) return
+        const name = (result.content || '').trim()
+        if (!name || name.length > 24) {
+          wx.showToast({ title: '请输入 1 至 24 字的昵称', icon: 'none' })
+          return
+        }
+        if (await store.saveCompanion(id, name, store.getState()?.user?.id)) this.load()
+        else wx.showToast({ title: '搭子保存失败', icon: 'none' })
+      }
+    })
   },
-  showPrivacy() {
-    wx.showModal({ title: '共同约定', content: '每段事件只对该事件成员可见。所有成员都可以发布动态。创建者负责管理事件信息。', showCancel: false, confirmText: '知道了' })
-  }
+  removeCompanion(event) {
+    const id = event.currentTarget.dataset.id
+    wx.showModal({
+      title: '移除这位搭子？',
+      content: '搭子会从名单中移除。已有事件的成员和记录会保留。',
+      confirmText: '移除',
+      confirmColor: '#ad2b55',
+      success: async result => {
+        if (!result.confirm) return
+        if (await store.removeCompanion(id, store.getState()?.user?.id)) this.load()
+        else wx.showToast({ title: '搭子移除失败', icon: 'none' })
+      }
+    })
+  },
+  goBack() { navigation.back() }
 })

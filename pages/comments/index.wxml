@@ -1,0 +1,24 @@
+<view wx:if="{{syncFailed}}" class="retry-sync" bindtap="onShow">同步失败，点此重试</view>
+<block wx:else>
+<view class="page-shell comments-page {{themeClass}}" style="padding-top:{{topInset}}px">
+  <view class="route-back-row"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text></view>
+  <view class="page-heading">动态回应</view>
+  <block wx:if="{{ready}}">
+    <view class="comments-context"><text>{{eventTitle}}</text><text wx:if="{{momentText}}">{{momentText}}</text></view>
+    <button class="primary-button comment-write" bindtap="writeComment">写回应</button>
+    <view class="comment-list">
+      <view class="comment-card" wx:for="{{comments}}" wx:key="id">
+        <text class="comment-author">{{item.authorName}}</text>
+        <text class="comment-text">{{item.text}}</text>
+        <view class="comment-controls" wx:if="{{item.canEdit}}">
+          <text data-id="{{item.id}}" aria-role="button" bindtap="writeComment">编辑</text>
+          <text data-id="{{item.id}}" aria-role="button" bindtap="deleteComment">删除</text>
+        </view>
+      </view>
+    </view>
+    <view class="comments-context" wx:if="{{!comments.length}}">还没有回应</view>
+  </block>
+  <view wx:else class="comments-context">这条动态已无法查看。</view>
+</view>
+
+</block>

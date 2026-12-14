@@ -1,92 +1,176 @@
+const invitation = require('../../utils/invitation')
 const store = require('../../utils/store')
-const date = require('../../utils/date')
 const system = require('../../utils/system')
+const navigation = require('../../utils/navigation')
+const memoryMap = require('../../utils/memory-map')
+
+const DEFAULT_SCALE = 4
+const MAP_PADDING = [54, 64, 58, 54]
 
 Page({
-  data: { memories: [], filteredMemories: [], memoryPhotos: [], selectedCompanion: '', activeMemory: null, selectedPlaceIndex: 0, center: { latitude: 39.5, longitude: 97.5 }, scale: 5, markers: [], polylines: [], topInset: 32, themeClass: '' },
-  onLoad() { this.setData({ topInset: system.topInset() }) },
-  onShow() { this.setData({ themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' }); this.load(); this.getTabBar()?.setSelected(3); this.getTabBar()?.setTheme(this.data.themeClass) },
-  load() {
+  retryInvite: invitation.retry,
+  onShareAppMessage: invitation.share,
+  data: {
+    events: [],
+    selectedEventId: '',
+    selectedEvent: null,
+    mapOverview: true,
+    mapNote: '',
+    center: memoryMap.DEFAULT_CENTER,
+    scale: DEFAULT_SCALE,
+    markers: [],
+    polylines: [],
+    circles: [],
+    topInset: 72,
+    themeClass: ''
+  },
+
+  onLoad() {
+    this.setData({ topInset: system.contentTopInset() })
+  },
+
+  onReady() {
+    this.mapContext = wx.createMapContext('memory-map', this)
+    this.fitMap()
+  },
+
+  async onPullDownRefresh() {
+    try { await this.onShow() } finally { wx.stopPullDownRefresh() }
+  },
+  async onShow() {
+    const synced = await store.refresh()
+    const stack = getCurrentPages()
+    if (stack[stack.length - 1] !== this) return
+    this.setData({ syncFailed: !synced })
+    if (!synced) {
+      if (this.stopTimer) this.stopTimer()
+      return
+    }
+
+    const themeClass = store.getSettings().theme === 'dark' ? 'dark-theme' : ''
+    const tabBar = this.getTabBar()
+    tabBar?.setSelected(2)
+    tabBar?.setTheme(themeClass)
+
     const state = store.getState()
-    const completedEvents = store.getEvents().filter(event => event.endAt <= Date.now()).map(event => {
-      const stops = (event.stops || []).filter(stop => Number.isFinite(stop.latitude) && Number.isFinite(stop.longitude))
-      if (!stops.length) return null
-      const names = event.memberIds.map(id => id === state.user.id ? state.user.name : state.companions.find(item => item.id === id)?.name).filter(Boolean)
-      return { id: `memory-${event.id}`, eventId: event.id, title: event.title, companionNames: names.filter(name => name !== state.user.name).join('、'), places: stops.map(stop => stop.name), startAt: event.startAt, endAt: event.endAt, coordinates: stops.map(stop => ({ latitude: stop.latitude, longitude: stop.longitude })) }
-    }).filter(Boolean)
-    const completedByEventId = new Map(completedEvents.map(item => [item.eventId, item]))
-    const savedMemories = store.getMemories().map(item => ({ ...item, eventId: item.eventId || item.id }))
-    const memories = [...savedMemories.filter(item => !completedByEventId.has(item.eventId)), ...completedEvents].map(item => {
-      const event = store.getEvent(item.eventId)
-      const photos = (event?.moments || []).filter(moment => !moment.deletedAt).flatMap(moment => (moment.images || []).map(src => ({ src, eventId: event.id, momentId: moment.id, phase: moment.phaseAtCreation })))
-      return { ...item, dateRange: date.durationLabel(item.startAt, item.endAt), placesLabel: item.places.join(' → '), coordinates: item.coordinates || [], photos }
-    })
-    const selectedCompanion = this.data.selectedCompanion
-    const filteredMemories = selectedCompanion ? memories.filter(item => item.companionNames === selectedCompanion) : memories
-    const activeMemory = filteredMemories.find(item => item.eventId === this.data.activeMemory?.eventId) || filteredMemories[0] || null
-    const defaultPhotos = [
-      { src: '/assets/travel/desert-dunes.jpg', eventId: activeMemory?.eventId || '' },
-      { src: '/assets/travel/mountain-memory.jpg', eventId: activeMemory?.eventId || '' },
-      { src: '/assets/travel/ocean-memory.jpg', eventId: activeMemory?.eventId || '' },
-      { src: '/assets/travel/travel-hero.jpg', eventId: activeMemory?.eventId || '' },
-      { src: '/assets/travel/desert-dunes.jpg', eventId: activeMemory?.eventId || '' },
-      { src: '/assets/travel/mountain-memory.jpg', eventId: activeMemory?.eventId || '' }
-    ]
-    const memoryPhotos = activeMemory?.photos?.length ? activeMemory.photos : defaultPhotos
-    this.setData({ memories, filteredMemories, activeMemory, memoryPhotos, selectedPlaceIndex: 0 })
-    this.updateMap()
+    const events = memoryMap.buildMemoryEvents(store.getEvents(), state?.user?.id)
+    const selectedEvent = events.find(event => event.id === this.data.selectedEventId)
+      || events.find(event => event.id === memoryMap.defaultSelectedEvent(events))
+      || null
+    const { markers, polylines, circles, eventForMarker, pointsByEvent } = memoryMap.toMapOverlays(events)
+    this.eventForMarker = eventForMarker
+    this.pointsByEvent = pointsByEvent
+
+    this.setData({
+      themeClass, events, markers, polylines, circles,
+      mapOverview: this.data.mapOverview || selectedEvent?.id !== this.data.selectedEventId,
+      ...this.selectionData(selectedEvent)
+    }, () => this.fitMap())
+    invitation.prepare(this, selectedEvent?.id || '')
+    this.loadSelectedPhotos(selectedEvent)
   },
-  updateMap() {
-    const memory = this.data.activeMemory
-    if (!memory || !memory.coordinates.length) { this.setData({ markers: [], polylines: [] }); return }
-    const markers = memory.coordinates.map((point, index) => ({ id: index + 1, latitude: point.latitude, longitude: point.longitude, title: memory.places[index] || '', iconPath: memory.photos?.[index]?.src || '/assets/travel/desert-dunes.jpg', width: 42, height: 50, callout: { content: memory.places[index] || '', display: 'ALWAYS', padding: 8, borderRadius: 12, bgColor: '#fff', color: '#333', fontSize: 12 } }))
-    const points = memory.coordinates.map(point => ({ latitude: point.latitude, longitude: point.longitude }))
-    const polylines = points.length > 1 ? [{ points, color: '#d97862', width: 5, arrowLine: true, borderColor: '#fff6ed', borderWidth: 9, dottedLine: false }] : []
-    this.setData({ markers, polylines, center: points[Math.floor(points.length / 2)], scale: points.length === 1 ? 9 : 5 })
-  },
-  openMarker(event) {
-    const memory = this.data.activeMemory
-    const index = event.detail.markerId - 1
-    const marker = memory?.coordinates[index]
-    if (!marker) return
-    this.setData({ center: marker, scale: 8, selectedPlaceIndex: index })
-    wx.showModal({
-      title: memory.places[index] || memory.title,
-      content: `和${memory.companionNames || '重要的人'}一起走过 · ${memory.title}`,
-      confirmText: '打开动态',
-      success: result => { if (result.confirm) { store.setActiveEventId(memory.eventId); wx.switchTab({ url: '/pages/event/index' }) } }
+
+  loadSelectedPhotos(event) {
+    if (!event?.completed) return
+    const source = store.getMemberEvent(event.id)
+    if (!source) return
+    store.loadPhotos(this, source.moments, () => {
+      if (this.data.selectedEventId !== event.id) return
+      const [updated] = memoryMap.buildMemoryEvents([source], store.getState().user.id)
+      const events = this.data.events.map(item => item.id === event.id ? updated : item)
+      this.setData({ events, selectedEvent: updated })
     })
   },
-  selectPlace(event) {
-    const index = Number(event.currentTarget.dataset.index)
-    const point = this.data.activeMemory?.coordinates?.[index]
-    if (!point) return
-    this.setData({ selectedPlaceIndex: index, center: point, scale: 8 })
+
+  selectionData(event) {
+    return {
+      selectedEventId: event?.id || '',
+      selectedEvent: event,
+      mapNote: memoryMap.eventMapNote(event)
+    }
   },
-  toggleFilter() {
-    const companions = [...new Set(this.data.memories.map(item => item.companionNames).filter(Boolean))]
-    const options = ['全部搭子', ...companions]
-    wx.showActionSheet({ itemList: options, success: result => { const value = options[result.tapIndex]; this.setData({ selectedCompanion: value === '全部搭子' ? '' : value }); this.load() } })
+
+  selectEvent(eventId, scrollToMap = false) {
+    const event = this.data.events.find(item => item.id === eventId)
+    if (!event) return
+    invitation.prepare(this, event.id)
+    this.loadSelectedPhotos(event)
+    this.setData({ ...this.selectionData(event), mapOverview: false }, () => {
+      this.fitMap()
+      if (scrollToMap) wx.pageScrollTo({ scrollTop: 0, duration: 250 })
+    })
   },
-  zoomIn() { this.setData({ scale: Math.min(18, this.data.scale + 1) }) },
-  zoomOut() { this.setData({ scale: Math.max(3, this.data.scale - 1) }) },
-  openMemory(event) {
-    const memory = this.data.memories.find(item => item.id === event.currentTarget.dataset.id)
-    if (!memory) return
-    this.setData({ activeMemory: memory, memoryPhotos: memory.photos?.length ? memory.photos : this.data.memoryPhotos, selectedPlaceIndex: 0 })
-    this.updateMap()
+
+  selectCard(event) {
+    this.selectEvent(event.currentTarget.dataset.id, true)
   },
-  openMemoryTimeline() {
-    const memory = this.data.activeMemory
-    if (!memory) return
-    const eventRecord = store.getEvent(memory.eventId) || store.getEvents().find(item => item.title === memory.title)
-    if (eventRecord) { store.setActiveEventId(eventRecord.id); wx.switchTab({ url: '/pages/event/index' }) }
+
+  selectMapEvent(event) {
+    this.selectEvent(this.eventForMarker?.[event.detail.markerId])
   },
+
+  showOverview() {
+    this.setData({ mapOverview: true }, () => this.fitMap())
+  },
+
+  fitMap() {
+    if (!this.mapContext || !this.pointsByEvent) return
+    const selectedPoints = this.pointsByEvent[this.data.selectedEventId] || []
+    const allPoints = Object.values(this.pointsByEvent).flat()
+    const points = this.data.mapOverview || selectedPoints.length === 0 ? allPoints : selectedPoints
+
+    if (!points.length) {
+      this.setData({ center: memoryMap.DEFAULT_CENTER, scale: DEFAULT_SCALE })
+      this.mapContext.moveToLocation(memoryMap.DEFAULT_CENTER)
+      return
+    }
+    // Give co-located markers a useful neighborhood-scale viewport.
+    const first = points[0]
+    const samePoint = points.every(point => point.latitude === first.latitude && point.longitude === first.longitude)
+    const fitPoints = samePoint
+      ? [first, {
+          latitude: first.latitude < 89.95 ? first.latitude + 0.04 : first.latitude - 0.04,
+          longitude: first.longitude < 179.95 ? first.longitude + 0.04 : first.longitude - 0.04
+        }, {
+          latitude: first.latitude > -89.95 ? first.latitude - 0.04 : first.latitude + 0.04,
+          longitude: first.longitude > -179.95 ? first.longitude - 0.04 : first.longitude + 0.04
+        }]
+      : points
+
+    this.mapContext.includePoints({ points: fitPoints, padding: MAP_PADDING })
+  },
+
+  onMapRegionChange(event) {
+    if (event.type === 'end' && Number.isFinite(event.detail?.scale)) {
+      this.currentScale = event.detail.scale
+    }
+  },
+
+  zoomIn() { this.zoomBy(1) },
+  zoomOut() { this.zoomBy(-1) },
+
+  zoomBy(delta) {
+    if (!this.mapContext) return
+    const applyZoom = scale => {
+      const nextScale = Math.max(3, Math.min(20, Math.round(scale) + delta))
+      this.currentScale = nextScale
+      this.setData({ scale: nextScale })
+    }
+    this.mapContext.getScale({
+      success: async result => applyZoom(result.scale),
+      fail: () => applyZoom(this.currentScale ?? this.data.scale)
+    })
+  },
+
+  openEvent() {
+    const { selectedEventId } = this.data
+    if (!selectedEventId) return
+    navigation.openPage(navigation.eventUrl('event', selectedEventId))
+  },
+
   previewMemoryPhoto(event) {
-    const photo = this.data.memoryPhotos[Number(event.currentTarget.dataset.index)]
-    if (!photo) return
-    const urls = this.data.memoryPhotos.map(item => item.src)
-    wx.previewImage({ current: photo.src, urls })
-  },
-  newEvent() { wx.navigateTo({ url: '/pages/event-form/index' }) }
+    const photos = this.data.selectedEvent?.photos || []
+    const photo = photos[Number(event.currentTarget.dataset.index)]
+    if (photo) wx.previewImage({ current: photo.src, urls: photos.map(item => item.src) })
+  }
 })

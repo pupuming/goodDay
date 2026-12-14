@@ -1,1 +1,5 @@
-{ "navigationBarTitleText": "我们的相聚", "usingComponents": {} }
+{
+  "navigationBarTitleText": "我们的相聚",
+  "usingComponents": {},
+  "enablePullDownRefresh": true
+}

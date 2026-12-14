@@ -1,1 +1,5 @@
-{ "navigationBarTitleText": "拾光", "usingComponents": {} }
+{
+  "navigationBarTitleText": "拾光",
+  "usingComponents": {},
+  "enablePullDownRefresh": true
+}

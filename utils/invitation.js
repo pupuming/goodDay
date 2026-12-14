@@ -1,0 +1,50 @@
+const store = require('./store')
+const codes = new Map()
+const requests = new Map()
+
+// 同一场相聚共用短期邀请码。移除成员会在云端递增版本，立即废弃旧码。
+async function getCode(event) {
+  const key = event.id + ':' + event.inviteVersion
+  const cached = codes.get(key)
+  if (cached && cached.expiresAt > Date.now() + 60000) return cached.code
+  if (!requests.has(key)) {
+    const task = store.invite(event.id).then(result => {
+      if (!result || result.version !== event.inviteVersion) return ''
+      codes.set(key, result)
+      return result.code
+    }).finally(() => requests.delete(key))
+    requests.set(key, task)
+  }
+  return requests.get(key)
+}
+
+async function prepare(page, eventId) {
+  const event = store.getMemberEvent(eventId)
+  const canInvite = !!event && event.creatorId === store.getState()?.user.id && event.memberIds.length < store.MAX_EVENT_MEMBERS
+  const current = {}
+  page.invitationRequest = current
+  page.setData({ canInvite, shareEventId: eventId, shareCode: '', shareFailed: false })
+  if (!canInvite) return
+  const code = await getCode(event)
+  if (page.invitationRequest !== current) return
+  if (store.getMemberEvent(eventId)?.inviteVersion !== event.inviteVersion) return
+  page.setData({ shareCode: code, shareFailed: !code })
+}
+
+function card(eventId, code) {
+  const event = store.getMemberEvent(eventId)
+  if (!event || !code) return { title: '拾光', path: '/pages/home/index' }
+  return {
+    title: '邀请你加入「' + event.title + '」，点击即加入',
+    path: '/pages/invite/index?code=' + encodeURIComponent(code),
+    imageUrl: event.coverImage || '/assets/travel/travel-hero.jpg'
+  }
+}
+
+function share(event) {
+  if (event?.from === 'menu') return { title: '拾光', path: '/pages/home/index' }
+  return card(this.data.shareEventId, this.data.shareCode)
+}
+
+function retry() { return prepare(this, this.data.shareEventId) }
+module.exports = { prepare, getCode, share, retry, card }

@@ -1,1 +1,5 @@
-{ "navigationBarTitleText": "专属记忆地图", "usingComponents": {} }
+{
+  "navigationBarTitleText": "走过的地方",
+  "usingComponents": {},
+  "enablePullDownRefresh": true
+}

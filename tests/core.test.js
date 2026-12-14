@@ -2,6 +2,24 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 
 const date = require('../utils/date')
+const flow = require('../utils/flow')
+
+test('event pages prefer their route event over a different active event', () => {
+  const events = [{ id: 'route-event' }, { id: 'active-event' }]
+  assert.equal(flow.resolveEventId('route-event', 'active-event', events), 'route-event')
+  assert.equal(flow.resolveEventId('', 'active-event', events), 'active-event')
+  assert.equal(flow.resolveEventId('missing', 'active-event', events), '')
+  assert.equal(flow.resolveEventId('', 'missing-too', events), 'route-event')
+})
+
+test('global composer uses the selected group and never guesses when no target is chosen', () => {
+  const events = [{ id: 'one' }, { id: 'two' }]
+  assert.equal(flow.resolveComposerTarget(events, 'one', 'two'), 'one')
+  assert.equal(flow.resolveComposerTarget(events, '', 'two'), 'two')
+  assert.equal(flow.resolveComposerTarget(events, 'two', ''), 'two')
+  assert.equal(flow.resolveComposerTarget(events, '', ''), '')
+  assert.equal(flow.resolveComposerTarget(events, 'removed', ''), '')
+})
 
 test('event phase boundaries are inclusive at start and end', () => {
   const event = { startAt: 1000, endAt: 2000 }
@@ -95,4 +113,25 @@ test('existing local event data migrates to demo interaction defaults', () => {
   assert.deepEqual(event.moments[0].comments, [])
   assert.equal(event.memberStatuses.length, 2)
   assert.equal(store.getSettings().theme, 'light')
+})
+
+test('event invitations stop at eight members', () => {
+  const values = new Map()
+  global.wx = {
+    getStorageSync(key) { return structuredClone(values.get(key)) },
+    setStorageSync(key, value) { values.set(key, structuredClone(value)) }
+  }
+  const store = require('../utils/store')
+  store.ensureSeedData()
+  const state = store.getState()
+  const event = { id: 'invite-cap-test', title: '测试相聚', creatorId: state.user.id, memberIds: [state.user.id], startAt: 1, endAt: 2, moments: [] }
+  assert.equal(store.upsertEvent(event, state.user.id), true)
+  for (let count = 2; count <= 8; count += 1) {
+    const result = store.joinEvent(event.id)
+    assert.equal(result.ok, true)
+    assert.equal(result.count, count)
+    assert.equal(store.getEventMembers(store.getEvent(event.id)).length, count)
+  }
+  assert.deepEqual(store.joinEvent(event.id), { ok: false, reason: 'full', count: 8 })
+  assert.equal(store.getEvent(event.id).memberIds.length, 8)
 })

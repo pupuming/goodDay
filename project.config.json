@@ -3,6 +3,14 @@
   "packOptions": {
     "ignore": [
       {
+        "value": "cloudfunctions",
+        "type": "folder"
+      },
+      {
+        "value": "deployment",
+        "type": "folder"
+      },
+      {
         "value": "node_modules",
         "type": "folder"
       },
@@ -13,6 +21,22 @@
       {
         "value": "tests",
         "type": "folder"
+      },
+      {
+        "value": ".manual_",
+        "type": "prefix"
+      },
+      {
+        "value": "meet-v3-shrinking-circle.gif",
+        "type": "file"
+      },
+      {
+        "value": "拾光小程序用户使用手册.docx",
+        "type": "file"
+      },
+      {
+        "value": "assets/destinations/shanghai-yu.jpg",
+        "type": "file"
       },
       {
         "value": ".png",
@@ -31,7 +55,12 @@
         "type": "suffix"
       }
     ],
-    "include": []
+    "include": [
+      {
+        "value": "assets/map",
+        "type": "folder"
+      }
+    ]
   },
   "setting": {
     "urlCheck": true,
@@ -57,8 +86,9 @@
     }
   },
   "compileType": "miniprogram",
+  "cloudfunctionRoot": "cloudfunctions/",
   "libVersion": "3.6.7",
-  "appid": "wx5376f6a8b45f782e",
+  "appid": "wx3010a5fbe5e2a213",
   "projectname": "shiguang-mini-program",
   "miniprogramRoot": "./",
   "simulatorPluginLibVersion": {},

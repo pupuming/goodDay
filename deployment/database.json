@@ -1,0 +1,280 @@
+{
+  "appId": "wx3010a5fbe5e2a213",
+  "clientAccess": {
+    "read": false,
+    "write": false
+  },
+  "collections": [
+    {
+      "name": "users",
+      "description": "用户资料",
+      "fields": [
+        "_id",
+        "displayName",
+        "avatarFileId",
+        "createdAt",
+        "updatedAt"
+      ],
+      "indexes": []
+    },
+    {
+      "name": "companion_links",
+      "description": "搭子关系与个人备注",
+      "fields": [
+        "_id",
+        "ownerId",
+        "peerId",
+        "nickname",
+        "removedAt",
+        "updatedAt"
+      ],
+      "indexes": [
+        {
+          "keys": {
+            "ownerId": 1,
+            "status": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    {
+      "name": "events",
+      "description": "相聚事件",
+      "fields": [
+        "_id",
+        "title",
+        "subtitle",
+        "creatorId",
+        "memberIds",
+        "startAt",
+        "endAt",
+        "stopIds",
+        "visibility",
+        "coverImage",
+        "anticipationCount",
+        "inviteVersion",
+        "createdAt",
+        "updatedAt",
+        "deletedAt"
+      ],
+      "indexes": [
+        {
+          "keys": {
+            "creatorId": 1,
+            "startAt": -1
+          },
+          "unique": false
+        }
+      ]
+    },
+    {
+      "name": "event_members",
+      "description": "事件成员及当前状态",
+      "fields": [
+        "_id",
+        "eventId",
+        "userId",
+        "role",
+        "status",
+        "statusText",
+        "joinedAt",
+        "updatedAt"
+      ],
+      "indexes": [
+        {
+          "keys": {
+            "userId": 1,
+            "status": 1
+          },
+          "unique": false
+        },
+        {
+          "keys": {
+            "eventId": 1,
+            "userId": 1
+          },
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "event_stops",
+      "description": "地点和路线",
+      "fields": [
+        "_id",
+        "eventId",
+        "order",
+        "type",
+        "name",
+        "address",
+        "latitude",
+        "longitude"
+      ],
+      "indexes": [
+        {
+          "keys": {
+            "eventId": 1,
+            "order": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    {
+      "name": "preparations",
+      "description": "准备清单",
+      "fields": [
+        "_id",
+        "eventId",
+        "title",
+        "completed",
+        "order"
+      ],
+      "indexes": [
+        {
+          "keys": {
+            "eventId": 1,
+            "order": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    {
+      "name": "moments",
+      "description": "成员动态",
+      "fields": [
+        "_id",
+        "eventId",
+        "authorId",
+        "phaseAtCreation",
+        "text",
+        "images",
+        "mood",
+        "stopId",
+        "locationName",
+        "createdAt",
+        "updatedAt",
+        "deletedAt"
+      ],
+      "indexes": [
+        {
+          "keys": {
+            "eventId": 1,
+            "createdAt": -1
+          },
+          "unique": false
+        }
+      ]
+    },
+    {
+      "name": "moment_media",
+      "description": "动态照片",
+      "fields": [
+        "_id",
+        "eventId",
+        "ownerId",
+        "momentId",
+        "content",
+        "sortOrder",
+        "createdAt"
+      ],
+      "indexes": [
+        {
+          "keys": {
+            "momentId": 1,
+            "sortOrder": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    {
+      "name": "moment_comments",
+      "description": "动态评论",
+      "fields": [
+        "_id",
+        "eventId",
+        "momentId",
+        "authorId",
+        "text",
+        "createdAt",
+        "updatedAt"
+      ],
+      "indexes": [
+        {
+          "keys": {
+            "momentId": 1,
+            "createdAt": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    {
+      "name": "moment_likes",
+      "description": "动态点赞",
+      "fields": [
+        "_id",
+        "eventId",
+        "momentId",
+        "userId",
+        "createdAt"
+      ],
+      "indexes": [
+        {
+          "keys": {
+            "momentId": 1,
+            "userId": 1
+          },
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "daily_moods",
+      "description": "个人每日心情",
+      "fields": [
+        "_id",
+        "eventId",
+        "userId",
+        "date",
+        "mood",
+        "updatedAt"
+      ],
+      "indexes": [
+        {
+          "keys": {
+            "userId": 1,
+            "eventId": 1,
+            "date": 1
+          },
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "invites",
+      "description": "成员邀请",
+      "fields": [
+        "_id",
+        "creatorId",
+        "eventId",
+        "tokenHash",
+        "expiresAt",
+        "usesRemaining",
+        "version",
+        "createdAt"
+      ],
+      "indexes": [
+        {
+          "keys": {
+            "tokenHash": 1
+          },
+          "unique": true
+        }
+      ]
+    }
+  ]
+}

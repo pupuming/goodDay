@@ -1,19 +1,88 @@
-<view class="page-shell memories-page {{themeClass}}" style="padding-top:{{topInset}}px">
-  <view class="memory-header"><view><text class="eyebrow">MEMORY ARCHIVE</text><text class="page-heading">专属记忆</text></view><text class="filter-button" bindtap="toggleFilter">{{selectedCompanion || '全部搭子'}}　⌄</text></view>
-  <view wx:if="{{activeMemory}}" class="memory-context"><text class="memory-name">{{activeMemory.title}}</text><text class="memory-date">{{activeMemory.dateRange}}　·　和{{activeMemory.companionNames || '重要的人'}}</text></view>
-  <view class="map-wrap">
-    <map class="map" latitude="{{center.latitude}}" longitude="{{center.longitude}}" scale="{{scale}}" markers="{{markers}}" polyline="{{polylines}}" show-location="{{false}}" enable-scroll="{{true}}" enable-zoom="{{true}}" bindmarkertap="openMarker" bindcallouttap="openMarker">
-      <cover-view class="map-badge">{{activeMemory ? activeMemory.title : '每段相聚，都有自己的坐标'}}</cover-view>
-      <cover-view class="map-zoom" bindtap="zoomIn">＋</cover-view><cover-view class="map-zoom zoom-out" bindtap="zoomOut">−</cover-view>
-      <cover-view class="map-legend"><cover-view class="legend-line"></cover-view>{{activeMemory ? activeMemory.places.length + '个记忆地点' : '共同走过的路线'}}</cover-view>
-    </map>
+<view wx:if="{{syncFailed}}" class="retry-sync" bindtap="onShow">同步失败，点此重试</view>
+<block wx:else>
+<view class="page-shell memories-page {{themeClass}}" style="padding-top: {{topInset}}px">
+  <view class="memory-map-section">
+    <text class="memory-eyebrow">MEMORY MAP</text>
+    <text class="memory-heading">走过的地方</text>
+    <text class="map-heading">所有事件地点</text>
+
+    <view class="map-legend">
+      <view class="legend-item"><view class="legend-dot is-completed"></view><text>已完成地点</text></view>
+      <view class="legend-item"><view class="legend-dot is-pending"></view><text>待完成地点</text></view>
+      <view class="legend-item"><view class="legend-route"><view></view><view></view></view><text>事件路线</text></view>
+      <view class="legend-item"><view class="legend-region"></view><text>区域覆盖</text></view>
+    </view>
+
+    <view class="memory-map-frame">
+      <map id="memory-map" class="memory-map" latitude="{{center.latitude}}" longitude="{{center.longitude}}"
+        scale="{{scale}}" min-scale="{{3}}" max-scale="{{20}}" markers="{{markers}}" polyline="{{polylines}}" circles="{{circles}}"
+        enable-rotate="{{false}}" enable-overlooking="{{false}}" bindmarkertap="selectMapEvent" bindcallouttap="selectMapEvent"
+        bindregionchange="onMapRegionChange">
+        <cover-view wx:if="{{!markers.length}}" class="map-empty-note">{{events.length ? '暂无可定位的事件地点' : '添加事件地点后会显示在这里'}}</cover-view>
+        <cover-view wx:elif="{{!mapOverview}}" class="map-overview-control" role="button" bindtap="showOverview">查看全部</cover-view>
+        <cover-view class="map-zoom" role="button" aria-label="放大地图" bindtap="zoomIn">＋</cover-view>
+        <cover-view class="map-zoom map-zoom-out" role="button" aria-label="缩小地图" bindtap="zoomOut">−</cover-view>
+      </map>
+    </view>
+    <view wx:if="{{!mapOverview && selectedEvent}}" class="map-selection">
+      <text class="map-selection-title">{{selectedEvent.title}}</text>
+      <text class="event-status {{selectedEvent.completed ? 'status-completed' : 'status-pending'}}">{{selectedEvent.statusLabel}}</text>
+      <text wx:if="{{mapNote}}" class="map-selection-note">{{mapNote}}</text>
+    </view>
   </view>
-  <view wx:if="{{activeMemory}}" class="place-strip"><view wx:for="{{activeMemory.places}}" wx:key="*this" class="place-chip {{selectedPlaceIndex === index ? 'selected' : ''}}" data-index="{{index}}" bindtap="selectPlace">{{item}}</view></view>
-  <view wx:if="{{activeMemory}}" class="reflection-card"><text class="reflection-label">这段相聚</text><text class="reflection-quote">“大漠、落日、风沙，还有最合拍的我们。下一次还要一起走遍远方。”</text><text class="reflection-author">— 林林</text><text class="reflection-link" bindtap="openMemoryTimeline">打开完整时间线　↗</text></view>
-  <view class="section-title-row"><view><text class="section-title">回忆照片墙</text><text class="section-meta">点击照片查看大图</text></view><text class="text-link" bindtap="newEvent">＋ 下一次相聚</text></view>
-  <view class="photo-grid"><image wx:for="{{memoryPhotos}}" wx:key="index" class="memory-photo" src="{{item.src}}" mode="aspectFill" data-index="{{index}}" bindtap="previewMemoryPhoto" /></view>
-  <view class="section-title-row trips-heading"><view><text class="section-title">地图上的相聚</text><text class="section-meta">{{filteredMemories.length}} 段记忆</text></view></view>
-  <view class="memory-list-card" wx:for="{{filteredMemories}}" wx:key="id" data-id="{{item.id}}" bindtap="openMemory"><image src="{{item.photos[0].src || '/assets/travel/desert-dunes.jpg'}}" mode="aspectFill"/><view class="memory-info"><text class="memory-title">{{item.title}}</text><text class="memory-meta">{{item.companionNames}} · {{item.dateRange}}</text><text class="memory-route">{{item.placesLabel}}</text></view><text class="memory-arrow">›</text></view>
-  <view class="empty-map" wx:if="{{filteredMemories.length === 0}}"><text>路线还在等第一段故事</text><button class="small-button" bindtap="newEvent">创建一场相聚</button></view>
-  <view class="tabbar-spacer"></view>
+
+  <view class="memory-section">
+    <view class="memory-section-heading">
+      <text class="memory-section-title">按事件查看</text>
+      <text wx:if="{{events.length}}" class="memory-section-meta">{{events.length}} 场事件</text>
+    </view>
+    <view wx:if="{{events.length}}" class="memory-events">
+      <view wx:for="{{events}}" wx:key="id" class="memory-event-card {{item.id === selectedEventId ? 'is-selected' : ''}} {{item.completed ? 'event-completed' : 'event-pending'}}"
+        role="button" aria-label="{{item.title}}，{{item.statusLabel}}" data-id="{{item.id}}" bindtap="selectCard">
+        <view class="event-card-heading">
+          <text class="event-card-title">{{item.title}}</text>
+          <text class="event-status {{item.completed ? 'status-completed' : 'status-pending'}}">{{item.statusLabel}}</text>
+        </view>
+        <text wx:if="{{item.dateRange}}" class="event-card-date">{{item.dateRange}}</text>
+        <text wx:if="{{item.placesLabel}}" class="event-card-route">{{item.placesLabel}}</text>
+        <text wx:elif="{{item.region}}" class="event-card-route">{{item.region.name}} · {{item.region.point ? '区域覆盖' : '目的地区域'}}</text>
+        <text wx:else class="event-card-route route-empty">还没有添加地点</text>
+        <text wx:if="{{(item.placesLabel && !item.hasPoints) || (item.region && !item.region.point)}}" class="event-card-hint">暂无地图定位</text>
+      </view>
+    </view>
+    <view wx:else class="memory-empty">添加事件后，可以在这里按事件查看地点和回忆。</view>
+    <view wx:if="{{canInvite && shareEventId === selectedEventId}}"><button wx:if="{{shareFailed}}" class="memory-share" bindtap="retryInvite">重新生成邀请</button><button wx:else class="memory-share" open-type="share" disabled="{{!shareCode}}">微信邀请好友</button></view>
+    <text wx:if="{{selectedEvent}}" class="memory-text-button memory-detail-link" role="button" bindtap="openEvent">查看所选事件详情 ›</text>
+  </view>
+
+  <view class="memory-section">
+    <view class="memory-section-heading">
+      <text class="memory-section-title">事件回忆</text>
+      <text wx:if="{{selectedEvent}}" class="memory-section-meta">{{selectedEvent.title}}</text>
+    </view>
+    <view wx:if="{{selectedEvent.reflection}}" class="reflection-card">
+      <text class="reflection-text">“{{selectedEvent.reflection.text}}”</text>
+      <text wx:if="{{selectedEvent.reflection.authorName}}" class="reflection-author">— {{selectedEvent.reflection.authorName}}</text>
+      <text class="memory-text-button" aria-role="button" bindtap="openEvent">查看事件动态 ›</text>
+    </view>
+    <view wx:else class="memory-empty reflection-card">
+      {{!selectedEvent ? '选中事件后，可以在这里查看回忆。' : selectedEvent.completed ? '这场相聚还没有回顾。' : '事件完成后，成员发布的回顾会显示在这里。'}}
+    </view>
+  </view>
+
+  <view class="memory-section">
+    <view class="memory-section-heading">
+      <text class="memory-section-title">回忆照片</text>
+      <text wx:if="{{selectedEvent.photos.length}}" class="memory-section-meta">{{selectedEvent.photos.length}} 张</text>
+    </view>
+    <view wx:if="{{selectedEvent.photos.length}}" class="memory-photo-grid">
+      <image wx:for="{{selectedEvent.photos}}" wx:key="key" class="memory-photo" src="{{item.src}}" mode="aspectFill"
+        lazy-load="{{true}}" role="button" aria-label="查看第 {{index + 1}} 张回忆照片" data-index="{{index}}" bindtap="previewMemoryPhoto" />
+    </view>
+    <view wx:else class="memory-empty">
+      <text>{{!selectedEvent ? '选中事件后，可以在这里查看回忆照片。' : selectedEvent.completed ? '这里还没有照片，可以在事件动态中添加。' : '事件完成后，动态中的照片会显示在这里。'}}</text>
+    </view>
+  </view>
 </view>
+
+</block>

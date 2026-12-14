@@ -1,7 +1,24 @@
-<view class="tabbar {{themeClass}}">
-  <view class="tab {{selected === 0 ? 'selected' : ''}}" data-index="0" bindtap="switchTab"><text class="icon home-icon">⌂</text><text>拾光</text></view>
-  <view class="tab {{selected === 1 ? 'selected' : ''}}" data-index="1" bindtap="switchTab"><text class="icon">◷</text><text>时间线</text></view>
-  <view class="create-tab" bindtap="createEvent">＋</view>
-  <view class="tab {{selected === 2 ? 'selected' : ''}}" data-index="2" bindtap="switchTab"><text class="icon">◎</text><text>见面中</text></view>
-  <view class="tab {{selected === 3 ? 'selected' : ''}}" data-index="3" bindtap="switchTab"><text class="icon">▦</text><text>记忆</text></view>
-</view>
+<block wx:if="{{!covered}}">
+  <view class="tabbar {{themeClass}}">
+    <view class="tab {{selected === 0 ? 'selected' : ''}}" data-index="0" bindtap="switchTab" aria-role="tab" aria-selected="{{selected === 0}}" aria-label="拾光">
+      <text class="tab-icon">⌂</text>
+      <text>拾光</text>
+    </view>
+    <view class="tab {{selected === 1 ? 'selected' : ''}}" data-index="1" bindtap="switchTab" aria-role="tab" aria-selected="{{selected === 1}}" aria-label="动态">
+      <text class="tab-icon">◷</text>
+      <text>动态</text>
+    </view>
+    <view class="tab {{selected === 2 ? 'selected' : ''}}" data-index="2" bindtap="switchTab" aria-role="tab" aria-selected="{{selected === 2}}" aria-label="记忆">
+      <text class="tab-icon">▦</text>
+      <text>记忆</text>
+    </view>
+  </view>
+  <button wx:if="{{!addMenuOpen}}" class="add-fab" hover-class="add-fab-pressed" bindtap="openAddMenu" aria-label="添加新事件或动态">
+    <view class="add-fab-plus"></view>
+  </button>
+  <view wx:if="{{addMenuOpen}}" class="add-backdrop" bindtap="closeAddMenu"></view>
+  <view wx:if="{{addMenuOpen}}" class="add-menu {{themeClass}}">
+    <button class="add-option" hover-class="add-option-pressed" data-type="event" bindtap="chooseAddAction">添加新事件</button>
+    <button class="add-option" hover-class="add-option-pressed" data-type="moment" bindtap="chooseAddAction">添加动态</button>
+  </view>
+</block>

@@ -2,12 +2,15 @@ const STORAGE_KEY = 'shiguang-local-state-v1'
 const DAILY_MOOD_KEY = 'shiguang-daily-moods-v1'
 const ACTIVE_EVENT_KEY = 'shiguang-active-event-v1'
 const SETTINGS_KEY = 'shiguang-settings-v1'
+const MAX_EVENT_MEMBERS = 8
 const DEFAULT_PREPARATIONS = [
   { id: 'tickets', title: '预订兰州到敦煌动车票', completed: true },
   { id: 'camera', title: '收纳相机和保暖外套', completed: false }
 ]
 
+let cloudData
 function getState() {
+  if (cloudData) return cloudData.getState()
   return wx.getStorageSync(STORAGE_KEY) || null
 }
 
@@ -26,9 +29,9 @@ function ensureSeedData() {
     let changed = false
     storedState.settings = storedState.settings || { theme: 'light' }
     storedState.events = (storedState.events || []).map(event => {
-      if (!Array.isArray(event.prepItems) || (event.id === 'demo-sea-trip' && event.prepItems.length === 0)) { event.prepItems = event.id === 'demo-sea-trip' ? DEFAULT_PREPARATIONS.map(item => ({ ...item })) : []; changed = true }
+      if (!Array.isArray(event.prepItems)) { event.prepItems = event.id === 'demo-sea-trip' ? DEFAULT_PREPARATIONS.map(item => ({ ...item })) : []; changed = true }
       if (!Number.isFinite(event.anticipationCount) || (event.id === 'demo-sea-trip' && event.anticipationCount === 0)) { event.anticipationCount = event.id === 'demo-sea-trip' ? 86 : 0; changed = true }
-      if (!Array.isArray(event.memberStatuses) || (event.id === 'demo-sea-trip' && event.memberStatuses.length === 0)) {
+      if (!Array.isArray(event.memberStatuses)) {
         event.memberStatuses = event.id === 'demo-sea-trip' ? [
           { userId: 'local-user', status: '挑衣服中 🧥', updatedAt: Date.now() },
           { userId: 'buddy-he', status: '正在打包 🧳', updatedAt: Date.now() }
@@ -40,7 +43,7 @@ function ensureSeedData() {
         if (!Array.isArray(moment.comments)) { moment.comments = []; changed = true }
         return moment
       })
-      if (event.id === 'demo-sea-trip' && !event.moments.some(moment => moment.phaseAtCreation === 'during' && !moment.deletedAt)) {
+      if (event.id === 'demo-sea-trip' && !event.moments.some(moment => moment.phaseAtCreation === 'during')) {
         const now = Date.now()
         event.moments.push(
           { id: 'moment-during-1', authorId: 'local-user', authorName: storedState.user?.name || '林林', text: '风把云吹得很低，海边的光也刚刚好。', mood: '开心', phaseAtCreation: 'during', createdAt: now - 7200000, stopId: event.stops?.[1]?.id || '', locationName: event.stops?.[1]?.name || '', images: ['/assets/travel/ocean-memory.jpg'], likedBy: ['buddy-he'], comments: [{ id: 'comment-seed-1', authorId: 'buddy-he', authorName: '阿禾', text: '这张想洗出来。', createdAt: now - 6900000 }] },
@@ -127,6 +130,13 @@ function ensureSeedData() {
 
 function getEvents() { return (getState() || {}).events || [] }
 function getEvent(id) { return getEvents().find(event => event.id === id) || null }
+function getMemberEvents(userId = getState()?.user?.id) {
+  return getEvents().filter(event => event.memberIds?.includes(userId))
+}
+function getMemberEvent(eventId, userId = getState()?.user?.id) {
+  const event = getEvent(eventId)
+  return event?.memberIds?.includes(userId) ? event : null
+}
 function upsertEvent(event, actorId) {
   const state = getState() || { user: { id: 'local-user', name: '林林' }, companions: [], events: [], memories: [] }
   const index = state.events.findIndex(item => item.id === event.id)
@@ -134,63 +144,124 @@ function upsertEvent(event, actorId) {
     if (!actorId || event.creatorId !== actorId) return false
     state.events.unshift(event)
   } else {
-    if (!actorId || state.events[index].creatorId !== actorId) return false
+    if (!actorId || state.events[index].creatorId !== actorId || event.creatorId !== actorId) return false
     state.events[index] = event
   }
   return saveState(state)
 }
+function deleteEvent(eventId, actorId) {
+  const state = getState()
+  const event = state?.events?.find(item => item.id === eventId)
+  if (!actorId || event?.creatorId !== actorId) return false
+  state.events = state.events.filter(item => item.id !== eventId)
+  state.memories = (state.memories || []).filter(item => item.eventId !== eventId)
+  return saveState(state)
+}
+
 function addMoment(eventId, moment, actorId) {
-  const event = getEvent(eventId)
-  if (!event || !actorId || !event.memberIds.includes(actorId) || moment.authorId !== actorId) return false
-  event.moments = event.moments || []
-  event.moments.unshift(moment)
-  return upsertEvent(event, event.creatorId)
+  return mutateEvent(eventId, event => {
+    if (!event.memberIds.includes(actorId) || moment.authorId !== actorId) return false
+    event.moments = event.moments || []
+    if (event.moments.some(item => item.id === moment.id)) return false
+    event.moments.unshift(moment)
+  })
 }
 function updateMoment(eventId, momentId, updates, actorId) {
-  const event = getEvent(eventId)
-  if (!event) return false
-  const moment = (event.moments || []).find(item => item.id === momentId)
-  if (!moment || !actorId || moment.authorId !== actorId) return false
-  Object.assign(moment, {
-    text: updates.text,
-    mood: updates.mood,
-    stopId: updates.stopId,
-    locationName: updates.locationName,
-    images: updates.images
+  return mutateMoment(eventId, momentId, actorId, moment => {
+    if (moment.authorId !== actorId) return false
+    for (const field of ['text', 'mood', 'stopId', 'locationName', 'images']) {
+      if (Object.prototype.hasOwnProperty.call(updates, field)) moment[field] = updates[field]
+    }
   })
-  return upsertEvent(event, event.creatorId)
 }
 function deleteMoment(eventId, momentId, actorId) {
-  const event = getEvent(eventId)
-  if (!event) return false
-  const moment = (event.moments || []).find(item => item.id === momentId)
-  if (!moment || moment.deletedAt || !actorId || moment.authorId !== actorId) return false
-  moment.deletedAt = Date.now()
-  return upsertEvent(event, event.creatorId)
+  return mutateMoment(eventId, momentId, actorId, moment => {
+    if (moment.authorId !== actorId) return false
+    moment.deletedAt = Date.now()
+  })
 }
-function getCompanions() { return (getState() || {}).companions || [] }
+function getCompanions() { return ((getState() || {}).companions || []).filter(item => !item.removedAt) }
 function getMemories() { return (getState() || {}).memories || [] }
 
+function saveCompanion(id, name, userId) {
+  const state = getState()
+  const trimmed = (name || '').trim()
+  if (!userId || state?.user?.id !== userId || !trimmed || trimmed.length > 24) return false
+  state.companions = state.companions || []
+  if (id) {
+    const companion = state.companions.find(item => item.id === id && !item.removedAt)
+    if (!companion) return false
+    companion.name = trimmed
+  } else {
+    state.companions.push({ id: 'companion-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), name: trimmed, avatar: '' })
+  }
+  return saveState(state)
+}
+
+function removeCompanion(id, userId) {
+  const state = getState()
+  if (!userId || state?.user?.id !== userId) return false
+  const companion = (state.companions || []).find(item => item.id === id && !item.removedAt)
+  if (!companion) return false
+  companion.removedAt = Date.now()
+  return saveState(state)
+}
+
 function getActiveEventId() {
-  return wx.getStorageSync(ACTIVE_EVENT_KEY) || ''
+  const id = wx.getStorageSync(ACTIVE_EVENT_KEY) || ''
+  return id && getMemberEvent(id) ? id : ''
 }
 
 function setActiveEventId(eventId) {
-  if (eventId) wx.setStorageSync(ACTIVE_EVENT_KEY, eventId)
+  if (getMemberEvent(eventId)) wx.setStorageSync(ACTIVE_EVENT_KEY, eventId)
 }
 
 function mutateEvent(eventId, change) {
-  const event = getEvent(eventId)
-  if (!event) return false
-  change(event)
+  const state = getState()
+  const event = state?.events?.find(item => item.id === eventId)
+  if (!event || change(event) === false) return false
   event.updatedAt = Date.now()
-  return upsertEvent(event, event.creatorId)
+  return saveState(state)
 }
 
-function togglePreparation(eventId, itemId) {
+function mutateMoment(eventId, momentId, actorId, change) {
   return mutateEvent(eventId, event => {
+    if (!actorId || !event.memberIds.includes(actorId)) return false
+    const moment = (event.moments || []).find(item => item.id === momentId && !item.deletedAt)
+    return moment ? change(moment) : false
+  })
+}
+
+function savePreparation(eventId, itemId, title, actorId) {
+  const trimmed = (title || '').trim()
+  if (!actorId || !trimmed || trimmed.length > 60) return false
+  return mutateEvent(eventId, event => {
+    if (!event.memberIds.includes(actorId)) return false
+    event.prepItems = event.prepItems || []
+    if (itemId) {
+      const item = event.prepItems.find(entry => entry.id === itemId)
+      if (!item) return false
+      item.title = trimmed
+    } else {
+      event.prepItems.push({ id: 'prep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), title: trimmed, completed: false })
+    }
+  })
+}
+
+function deletePreparation(eventId, itemId, actorId) {
+  return mutateEvent(eventId, event => {
+    if (!actorId || !event.memberIds.includes(actorId)) return false
+    if (!(event.prepItems || []).some(item => item.id === itemId)) return false
+    event.prepItems = event.prepItems.filter(item => item.id !== itemId)
+  })
+}
+
+function togglePreparation(eventId, itemId, actorId = getState()?.user?.id) {
+  return mutateEvent(eventId, event => {
+    if (!actorId || !event.memberIds.includes(actorId)) return false
     const item = (event.prepItems || []).find(entry => entry.id === itemId)
-    if (item) item.completed = !item.completed
+    if (!item) return false
+    item.completed = !item.completed
   })
 }
 
@@ -200,12 +271,59 @@ function increaseAnticipation(eventId) {
   })
 }
 
+function ensureInviteCode(event) {
+  if (!event.inviteCode) event.inviteCode = `SG${event.id.replace(/[^a-z0-9]/gi, '').slice(-8).toUpperCase()}`
+  return event.inviteCode
+}
+
+function getEventMembers(event) {
+  const state = getState() || { user: {}, companions: [] }
+  return (event?.memberIds || []).map((id, index) => {
+    const member = id === state.user.id ? state.user : (state.companions || []).find(item => item.id === id)
+    return member ? { ...member, isCreator: id === event.creatorId, order: index } : { id, name: `搭子${index}`, avatar: '', isCreator: id === event.creatorId, order: index }
+  })
+}
+
+function joinEvent(eventId, companionId) {
+  const state = getState()
+  const event = state?.events?.find(item => item.id === eventId)
+  if (!event) return { ok: false, reason: 'not-found' }
+  if (!event.memberIds.includes(state.user.id) || (companionId && event.creatorId !== state.user.id)) return { ok: false, reason: 'forbidden' }
+  if (event.memberIds.length >= MAX_EVENT_MEMBERS) return { ok: false, reason: 'full', count: event.memberIds.length }
+  const nextNumber = event.memberIds.length
+  if (companionId) {
+    if (event.memberIds.includes(companionId) || !(state.companions || []).some(item => item.id === companionId && !item.removedAt)) {
+      return { ok: false, reason: 'not-available' }
+    }
+  } else {
+    companionId = 'invite-' + eventId + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8)
+    state.companions = state.companions || []
+    state.companions.push({ id: companionId, name: '搭子' + nextNumber, avatar: '' })
+  }
+  event.memberIds.push(companionId)
+  event.updatedAt = Date.now()
+  const saved = saveState(state)
+  return { ok: saved, count: event.memberIds.length, members: getEventMembers(event) }
+}
+
+function removeEventMember(eventId, memberId, actorId) {
+  return mutateEvent(eventId, event => {
+    if (!actorId || event.creatorId !== actorId || memberId === actorId || !event.memberIds.includes(memberId)) return false
+    event.memberIds = event.memberIds.filter(id => id !== memberId)
+    event.memberStatuses = (event.memberStatuses || []).filter(item => item.userId !== memberId)
+  })
+}
+
 function setMemberStatus(eventId, userId, status) {
   const state = getState()
   const event = getEvent(eventId)
   if (!state || !event || !event.memberIds.includes(userId)) return false
   return mutateEvent(eventId, item => {
     item.memberStatuses = item.memberStatuses || []
+    if (!status) {
+      item.memberStatuses = item.memberStatuses.filter(entry => entry.userId !== userId)
+      return
+    }
     const current = item.memberStatuses.find(entry => entry.userId === userId)
     if (current) Object.assign(current, { status, updatedAt: Date.now() })
     else item.memberStatuses.push({ userId, status, updatedAt: Date.now() })
@@ -213,26 +331,43 @@ function setMemberStatus(eventId, userId, status) {
 }
 
 function toggleMomentLike(eventId, momentId, userId) {
-  const state = getState()
-  const event = getEvent(eventId)
-  if (!state || !event || !event.memberIds.includes(userId)) return false
-  return mutateEvent(eventId, item => {
-    const moment = (item.moments || []).find(entry => entry.id === momentId)
-    if (!moment || moment.deletedAt) return
-    moment.likedBy = moment.likedBy || []
-    moment.likedBy = moment.likedBy.includes(userId) ? moment.likedBy.filter(id => id !== userId) : moment.likedBy.concat(userId)
+  return mutateMoment(eventId, momentId, userId, moment => {
+    const likedBy = moment.likedBy || []
+    moment.likedBy = likedBy.includes(userId) ? likedBy.filter(id => id !== userId) : likedBy.concat(userId)
   })
 }
 
+function commentText(text) {
+  return typeof text === 'string' ? text.trim() : ''
+}
+
 function addMomentComment(eventId, momentId, user, text) {
-  const event = getEvent(eventId)
-  const trimmedText = (text || '').trim()
-  if (!event || !user || !event.memberIds.includes(user.id) || !trimmedText) return false
-  return mutateEvent(eventId, item => {
-    const moment = (item.moments || []).find(entry => entry.id === momentId)
-    if (!moment || moment.deletedAt) return
+  const trimmed = commentText(text)
+  if (!trimmed || trimmed.length > 500) return false
+  return mutateMoment(eventId, momentId, user?.id, moment => {
     moment.comments = moment.comments || []
-    moment.comments.push({ id: `comment-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, authorId: user.id, authorName: user.name, text: trimmedText, createdAt: Date.now() })
+    moment.comments.push({
+      id: 'comment-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+      authorId: user.id, authorName: user.name, text: trimmed, createdAt: Date.now()
+    })
+  })
+}
+
+function updateMomentComment(eventId, momentId, commentId, actorId, text) {
+  const trimmed = commentText(text)
+  if (!trimmed || trimmed.length > 500) return false
+  return mutateMoment(eventId, momentId, actorId, moment => {
+    const comment = (moment.comments || []).find(item => item.id === commentId && item.authorId === actorId)
+    if (!comment) return false
+    comment.text = trimmed
+    comment.updatedAt = Date.now()
+  })
+}
+
+function deleteMomentComment(eventId, momentId, commentId, actorId) {
+  return mutateMoment(eventId, momentId, actorId, moment => {
+    if (!(moment.comments || []).some(item => item.id === commentId && item.authorId === actorId)) return false
+    moment.comments = moment.comments.filter(item => item.id !== commentId)
   })
 }
 
@@ -250,14 +385,26 @@ function saveSettings(settings) {
 }
 
 function getDailyMood(eventId, date) {
-  if (!eventId || !date) return null
+  if (!getMemberEvent(eventId) || !date) return null
   const moods = wx.getStorageSync(DAILY_MOOD_KEY) || {}
   return moods[`${eventId}:${date}`] || null
 }
 
+function removeDailyMood(eventId, date) {
+  if (!getMemberEvent(eventId) || !date) return false
+  const moods = wx.getStorageSync(DAILY_MOOD_KEY) || {}
+  delete moods[eventId + ':' + date]
+  try {
+    wx.setStorageSync(DAILY_MOOD_KEY, moods)
+    return true
+  } catch (error) {
+    return false
+  }
+}
+
 function saveDailyMood(eventId, date, mood) {
   const allowedMoods = ['开心', '期待', '着急', '忙碌']
-  if (!eventId || !date || !allowedMoods.includes(mood)) return false
+  if (!getMemberEvent(eventId) || !date || !allowedMoods.includes(mood)) return false
   const moods = wx.getStorageSync(DAILY_MOOD_KEY) || {}
   moods[`${eventId}:${date}`] = { eventId, date, mood, updatedAt: Date.now() }
   try {
@@ -268,4 +415,34 @@ function saveDailyMood(eventId, date, mood) {
   }
 }
 
-module.exports = { ensureSeedData, getState, saveState, getEvents, getEvent, upsertEvent, addMoment, updateMoment, deleteMoment, getCompanions, getMemories, getDailyMood, saveDailyMood, getActiveEventId, setActiveEventId, togglePreparation, increaseAnticipation, setMemberStatus, toggleMomentLike, addMomentComment, getSettings, saveSettings }
+module.exports = {
+  ensureSeedData, getState, saveState, getEvents, getEvent, getMemberEvents, getMemberEvent, upsertEvent, deleteEvent,
+  addMoment, updateMoment, deleteMoment, getCompanions, getMemories, saveCompanion, removeCompanion,
+  getDailyMood, saveDailyMood, removeDailyMood, getActiveEventId, setActiveEventId, togglePreparation, savePreparation, deletePreparation,
+  increaseAnticipation, joinEvent, removeEventMember, ensureInviteCode, getEventMembers, MAX_EVENT_MEMBERS,
+  setMemberStatus, toggleMomentLike, addMomentComment, updateMomentComment, deleteMomentComment, getSettings, saveSettings
+}
+
+// 云端只接受具体操作，成员和作者身份由微信云函数确定。
+function useCloud() {
+  cloudData = require('./cloud-data')
+  const actions = [
+    'upsertEvent', 'deleteEvent', 'saveCompanion', 'removeCompanion', 'removeEventMember',
+    'addMoment', 'updateMoment', 'deleteMoment', 'toggleMomentLike', 'setMemberStatus',
+    'addMomentComment', 'updateMomentComment', 'deleteMomentComment', 'increaseAnticipation',
+    'saveDailyMood', 'removeDailyMood', 'togglePreparation', 'savePreparation', 'deletePreparation'
+  ]
+  for (const action of actions) {
+    module.exports[action] = (...args) => cloudData.write(action, ...args)
+  }
+  module.exports.upsertEvent = event => {
+    const { id, title, subtitle, startAt, endAt, coverImage, stops } = event
+    return cloudData.write('upsertEvent', { id, title, subtitle, startAt, endAt, coverImage, stops })
+  }
+  module.exports.loadPhotos = cloudData.loadPhotos
+  module.exports.refresh = cloudData.refresh
+  module.exports.invite = id => cloudData.write('invite', id)
+  module.exports.joinByCode = cloudData.joinByCode
+  module.exports.getDailyMood = (eventId, date) => getState()?.moods.find(m => m.eventId === eventId && m.date === date)
+}
+module.exports.useCloud = useCloud

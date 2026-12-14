@@ -1,0 +1,270 @@
+const store = require('../../utils/store')
+const system = require('../../utils/system')
+const date = require('../../utils/date')
+const flow = require('../../utils/flow')
+const navigation = require('../../utils/navigation')
+const momentActions = require('../../utils/moment-actions')
+
+const PHASE_LABELS = { before: '期待中', during: '见面中', after: '回味中' }
+const BOOKMARKS_KEY = 'shiguang-bookmarked-moments'
+
+function formatTime(timestamp) {
+  const value = new Date(timestamp)
+  const now = new Date()
+  const minutes = Math.floor((now.getTime() - value.getTime()) / 60000)
+  if (!Number.isFinite(minutes)) return ''
+  if (minutes >= 0 && minutes < 60) return minutes < 1 ? '刚刚' : `${minutes}分钟前`
+  if (minutes >= 60 && minutes < 1440) return `${Math.floor(minutes / 60)}小时前`
+  return `${value.getMonth() + 1}月${value.getDate()}日 ${String(value.getHours()).padStart(2, '0')}:${String(value.getMinutes()).padStart(2, '0')}`
+}
+
+function summarizeText(text) {
+  const normalized = (text || '').trim().replace(/\s+/g, ' ')
+  const characters = Array.from(normalized)
+  const hasLongText = characters.length > 32
+  return { hasLongText, textPreview: hasLongText ? `${characters.slice(0, 32).join('')}…` : normalized }
+}
+
+Page({
+  data: { groups: [], selectedGroupId: '', onlyBookmarks: false, moments: [], topInset: 32, themeClass: '', composerOpen: false, composerKeyboardHeight: 0, editingMomentId: '', draftText: '', draftImages: [], selectedMood: '', moods: ['期待', '开心', '平静', '感动'], submitting: false, targetEventId: '', targetEventIndex: 0, targetTitle: '选择一场相聚', targetPhaseLabel: '', targetOptions: [], stopOptions: [], selectedStopIndex: 0 },
+  onLoad() { this.setData({ topInset: system.contentTopInset() }) },
+  onReady() { this.syncTabBarCover() },
+  async onPullDownRefresh() {
+    try { await this.onShow() } finally { wx.stopPullDownRefresh() }
+  },
+  async onShow() {
+    const synced = await store.refresh()
+    const stack = getCurrentPages()
+    if (stack[stack.length - 1] !== this) return
+    this.setData({ syncFailed: !synced })
+    if (!synced) {
+      if (this.stopTimer) this.stopTimer()
+      return
+    }
+
+    this.setData({ themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' })
+    this.load()
+    this.getTabBar()?.setSelected(1)
+    this.getTabBar()?.setTheme(this.data.themeClass)
+    this.syncTabBarCover()
+    const app = getApp()
+    const action = app.globalData.pendingAddAction
+    if (action?.type === 'moment') {
+      app.globalData.pendingAddAction = null
+      this.handleAddAction(action)
+    }
+  },
+  syncTabBarCover() { this.getTabBar()?.setCovered(this.data.composerOpen) },
+  load() {
+    const state = store.getState() || { user: {}, companions: [] }
+    const events = store.getMemberEvents(state.user.id)
+    const groups = events.map(event => ({ id: event.id, name: event.title }))
+    const selectedGroupId = groups.some(group => group.id === this.data.selectedGroupId) ? this.data.selectedGroupId : ''
+    const targetOptions = [{ id: '', title: '选择一场相聚' }, ...events.map(event => {
+      const phase = date.phaseFor(event)
+      return { id: event.id, title: event.title, phaseLabel: PHASE_LABELS[phase] }
+    })]
+    const resolvedTargetId = flow.resolveComposerTarget(events, this.data.targetEventId, '')
+    const target = targetOptions.find(event => event.id === resolvedTargetId)
+    const displayState = new Map(this.data.moments.map(moment => [moment.key, moment]))
+    const bookmarks = new Set(wx.getStorageSync(BOOKMARKS_KEY) || [])
+    const moments = events
+      .filter(event => !selectedGroupId || event.id === selectedGroupId)
+      .flatMap(event => (event.moments || []).filter(moment => !moment.deletedAt).map(moment => {
+        const key = `${event.id}:${moment.id}`
+        const previous = displayState.get(key)
+        const images = moment.images || []
+        return {
+          ...moment,
+          key,
+          eventId: event.id,
+          groupName: event.title,
+          avatarLabel: Array.from(moment.authorName || '搭子').pop(),
+          images,
+          liked: (moment.likedBy || []).includes(state.user.id),
+          commentCount: (moment.comments || []).length,
+          timeLabel: formatTime(moment.createdAt),
+          ...summarizeText(moment.text),
+          imageIndex: Math.min(previous?.imageIndex || 0, Math.max(0, images.length - 1)),
+          expanded: previous?.expanded || false,
+          bookmarked: bookmarks.has(key)
+        }
+      }))
+      .filter(moment => !this.data.onlyBookmarks || moment.bookmarked)
+      .sort((left, right) => right.createdAt - left.createdAt)
+    const stops = events.find(event => event.id === resolvedTargetId)?.stops || []
+    const stopOptions = [{ id: '', name: '不关联地点' }, ...stops]
+    this.setData({
+      groups, selectedGroupId, moments, targetOptions, stopOptions,
+      targetEventId: resolvedTargetId,
+      targetEventIndex: targetOptions.findIndex(event => event.id === resolvedTargetId),
+      targetTitle: target.title,
+      targetPhaseLabel: target.phaseLabel || '',
+      selectedStopIndex: Math.min(this.data.selectedStopIndex, stopOptions.length - 1)
+    })
+    store.loadPhotos(this, moments, () => this.load())
+  },
+  toggleBookmarkFilter() {
+    this.setData({ onlyBookmarks: !this.data.onlyBookmarks })
+    this.load()
+  },
+  selectGroup(event) {
+    const selectedGroupId = event.currentTarget.dataset.id || ''
+    this.setData({ selectedGroupId })
+    this.load()
+  },
+  selectTarget(event) {
+    const targetEventId = this.data.targetOptions[Number(event.detail.value)]?.id || ''
+    this.setData({ targetEventId, selectedStopIndex: 0 })
+    this.load()
+  },
+  selectStop(event) { this.setData({ selectedStopIndex: Number(event.detail.value) }) },
+  openEvent(event) { this.openEventFor(event.currentTarget.dataset.eventId) },
+  openEventFor(eventId) {
+    store.setActiveEventId(eventId)
+    navigation.openPage(navigation.eventUrl('event', eventId))
+  },
+  handleAddAction(action) {
+    if (action.type !== 'moment') return
+    this.composerReturnTab = action.returnTab || ''
+    this.setData({ composerOpen: true, targetEventId: action.eventId || '', selectedStopIndex: 0 })
+    this.syncTabBarCover()
+    this.load()
+  },
+  closeComposer() {
+    if (this.data.submitting) return
+    const returnTab = this.composerReturnTab
+    this.resetComposer()
+    if (returnTab) wx.switchTab({ url: returnTab })
+  },
+  resetComposer() {
+    this.composerReturnTab = ''
+    this.setData({ composerOpen: false, composerKeyboardHeight: 0, editingMomentId: '', draftText: '', draftImages: [], selectedMood: '', targetEventId: '', selectedStopIndex: 0 })
+    this.syncTabBarCover()
+  },
+  onComposerKeyboardChange(event) {
+    if (this.data.composerOpen) this.setData({ composerKeyboardHeight: event.detail.height || 0 })
+  },
+  onComposerBlur() { this.setData({ composerKeyboardHeight: 0 }) },
+  onDraftInput(event) { this.setData({ draftText: event.detail.value }) },
+  selectMood(event) { this.setData({ selectedMood: event.currentTarget.dataset.mood }) },
+  choosePhotos() {
+    const count = 9 - this.data.draftImages.length
+    if (count < 1 || this.data.submitting) return
+    momentActions.choosePhotos({
+      count, mediaType: ['image'], sourceType: ['album', 'camera'],
+      success: async result => this.setData({ draftImages: this.data.draftImages.concat(result.tempFiles.map(file => file.tempFilePath)).slice(0, 9) })
+    })
+  },
+  removePhoto(event) {
+    if (this.data.submitting) return
+    const index = Number(event.currentTarget.dataset.index)
+    this.setData({ draftImages: this.data.draftImages.filter((_, photoIndex) => photoIndex !== index) })
+  },
+  async publishMoment() {
+    if (this.data.submitting) return
+    const event = store.getMemberEvent(this.data.targetEventId)
+    if (!event) { wx.showToast({ title: '请先选择要记录的相聚', icon: 'none' }); return }
+    const text = this.data.draftText.trim()
+    if (!text && !this.data.draftImages.length) { wx.showToast({ title: '写点文字或添加照片吧', icon: 'none' }); return }
+    const user = store.getState().user
+    const editingId = this.data.editingMomentId
+    const existing = event.moments?.find(item => item.id === editingId && !item.deletedAt && item.authorId === user.id)
+    if (editingId && !existing) { wx.showToast({ title: '这条动态已不可编辑', icon: 'none' }); return }
+    const selectedStopId = this.data.stopOptions[this.data.selectedStopIndex]?.id
+    const stop = (event.stops || []).find(item => item.id === selectedStopId)
+    const mood = this.data.selectedMood
+    this.setData({ submitting: true })
+    let images
+    try {
+      images = await momentActions.saveImages(event.id, this.data.draftImages, existing?.images)
+    } catch (error) {
+      this.setData({ submitting: false })
+      wx.showToast({ title: '照片保存失败，请重试', icon: 'none' })
+      return
+    }
+    const createdAt = Date.now()
+    const content = { text, mood, stopId: stop?.id || '', locationName: stop?.name || '', images }
+    const saved = editingId
+      ? await store.updateMoment(event.id, editingId, content, user.id)
+      : await store.addMoment(event.id, {
+        ...content, id: 'moment-' + createdAt + '-' + Math.random().toString(36).slice(2, 7),
+        authorId: user.id, authorName: user.name, phaseAtCreation: date.phaseFor(event, createdAt), createdAt, likedBy: [], comments: []
+      }, user.id)
+    this.setData({ submitting: false })
+    if (!saved) { wx.showToast({ title: '保存失败，请重试', icon: 'none' }); return }
+    this.resetComposer()
+    if (!editingId) this.setData({ onlyBookmarks: false })
+    if (this.data.selectedGroupId) this.setData({ selectedGroupId: event.id })
+    this.load()
+    if (!editingId) wx.pageScrollTo({ scrollTop: 0, duration: 0 })
+    wx.showToast({ title: editingId ? '修改已保存' : '已发布动态', icon: 'success' })
+  },
+  changePhoto(event) {
+    const index = this.data.moments.findIndex(moment => moment.key === event.currentTarget.dataset.key)
+    if (index >= 0 && this.data.moments[index].imageIndex !== event.detail.current) {
+      this.setData({ [`moments[${index}].imageIndex`]: event.detail.current })
+    }
+  },
+  previewPhoto(event) {
+    const { key, src } = event.currentTarget.dataset
+    const moment = this.data.moments.find(item => item.key === key)
+    if (moment) wx.previewImage({ current: src, urls: moment.images })
+  },
+  toggleText(event) {
+    const index = this.data.moments.findIndex(moment => moment.key === event.currentTarget.dataset.key)
+    if (index >= 0) this.setData({ [`moments[${index}].expanded`]: !this.data.moments[index].expanded })
+  },
+  toggleBookmark(event) {
+    const key = event.currentTarget.dataset.key
+    const index = this.data.moments.findIndex(moment => moment.key === key)
+    if (index < 0) return
+    const bookmarks = new Set(wx.getStorageSync(BOOKMARKS_KEY) || [])
+    const saved = !bookmarks.has(key)
+    if (saved) bookmarks.add(key)
+    else bookmarks.delete(key)
+    try {
+      wx.setStorageSync(BOOKMARKS_KEY, [...bookmarks])
+      this.load()
+      wx.showToast({ title: saved ? '已收藏到本机' : '已取消收藏', icon: 'none' })
+    } catch {
+      wx.showToast({ title: '保存失败，请重试', icon: 'none' })
+    }
+  },
+  openPostMenu(event) {
+    const moment = this.data.moments.find(item => item.key === event.currentTarget.dataset.key)
+    if (!moment) return
+    const actions = [
+      { label: '查看所属事件', run: () => this.openEventFor(moment.eventId) },
+      { label: '查看回应', run: () => momentActions.openComments(moment.eventId, moment.id) }
+    ]
+    if (moment.authorId === store.getState()?.user?.id) {
+      actions.push(
+        { label: '编辑动态', run: () => this.editMoment(moment) },
+        { label: '删除动态', run: () => momentActions.confirmDeleteMoment(moment.eventId, moment.id, () => this.load()) }
+      )
+    }
+    wx.showActionSheet({ itemList: actions.map(action => action.label), success: async result => actions[result.tapIndex]?.run() })
+  },
+  editMoment(moment) {
+    if (moment.imagesPending || moment.imageLoadFailed) return wx.showToast({ title: '请等照片加载完成后再编辑', icon: 'none' })
+    this.composerReturnTab = ''
+    this.setData({
+      composerOpen: true, targetEventId: moment.eventId, editingMomentId: moment.id,
+      draftText: moment.text || '', draftImages: moment.images || [], selectedMood: moment.mood || '', selectedStopIndex: 0
+    })
+    this.load()
+    const index = this.data.stopOptions.findIndex(stop => stop.id === moment.stopId)
+    this.setData({ selectedStopIndex: Math.max(0, index) })
+    this.syncTabBarCover()
+  },
+  async toggleLike(event) {
+    const { eventId, id } = event.currentTarget.dataset
+    if (await store.toggleMomentLike(eventId, id, store.getState().user.id)) this.load()
+  },
+  addComment(event) {
+    const { eventId, id } = event.currentTarget.dataset
+    momentActions.openComments(eventId, id)
+  },
+  noop() {}
+})
