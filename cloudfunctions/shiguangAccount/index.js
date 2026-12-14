@@ -9,7 +9,7 @@ exports.main = async function () {
   const id = crypto.createHash('sha256').update(APPID + ':' + OPENID).digest('hex')
   const db = cloud.database()
   const users = db.collection('users')
-  const { data } = await users.where({ _id: id }).limit(1).get()
+  const { data } = await users.where({ _id: id }).field({ _id: true }).limit(1).get()
   if (!data.length) {
     try {
       await users.add({ data: {
@@ -21,7 +21,7 @@ exports.main = async function () {
       } })
     } catch (error) {
       // 同一账号可在两台设备上同时首次登录。
-      const existing = await users.where({ _id: id }).limit(1).get()
+      const existing = await users.where({ _id: id }).field({ _id: true }).limit(1).get()
       if (!existing.data.length) throw error
     }
   }

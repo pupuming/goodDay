@@ -1,15 +1,17 @@
 <view wx:if="{{syncFailed}}" class="retry-sync" bindtap="onShow">同步失败，点此重试</view>
 <block wx:else>
-<view class="page-shell dynamic-page {{themeClass}}" style="padding-top:{{topInset}}px">
-  <view class="dynamic-header">
-    <view><text class="eyebrow">TOGETHER, EVERY DAY</text><text class="page-heading">动态</text></view>
-    <text class="dynamic-count">{{moments.length}} 条记录</text>
+<view class="page-shell dynamic-page {{themeClass}}">
+  <view class="dynamic-header" style="padding-top:{{topInset}}px">
+    <view class="eyebrow" style="min-height:{{menuHeight}}px;max-width:calc({{menuLeft ? menuLeft + 'px' : '100vw - 100px'}} - 32rpx - 8px)" aria-label="动态">TOGETHER, EVERY DAY</view>
+    <view class="filter-row">
+      <scroll-view class="group-filter" scroll-x show-scrollbar="{{false}}">
+        <view class="group-chip {{selectedGroupId === '' ? 'selected' : ''}}" aria-role="button" aria-pressed="{{!selectedGroupId}}" data-id="" bindtap="selectGroup">全部分组</view>
+        <view wx:for="{{groups}}" wx:key="id" class="group-chip {{selectedGroupId === item.id ? 'selected' : ''}}" aria-role="button" aria-pressed="{{selectedGroupId === item.id}}" data-id="{{item.id}}" bindtap="selectGroup">{{item.name}}</view>
+      </scroll-view>
+      <text class="dynamic-count">{{moments.length}} 条记录</text>
+    </view>
   </view>
-  <scroll-view class="group-filter" scroll-x show-scrollbar="{{false}}">
-    <view class="group-chip {{selectedGroupId === '' ? 'selected' : ''}}" data-id="" bindtap="selectGroup">全部分组</view>
-    <view wx:for="{{groups}}" wx:key="id" class="group-chip {{selectedGroupId === item.id ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="selectGroup">{{item.name}}</view>
-  </scroll-view>
-  <view class="saved-controls"><text class="saved-filter {{onlyBookmarks ? 'selected' : ''}}" aria-role="button" bindtap="toggleBookmarkFilter">{{onlyBookmarks ? '查看全部动态' : '查看我的收藏'}}</text></view>
+  <view wx:if="{{moments.length || onlyBookmarks}}" class="saved-controls"><text class="saved-filter {{onlyBookmarks ? 'selected' : ''}}" aria-role="button" bindtap="toggleBookmarkFilter">{{onlyBookmarks ? '查看全部动态' : '查看我的收藏'}}</text></view>
   <view wx:if="{{!moments.length}}" class="dynamic-empty">
     <text class="empty-title">{{onlyBookmarks ? '还没有收藏的动态' : '还没有新的动态'}}</text>
     <text class="empty-copy">{{onlyBookmarks ? '收藏的动态会显示在这里。' : '从右下角的「＋」添加动态。'}}</text>

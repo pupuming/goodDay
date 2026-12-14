@@ -1,3 +1,4 @@
+const deletion = require('../../utils/event-deletion')
 const store = require('../../utils/store')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
@@ -10,7 +11,12 @@ function timeString(timestamp) { const date = new Date(timestamp); return `${pad
 function combineDateTime(date, time) { return new Date(`${date}T${time}:00`).getTime() }
 
 Page({
+  deleteEvent: deletion.request,
+  verifyDeletion: deletion.verify,
   data: { title: '', stops: [], startDate: '', startTime: '00:00', endDate: '', endTime: '23:59', dateError: '', editing: false, saving: false, topInset: 32, themeClass: '', memberCount: 1, choosingPlace: false },
+  onShow() { if (this.data.deleteStage === 'pending') this.verifyDeletion() },
+  onUnload() { deletion.dispose(this) },
+  onEditKeyboard(event) { this.setData({ keyboardHeight: event.detail.height || 0 }) },
   async onLoad(options) {
     if (!store.getState() && !await store.refresh()) { this.setData({ unavailable: true }); return }
     this.eventId = options.id || ''
@@ -81,7 +87,7 @@ Page({
     this.setData({ stops })
   },
   async saveEvent() {
-    if (this.data.saving || this.data.unavailable) return
+    if (this.data.deleteStage || this.data.saving || this.data.unavailable) return
     const title = this.data.title.trim()
     if (!title) { wx.showToast({ title: '先给这场相聚起个名字', icon: 'none' }); return }
     if (!this.data.startDate || !this.data.endDate) { wx.showToast({ title: '请选择开始和结束日期', icon: 'none' }); return }

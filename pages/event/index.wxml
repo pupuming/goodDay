@@ -56,3 +56,7 @@
 </view>
 
 </block>
+<view wx:if="{{deleteStage && deleteStage !== 'confirming'}}" class="delete-status {{themeClass}}">
+  <view>{{deleteStage === 'deleting' ? '正在删除事件…' : deleteStage === 'checking' ? '正在核对删除结果…' : '暂时无法核对删除结果，请检查网络。'}}</view>
+  <button wx:if="{{deleteStage === 'pending'}}" bindtap="verifyDeletion">重新核对</button>
+</view>

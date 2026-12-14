@@ -1,5 +1,6 @@
 const cloud = require('wx-server-sdk')
 const crypto = require('crypto')
+const { publicProfile, profileAction } = require('./profile')
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const db = cloud.database()
 const hash = value => crypto.createHash('sha256').update(value).digest('hex')
@@ -51,7 +52,8 @@ function asItem(row) {
   return { ...fields, id: _id }
 }
 async function snapshot(uid) {
-  const [mine, links] = await Promise.all([
+  const [profiles, mine, links] = await Promise.all([
+    db.collection('users').where({ _id: uid }).field({ displayName: true, avatarVersion: true }).limit(1).get(),
     rows('event_members', { userId: uid, status: 'active' }),
     rows('companion_links', { ownerId: uid })
   ])
@@ -98,7 +100,7 @@ async function snapshot(uid) {
       }
     }
   }
-  return { user: { id: uid, name: label(uid) }, companions, events: events.sort((a,b) => b.createdAt - a.createdAt),
+  return { user: publicProfile(uid, profiles.data[0], label), companions, events: events.sort((a,b) => b.createdAt - a.createdAt),
     moods: moods.filter(m => ids.includes(m.eventId)) }
 }
 
@@ -364,6 +366,11 @@ exports.main = async request => {
     check(APPID === 'wx3010a5fbe5e2a213' && OPENID, '请重新登录微信')
     const uid = hash(APPID + ':' + OPENID)
     check(Array.isArray(request.args))
+    if (request.action === 'saveProfile' || request.action === 'avatar') {
+      const result = await profileAction({ db, uid, openid: OPENID, action: request.action, args: request.args,
+        check, label, securityCheck, checkImage, randomId })
+      return { ok: true, ...result }
+    }
     const legacyPhotos = await moderate(request, uid, OPENID)
     const result = request.action === 'snapshot' ? {} : await db.runTransaction(tx => mutate(tx, uid, request, legacyPhotos))
     if (['invite', 'upload', 'photo'].includes(request.action)) return { ok: true, ...result }

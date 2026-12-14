@@ -30,7 +30,7 @@ Page({
   retryInvite: invitation.retry,
   onShareAppMessage: invitation.share,
   data: {
-    event: {}, hasEvent: false, countdown: {}, eventBuddy: '阿禾', eventDate: '', eventPlace: '', eventRange: '', eventRoute: '', groupPosition: '',
+    avatarSrc: '', event: {}, hasEvent: false, countdown: {}, eventBuddy: '阿禾', eventDate: '', eventPlace: '', eventRange: '', eventRoute: '', groupPosition: '',
     monthLabel: '', approachOffset: 0, userName: '林林', memberAvatars: [], memberNames: '', eventPhase: 'before',
     lastSeenLabel: '新的故事，从这次开始', topInset: 32, entryVisible: false, entryMoods: ['开心', '期待', '着急', '忙碌'],
     selectedEntryMood: '', entryApproachOffset: 0, todayLabel: '', themeClass: '', prepCompleted: 0, prepTotal: 0,
@@ -55,6 +55,7 @@ Page({
     }
 
     this.applyTheme()
+    store.showAvatar(this)
     this.load()
     if (this.data.inviteModalOpen) {
       if (this.data.inviteEvent.id !== this.data.event.id) this.hideInviteOverlay()
@@ -77,7 +78,7 @@ Page({
       this.openInviteOverlay(pendingInviteEventId)
     }
     const today = localDateKey()
-    if (this.data.hasEvent && !pendingInviteEventId && wx.getStorageSync('shiguang-entry-shown-date') !== today) {
+    if (this.data.hasEvent && !this.data.createModalOpen && !pendingInviteEventId && wx.getStorageSync('shiguang-entry-shown-date') !== today) {
       wx.setStorageSync('shiguang-entry-shown-date', today)
       const now = new Date()
       const todayLabel = `${now.getMonth() + 1}月${now.getDate()}日 · 星期${'日一二三四五六'[now.getDay()]}`
@@ -231,7 +232,7 @@ Page({
   },
   removeCreatePlace() { this.setData({ createPlace: null }) },
   async submitCreateEvent() {
-    if (this.data.creating) return
+    if (!this.data.createModalOpen || this.data.creating || this.data.choosingPlace) return
     const title = this.data.createTitle.trim()
     if (!title) { wx.showToast({ title: '先给这场相聚起个名字', icon: 'none' }); return }
     if (!this.data.createStartDate || !this.data.createEndDate) { wx.showToast({ title: '请选择开始和结束日期', icon: 'none' }); return }

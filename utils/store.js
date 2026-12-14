@@ -1,3 +1,4 @@
+const { characters } = require('./nickname')
 const STORAGE_KEY = 'shiguang-local-state-v1'
 const DAILY_MOOD_KEY = 'shiguang-daily-moods-v1'
 const ACTIVE_EVENT_KEY = 'shiguang-active-event-v1'
@@ -280,7 +281,7 @@ function getEventMembers(event) {
   const state = getState() || { user: {}, companions: [] }
   return (event?.memberIds || []).map((id, index) => {
     const member = id === state.user.id ? state.user : (state.companions || []).find(item => item.id === id)
-    return member ? { ...member, isCreator: id === event.creatorId, order: index } : { id, name: `搭子${index}`, avatar: '', isCreator: id === event.creatorId, order: index }
+    return member ? { ...member, initial: characters(member.name || '搭')[0], isCreator: id === event.creatorId, order: index } : { id, name: `搭子${index}`, avatar: '', isCreator: id === event.creatorId, order: index }
   })
 }
 
@@ -439,6 +440,8 @@ function useCloud() {
     const { id, title, subtitle, startAt, endAt, coverImage, stops } = event
     return cloudData.write('upsertEvent', { id, title, subtitle, startAt, endAt, coverImage, stops })
   }
+  module.exports.showAvatar = cloudData.showAvatar
+  module.exports.saveProfile = cloudData.saveProfile
   module.exports.loadPhotos = cloudData.loadPhotos
   module.exports.refresh = cloudData.refresh
   module.exports.invite = id => cloudData.write('invite', id)

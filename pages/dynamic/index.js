@@ -26,8 +26,25 @@ function summarizeText(text) {
 }
 
 Page({
-  data: { groups: [], selectedGroupId: '', onlyBookmarks: false, moments: [], topInset: 32, themeClass: '', composerOpen: false, composerKeyboardHeight: 0, editingMomentId: '', draftText: '', draftImages: [], selectedMood: '', moods: ['期待', '开心', '平静', '感动'], submitting: false, targetEventId: '', targetEventIndex: 0, targetTitle: '选择一场相聚', targetPhaseLabel: '', targetOptions: [], stopOptions: [], selectedStopIndex: 0 },
-  onLoad() { this.setData({ topInset: system.contentTopInset() }) },
+  data: {
+    groups: [], selectedGroupId: '', onlyBookmarks: false, moments: [],
+    topInset: 32, menuHeight: 32, menuLeft: 0, themeClass: '',
+    composerOpen: false, composerKeyboardHeight: 0, editingMomentId: '', draftText: '', draftImages: [],
+    selectedMood: '', moods: ['期待', '开心', '平静', '感动'], submitting: false,
+    targetEventId: '', targetEventIndex: 0, targetTitle: '选择一场相聚', targetPhaseLabel: '',
+    targetOptions: [], stopOptions: [], selectedStopIndex: 0
+  },
+  onLoad() { this.updateHeaderLayout() },
+  onResize() { this.updateHeaderLayout() },
+  updateHeaderLayout() {
+    let menu
+    try { menu = wx.getMenuButtonBoundingClientRect() } catch (_) {}
+    this.setData({
+      topInset: menu?.top > 0 ? menu.top : system.topInset(),
+      menuHeight: menu?.height > 0 ? menu.height : 32,
+      menuLeft: menu?.left > 0 ? menu.left : 0
+    })
+  },
   onReady() { this.syncTabBarCover() },
   async onPullDownRefresh() {
     try { await this.onShow() } finally { wx.stopPullDownRefresh() }
@@ -42,7 +59,12 @@ Page({
       return
     }
 
-    this.setData({ themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' })
+    const dark = store.getSettings().theme === 'dark'
+    this.setData({ themeClass: dark ? 'dark-theme' : '' })
+    wx.setNavigationBarColor({
+      frontColor: dark ? '#ffffff' : '#000000',
+      backgroundColor: dark ? '#171515' : '#fffdfa'
+    })
     this.load()
     this.getTabBar()?.setSelected(1)
     this.getTabBar()?.setTheme(this.data.themeClass)
@@ -110,8 +132,10 @@ Page({
   },
   selectGroup(event) {
     const selectedGroupId = event.currentTarget.dataset.id || ''
+    if (selectedGroupId === this.data.selectedGroupId) return
     this.setData({ selectedGroupId })
     this.load()
+    wx.pageScrollTo({ scrollTop: 0, duration: 0 })
   },
   selectTarget(event) {
     const targetEventId = this.data.targetOptions[Number(event.detail.value)]?.id || ''

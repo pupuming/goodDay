@@ -79,3 +79,13 @@ button { font-family: inherit; }
 .retry-sync { padding: 240rpx 40rpx; text-align: center; color: #b1365e; }
 button.memory-share { display: block; width: 100%; margin: 20rpx auto; border-radius: 22rpx; background: #146447; color: #fff; font-size: 28rpx; line-height: 84rpx; font-weight: 600; }
 button.memory-share[disabled] { background: #70877d; color: #fff; }
+
+.user-portrait { display: block; border-radius: 50%; overflow: hidden; background: #efe6e5; }
+.default-portrait { position: relative; }
+.default-portrait::before, .default-portrait::after {
+  content: ""; display: block; position: absolute; border-radius: 50%; background: #b8979b;
+}
+.default-portrait::before { width: 33%; height: 33%; top: 22%; left: 33.5%; }
+.default-portrait::after { width: 65%; height: 52%; top: 62%; left: 17.5%; }
+.dark-theme .default-portrait { background: #513e44; }
+.dark-theme .default-portrait::before, .dark-theme .default-portrait::after { background: #cfa9b2; }

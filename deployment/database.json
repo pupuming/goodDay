@@ -12,6 +12,8 @@
         "_id",
         "displayName",
         "avatarFileId",
+        "avatarVersion",
+        "avatarContent",
         "createdAt",
         "updatedAt"
       ],

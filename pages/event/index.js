@@ -1,3 +1,4 @@
+const deletion = require('../../utils/event-deletion')
 const invitation = require('../../utils/invitation')
 const store = require('../../utils/store')
 const date = require('../../utils/date')
@@ -20,6 +21,8 @@ function formatMomentTime(timestamp) {
 }
 
 Page({
+  deleteEvent: deletion.request,
+  verifyDeletion: deletion.verify,
   retryInvite: invitation.retry,
   onShareAppMessage: invitation.share,
   data: { event: {}, phases: PHASES, selectedPhase: 'before', filteredMoments: [], composerOpen: false, draftText: '', draftImages: [], moods: ['期待', '开心', '平静', '感动'], selectedMood: '', selectedStopId: '', selectedStopName: '', stopOptions: [], editingMomentId: '', submitting: false, isCreator: false, currentUserId: '', memberNames: '', eventRange: '', routeLabel: '', countdownText: '', phaseCaption: '', composerPlaceholder: '', recordAction: '', actualPhase: '', topInset: 32, themeClass: '' },
@@ -31,6 +34,7 @@ Page({
     try { await this.onShow() } finally { wx.stopPullDownRefresh() }
   },
   async onShow() {
+    if (this.data.deleteStage) return this.verifyDeletion()
     const synced = await store.refresh()
     const stack = getCurrentPages()
     if (stack[stack.length - 1] !== this) return
@@ -46,7 +50,7 @@ Page({
     invitation.prepare(this, this.eventId)
   },
   onHide() { this.stopTimer() },
-  onUnload() { this.stopTimer() },
+  onUnload() { deletion.dispose(this); this.stopTimer() },
   loadEvent() {
     const event = store.getMemberEvent(this.eventId)
     if (!event) {
@@ -248,23 +252,5 @@ Page({
     else navigation.back()
   },
   editEvent() { navigation.openPage(navigation.eventUrl('event-form', this.eventId)) },
-  openInvite() { navigation.openPage(navigation.eventUrl('invite', this.eventId)) },
-  deleteEvent() {
-    if (!this.data.isCreator) return
-    wx.showModal({
-      title: '删除这场相聚？',
-      content: '这场相聚的倒计时、动态、回应和记忆会一起移除。',
-      confirmText: '删除',
-      confirmColor: '#ad2b55',
-      success: async result => {
-        if (!result.confirm) return
-        if (await store.deleteEvent(this.eventId, store.getState()?.user?.id)) {
-          wx.showToast({ title: '事件已删除', icon: 'success' })
-          navigation.back()
-        } else {
-          wx.showToast({ title: '事件删除失败', icon: 'none' })
-        }
-      }
-    })
-  }
+  openInvite() { navigation.openPage(navigation.eventUrl('invite', this.eventId)) }
 })

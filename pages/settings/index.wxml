@@ -1,6 +1,15 @@
 <view class="page-shell settings-page {{themeClass}}" style="padding-top:{{topInset}}px">
-  <view class="settings-brand"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text><view><text class="wordmark">拾光</text><text class="settings-caption">把共同经历，认真收好</text></view></view>
-  <view class="settings-profile"><view class="profile-avatar">{{user.name[0]}}</view><view><text class="profile-name">{{user.name}}</text><text class="profile-subtitle">个人与偏好</text></view></view>
+  <view class="settings-brand"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text><view><text class="wordmark">设置</text><text class="settings-caption">把共同经历，认真收好</text></view></view>
+  <view class="settings-profile">
+    <view class="edit-photo" data-editor="avatar" bindtap="openEditor" aria-role="button" aria-label="编辑头像">
+      <image wx:if="{{avatarSrc}}" class="user-portrait" src="{{avatarSrc}}" mode="aspectFill" />
+      <view wx:else class="user-portrait default-portrait"></view>
+      <view class="camera-badge"><view class="camera-icon"></view></view>
+    </view>
+    <view class="edit-name" data-editor="name" bindtap="openEditor" aria-role="button" aria-label="编辑昵称">
+      <text>{{user.name || '正在读取资料'}}</text><view class="pencil-icon"></view>
+    </view>
+  </view>
   <view class="settings-group">
     <view class="settings-row" bindtap="refreshAccount"><view><text class="settings-title">微信账号 · {{accountStatus}}</text><text wx:if="{{accountNumber}}" class="settings-detail">账号编号 {{accountNumber}}</text></view></view>
     <view class="settings-row"><view><text class="settings-title">深色模式</text><text class="settings-detail">为夜晚换一套柔和底色</text></view><switch checked="{{darkMode}}" color="#cf3d6a" bindchange="toggleDarkMode"/></view>
@@ -8,4 +17,30 @@
     <view class="settings-row" bindtap="showAbout"><view><text class="settings-title">关于拾光</text><text class="settings-detail">数据与隐私说明</text></view><text class="settings-arrow">›</text></view>
   </view>
   <text class="settings-footnote">每段相聚，都是只属于你们的共同记忆。</text>
+  <view wx:if="{{editor}}" class="editor-overlay" style="padding-bottom: {{keyboard}}px">
+    <view class="editor-backdrop" bindtap="closeEditor"></view>
+    <view class="profile-editor">
+      <view class="editor-head">
+        <button disabled="{{saving}}" bindtap="closeEditor">取消</button>
+        <text>{{editor === 'name' ? '编辑昵称' : editor === 'crop' ? '调整头像' : '编辑头像'}}</text>
+        <button wx:if="{{editor !== 'avatar'}}" class="save" bindtap="saveEditor" loading="{{saving}}" disabled="{{saving || (editor === 'name' ? !!nameError : !cropReady)}}">保存</button>
+        <view wx:else class="spacer"></view>
+      </view>
+      <block wx:if="{{editor === 'name'}}">
+        <input type="nickname" class="name-input" value="{{draft}}" maxlength="-1" disabled="{{saving}}" placeholder="输入昵称" adjust-position="{{false}}" confirm-type="done" bindinput="changeName" bindblur="changeName" bindconfirm="confirmName" bindkeyboardheightchange="onKeyboard" />
+        <view class="name-tips {{nameError ? 'editor-error' : ''}}"><text>{{nameError || '可输入 1–8 个字符'}}</text><text>{{nameLength}} / 8</text></view>
+      </block>
+      <block wx:elif="{{editor === 'avatar'}}">
+        <button wx:if="{{canChoose}}" class="choice" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" disabled="{{saving}}">使用微信头像</button>
+        <button class="choice" bindtap="chooseAlbum" disabled="{{saving}}">从相册选择</button>
+        <button wx:if="{{user.avatarVersion}}" class="choice" bindtap="saveEditor" loading="{{saving}}" disabled="{{saving}}">恢复默认头像</button>
+      </block>
+      <block wx:else>
+        <view class="crop-frame"><canvas type="2d" id="crop" bindtouchstart="panStart" catchtouchmove="panMove"></canvas></view>
+        <slider min="100" max="300" value="100" block-size="22" activeColor="#cf3d6a" disabled="{{!cropReady || saving}}" bindchanging="zoomCrop" bindchange="zoomCrop" />
+        <text class="crop-tip">{{!cropReady ? '正在读取照片…' : lowRes ? '原图较小，建议选择更清晰的照片' : '拖动图片调整位置，滑动横条缩放'}}</text>
+      </block>
+      <text wx:if="{{error}}" class="editor-error">{{error}}</text>
+    </view>
+  </view>
 </view>

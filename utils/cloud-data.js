@@ -27,6 +27,54 @@ async function photoPath(eventId, id) {
   try { return await task } finally { pending.delete(id) }
 }
 
+// 独立于事件照片缓存，头像只保留在当前账号的内存中。
+let avatarCache = null
+function avatarKey(user) {
+  return user?.avatarVersion ? user.id + ':' + user.avatarVersion : ''
+}
+
+async function showAvatar(page) {
+  const user = state?.user
+  const key = avatarKey(user)
+  const current = () => key === avatarKey(state?.user) && getCurrentPages().slice(-1)[0] === page
+  if (page.avatarKey !== key) {
+    page.avatarKey = key
+    page.setData({ avatarSrc: '' })
+  }
+  if (!key) return
+  if (avatarCache?.key !== key) {
+    const request = call('avatar', user.avatarVersion).then(result => {
+      if (result.id !== user.id || result.version !== user.avatarVersion || !result.content) throw new Error('头像已更新')
+      return 'data:image/jpeg;base64,' + result.content
+    })
+    avatarCache = { key, request }
+  }
+  const entry = avatarCache
+  try {
+    const src = await entry.request
+    if (current() && page.data.avatarSrc !== src) page.setData({ avatarSrc: src })
+  } catch (error) {
+    if (avatarCache === entry) avatarCache = null
+  }
+}
+
+function saveProfile(field, value) {
+  const id = state?.user?.id
+  return queue(async () => {
+    if (!id || id !== state?.user?.id || id !== await getApp().loginToCloud()) throw new Error('请重新登录')
+    const result = await call('saveProfile', field, value)
+    if (result.id !== id) throw new Error('账号已变更，请重启')
+    const user = { ...state.user }
+    if (field === 'name') user.name = result.name
+    else {
+      user.avatarVersion = result.avatarVersion
+      avatarCache = value ? { key: avatarKey(user), request: Promise.resolve('data:image/jpeg;base64,' + value) } : null
+    }
+    state.user = user
+    return user
+  })
+}
+
 let active = new Set()
 let galleries = []
 
@@ -48,6 +96,7 @@ function accept(next) {
     photoIds.delete(path)
     try { wx.getFileSystemManager().unlinkSync(path) } catch (error) { /* 已由微信清理 */ }
   }
+  if (avatarKey(next.user) !== avatarCache?.key) avatarCache = null
   state = next
 }
 
@@ -116,7 +165,7 @@ function write(action, ...args) {
       if (result.state) accept(result.state)
       return result
     } catch (error) {
-      wx.showToast({ title: error.message || '云端保存失败，请重试', icon: 'none' })
+      if (action !== 'deleteEvent') wx.showToast({ title: error.message || '云端保存失败，请重试', icon: 'none' })
       return false
     }
   })
@@ -154,4 +203,4 @@ function joinByCode(code) {
   })
 }
 
-module.exports = { joinByCode, refresh, write, upload, loadPhotos, getState: () => state }
+module.exports = { showAvatar, saveProfile, joinByCode, refresh, write, upload, loadPhotos, getState: () => state }
