@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>拾光 · 3D 期待值心愿罐</title>
+  <style>
+    :root{--page:#fafafa;--card:#fff;--surface:#f5f5f5;--text:#171717;--secondary:#737373;--muted:#a0a0a0;--border:#e8e8e8;--divider:#efefef;--brand:#d83b68;--brand-soft:#f9e6ec;--success:#5b6cff;--danger:#ed4956}
+    *{box-sizing:border-box} body{margin:0;background:#ecebea;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif}.page{width:min(1080px,100%);margin:auto;padding:36px 22px 60px}.eyebrow{font-size:12px;letter-spacing:2px;color:var(--brand);font-weight:700}h1{margin:8px 0;font-size:32px}.intro{color:var(--secondary);line-height:1.7;font-size:14px}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin:22px 0;padding:13px 15px;border:1px solid var(--border);border-radius:16px;background:var(--card)}.group{display:flex;align-items:center;gap:7px}.label{color:var(--secondary);font-size:13px;margin-right:3px}.choice{padding:7px 13px;border:1px solid var(--border);border-radius:999px;background:var(--card);color:var(--secondary);cursor:pointer}.choice.active{border-color:var(--brand);background:var(--brand-soft);color:var(--brand);font-weight:700}.content{display:grid;grid-template-columns:minmax(280px,390px) 1fr;gap:22px;align-items:start}.phone{position:relative;min-height:720px;overflow:hidden;border:10px solid #242424;border-radius:48px;background:var(--page);box-shadow:0 22px 50px #2223}.notch{position:absolute;z-index:2;top:0;left:50%;width:150px;height:29px;border-radius:0 0 18px 18px;background:#060606;transform:translateX(-50%)}.screen{padding:48px 18px 25px}.top{display:flex;justify-content:space-between;align-items:center;margin:0 4px 17px}.small{color:var(--secondary);font-size:10px;letter-spacing:1.5px}.name{display:block;font:700 20px "Songti SC",serif;margin-top:3px}.more{border:1px solid var(--border);border-radius:20px;background:var(--card);padding:6px 12px;letter-spacing:3px}.card{border:1px solid var(--border);border-radius:23px;background:var(--card);padding:16px}.kicker{font-size:9px;letter-spacing:1.3px;color:var(--secondary)}.summary{display:flex;justify-content:space-between;align-items:flex-start}.count{margin-top:5px;font-weight:800;font-size:18px}.count strong{font-size:49px;line-height:1;color:var(--brand);margin:0 4px}.date{margin-top:2px;color:var(--secondary);font-size:11px}.jar-figure {
+      flex: 0 0 clamp(104px, 36%, 132px);
+      min-width: 0;
+      margin: 0 0 15px;
+      text-align: center;
+    }
+    .jar-shell {
+      position: relative;
+      aspect-ratio: 144 / 184;
+      cursor: grab;
+      touch-action: none;
+    }
+    .jar-shell:active { cursor: grabbing; }
+    .jar-art { display: block; width: 100%; height: 100%; }
+    .jar-label {
+      display: block;
+      margin-top: 5px;
+      color: var(--brand);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+    .summary { gap: 8px; align-items: center; }
+    .summary > div { min-width: 0; }
+    .people{display:flex;justify-content:center;gap:20px;min-height:75px}.person{text-align:center}.avatar{display:grid;place-items:center;width:43px;height:43px;border-radius:50%;border:3px solid #fff;background:#263553;color:#fff;font-weight:800;box-shadow:0 0 0 3px var(--brand)}.person:nth-child(2) .avatar{background:#a5074b}.person:nth-child(3) .avatar{background:#625194}.person-name{display:block;margin-top:4px;font-size:11px;font-weight:700}.person-color{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:3px}.hero{height:130px;border-radius:13px;background:url('../assets/destinations/disney-castle.jpg') center/cover;position:relative;overflow:hidden}.hero:after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,#000b)}.hero-text{position:absolute;z-index:1;left:13px;bottom:11px;color:#fff}.hero-text small{font-size:8px;letter-spacing:2px}.hero-text strong{display:block;font-size:19px;margin-top:4px}.foot{display:flex;justify-content:space-between;color:var(--secondary);font-size:10px;margin-top:10px}.hint{text-align:center;color:var(--secondary);font-size:11px;margin:13px 0}.readout{border:1px solid var(--border);border-radius:18px;background:var(--card);padding:18px}.readout h2{margin:0 0 12px;font-size:19px}.readout p{color:var(--secondary);font-size:13px;line-height:1.65}.legend{display:flex;flex-wrap:wrap;gap:9px 14px;margin:13px 0}.legend-item{display:flex;align-items:center;gap:6px;color:var(--secondary);font-size:12px}.dot{width:10px;height:10px;border-radius:50%}.sensor{width:100%;height:9px;border-radius:9px;background:var(--surface);overflow:hidden;margin:16px 0 6px}.sensor i{display:block;height:100%;width:50%;background:var(--brand);transition:width .15s}.button{width:100%;padding:10px;border-radius:11px;background:var(--brand);color:#fff;font-weight:700;cursor:pointer}.note{padding:13px;border-radius:12px;background:var(--surface);color:var(--secondary);font-size:12px;line-height:1.6}.status{min-height:19px;color:var(--secondary);font-size:12px;margin-top:7px}.status.error{color:var(--danger)}
+    @media(max-width:760px){.page{padding:25px 14px 42px}.content{grid-template-columns:1fr}.phone{width:min(390px,100%);margin:auto}.readout{width:min(390px,100%);margin:auto}}
+  </style>
+</head>
+<body>
+<main class="page"><header><div class="eyebrow">拾光 · 3D 组件预览</div><h1>期待值心愿罐</h1><p class="intro">瓶身使用色彩规范中的白色、灰色、边框色和弱分割色表达透明玻璃。成员爱心继续使用成员专属颜色。手机允许陀螺仪后，倾斜设备即可看到爱心左右晃动，电脑上可在瓶内左右拖动爱心。</p></header>
+<section class="controls"><div class="group"><span class="label">事件人数</span><button class="choice active" data-n="2">两人</button><button class="choice" data-n="3">三人</button></div><div class="group"><span class="label">期待值</span><button class="choice active" data-p="0">初始 · 0%</button><button class="choice" data-p="50">50%</button><button class="choice" data-p="100">100%</button></div></section>
+<section class="content"><div class="phone"><div class="notch"></div><div class="screen"><div class="top"><div><span class="small">我的分组</span><span class="name">去看冬天的海</span></div><button class="more">•••</button></div><section class="card"><div class="kicker">COUNTDOWN · 大家 去看冬天的海</div><div class="summary"><div><div class="count">距离见面还有 <strong>12</strong> 天</div><div class="date">2026年12月24日 · 象山相聚</div></div><figure class="jar-figure">
+  <div class="stage">
+    <div class="jar-shell" id="jar">
+      <svg class="jar-art" viewBox="0 0 144 184" aria-hidden="true">
+        <defs>
+          <linearGradient id="glass" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop stop-color="#f5f5f5"/>
+            <stop offset=".43" stop-color="#fff"/>
+            <stop offset="1" stop-color="#e8e8e8"/>
+          </linearGradient>
+          <linearGradient id="glassLip" x2="0%" y2="100%">
+            <stop stop-color="#fff"/>
+            <stop offset="1" stop-color="#e8e8e8"/>
+          </linearGradient>
+          <clipPath id="jarInterior">
+            <path d="M48 30 H96 Q98 36 106 39 Q119 45 121 64 L128 147 Q131 171 108 174 H36 Q13 171 16 147 L23 64 Q25 45 38 39 Q46 36 48 30 Z"/>
+          </clipPath>
+          <path id="heartGem" d="M0 -5 C-8 -15 -21 -4 -12 6 L-2 15 Q0 17 2 15 L12 6 C21 -4 8 -15 0 -5 Z"/>
+        </defs>
+        <ellipse cx="72" cy="176" rx="54" ry="5" fill="#171717" opacity=".07"/>
+        <path id="jarWall" d="M44 25 H100 V31 Q103 37 110 39 Q123 44 126 64 L134 146 Q137 173 112 177 H32 Q7 173 10 146 L18 64 Q21 44 34 39 Q41 37 44 31 Z"
+              fill="url(#glass)" stroke="#a0a0a0" stroke-width="2.5" stroke-linejoin="round"/>
+        <g clip-path="url(#jarInterior)">
+          <g id="hearts" opacity=".82"></g>
+        </g>
+        <path d="M38 44 Q26 49 24 67 L17 146 Q15 168 36 171 H108 Q129 168 127 146 L120 67 Q118 49 106 44 Z"
+              fill="none" stroke="#fff" stroke-width="1.5" opacity=".88"/>
+        <path d="M28 72 L23 128 M23 145 Q22 158 32 164 M116 68 L123 135"
+              fill="none" stroke="#fff" stroke-linecap="round" stroke-width="3" opacity=".94"/>
+        <path d="M33 172 Q72 167 111 172 Q104 177 72 177 Q40 177 33 172Z" fill="#a0a0a0" opacity=".22"/>
+        <rect id="jarLip" x="32" y="9" width="80" height="22" rx="11"
+              fill="url(#glassLip)" stroke="#a0a0a0" stroke-width="2.5"/>
+        <ellipse cx="72" cy="13.5" rx="31" ry="4.8" fill="#fff" fill-opacity=".55" stroke="#fff" stroke-width="1.5"/>
+        <path d="M40 24 H104" stroke="#a0a0a0" stroke-opacity=".42" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+  </div>
+  <figcaption class="jar-label" id="label" aria-live="polite">期待值 0%</figcaption>
+</figure></div><div class="people" id="people"></div><div class="hero"><div class="hero-text"><small>NEXT CHAPTER</small><strong>把冬天留给海</strong></div></div><div class="foot"><span>新的故事，从这次开始</span><span>打开相聚 ↗</span></div></section><p class="hint">倾斜手机，或在瓶内左右拖动爱心</p></div></div>
+<aside class="readout"><h2>交互与色彩说明</h2><p>瓶子本体只使用规范中的卡片白、次级背景、普通边框和弱文字灰，玻璃高光使用白色透明度。品牌粉只用于期待值文字和页面重点交互。</p><div class="legend" id="legend"></div><div class="note">左右倾斜时，瓶身固定，爱心会滑向低的一侧。也可以在瓶内拖动爱心。</div><button class="button" id="sensor">启用手机陀螺仪</button><div class="status" id="status">当前使用鼠标拖动预览</div><div class="sensor"><i id="sensorBar"></i></div><p class="note">切到 50% 或 100% 可以看到爱心晃动。</p></aside></section></main>
+<script>
+  const members=[{name:'林林',initial:'林',color:'#d83b68'},{name:'阿禾',initial:'阿',color:'#833ab4'},{name:'周周',initial:'周',color:'#fcaf45'}]
+  let peopleCount = 2
+  let progress = 0
+  let drag = null
+  let targetTilt = 0
+  let tilt = 0
+  let frame = null
+  let sensorEnabled = false
+  let sensorTilt = 0
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  const jar=document.querySelector('#jar'), hearts=document.querySelector('#hearts'), label=document.querySelector('#label'), people=document.querySelector('#people'), legend=document.querySelector('#legend'), status=document.querySelector('#status'), bar=document.querySelector('#sensorBar')
+  // Bottom rows fill first, with alternating depths and scales.
+  const points = [
+    [37,96,.64], [54,99,.76], [73,100,.68], [91,98,.74], [108,94,.64],
+    [30,81,.60], [49,83,.68], [68,83,.76], [88,83,.67], [110,80,.64],
+    [36,67,.64], [55,66,.70], [76,66,.64], [99,65,.69],
+    [47,52,.64], [67,49,.69], [89,51,.63]
+  ]
+
+  function draw() {
+    document.querySelectorAll('[data-n]').forEach(button => {
+      const selected = Number(button.dataset.n) === peopleCount
+      button.classList.toggle('active', selected)
+      button.setAttribute('aria-pressed', selected)
+    })
+    document.querySelectorAll('[data-p]').forEach(button => {
+      const selected = Number(button.dataset.p) === progress
+      button.classList.toggle('active', selected)
+      button.setAttribute('aria-pressed', selected)
+    })
+    const amount = Math.round(points.length * progress / 100)
+    hearts.innerHTML = points.slice(0, amount).map(([, , scale], i) => {
+      const member = members[i % peopleCount]
+      return '<g class="heart-piece"><g transform="scale(' + scale + ')">' +
+        '<use href="#heartGem" transform="translate(0 2)" fill="#171717" opacity=".15"/>' +
+        '<use href="#heartGem" fill="' + member.color + '"/>' +
+        '<path d="M-11 -4 Q-7 -10 -2 -5 Q-9 -4 -9 1 Z" fill="#fff" opacity=".6"/>' +
+        '<path d="M0 14 L5 2 L13 -2 Q14 3 8 8 Z" fill="#171717" opacity=".12"/>' +
+        '</g></g>'
+    }).join('')
+    heartPieces = [...hearts.querySelectorAll('.heart-piece')]
+    positionHearts()
+    label.textContent = '期待值 ' + progress + '%'
+    people.innerHTML = members.slice(0, peopleCount).map(member =>
+      '<div class="person"><div class="avatar">' + member.initial +
+      '</div><span class="person-name">' + member.name +
+      '</span><span class="person-color" style="background:' + member.color + '"></span></div>'
+    ).join('')
+    legend.innerHTML = members.slice(0, peopleCount).map(member =>
+      '<span class="legend-item"><i class="dot" style="background:' + member.color +
+      '"></i>' + member.name + '的爱心</span>'
+    ).join('')
+    bar.style.width = progress + '%'
+  }
+
+  let heartPieces = []
+
+  function positionHearts() {
+    heartPieces.forEach((piece, i) => {
+      const [x, y] = points[i]
+      const baseX = 72 + (x - 72) * .77
+      const baseY = 146 - (100 - y) * 1.49
+      const movedX = Math.max(36, Math.min(108, baseX + tilt * [19, 24, 21][i % 3]))
+      const angle = [-16, 11, -6, 16][i % 4] + tilt * 11
+      piece.setAttribute('transform', 'translate(' + movedX + ' ' + baseY + ') rotate(' + angle + ')')
+    })
+  }
+
+  function animateHearts() {
+    const difference = targetTilt - tilt
+    tilt = Math.abs(difference) < .004 ? targetTilt : tilt + difference * .22
+    positionHearts()
+    frame = tilt === targetTilt ? null : requestAnimationFrame(animateHearts)
+  }
+
+  function moveHearts(nextTilt) {
+    targetTilt = Math.max(-1, Math.min(1, nextTilt))
+    if (reducedMotion.matches) {
+      if (frame !== null) cancelAnimationFrame(frame)
+      frame = null
+      tilt = targetTilt
+      positionHearts()
+    } else if (frame === null && tilt !== targetTilt) {
+      frame = requestAnimationFrame(animateHearts)
+    }
+  }
+
+  document.querySelectorAll('[data-n]').forEach(button => button.onclick = () => {
+    peopleCount = Number(button.dataset.n)
+    draw()
+  })
+  document.querySelectorAll('[data-p]').forEach(button => button.onclick = () => {
+    progress = Number(button.dataset.p)
+    draw()
+  })
+
+  jar.addEventListener('pointerdown', event => {
+    if (drag || event.button !== 0) return
+    drag = { id: event.pointerId, startX: event.clientX, tilt }
+    jar.setPointerCapture(event.pointerId)
+  })
+  jar.addEventListener('pointermove', event => {
+    if (!drag || event.pointerId !== drag.id) return
+    moveHearts(drag.tilt + (event.clientX - drag.startX) / (jar.clientWidth * .4))
+  })
+  function releaseDrag(event) {
+    if (!drag || event.pointerId !== drag.id) return
+    drag = null
+    moveHearts(sensorTilt)
+  }
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    jar.addEventListener(name, releaseDrag)
+  }
+
+  const sensor = document.querySelector('#sensor')
+  sensor.onclick = async () => {
+    if (sensorEnabled) return
+    if (!window.isSecureContext || typeof DeviceOrientationEvent === 'undefined') {
+      status.textContent = '当前页面无法读取手机方向，可以在瓶内拖动爱心。'
+      return
+    }
+    sensor.disabled = true
+    try {
+      if (typeof DeviceOrientationEvent.requestPermission === 'function' &&
+          await DeviceOrientationEvent.requestPermission() !== 'granted') {
+        status.textContent = '未获得方向权限，可以在瓶内拖动爱心。'
+        return
+      }
+      sensorEnabled = true
+      status.textContent = '等待手机方向数据。也可以在瓶内拖动爱心。'
+      let received = false
+      const waitForSensor = setTimeout(() => {
+        status.textContent = '尚未收到方向数据，可以在瓶内拖动爱心。'
+      }, 3000)
+      window.addEventListener('deviceorientation', event => {
+        const screenAngle = screen.orientation?.angle ?? window.orientation ?? 0
+        if (!Number.isFinite(event.beta) || !Number.isFinite(event.gamma)) return
+        const landscape = screenAngle === 90 || screenAngle === 270 || screenAngle === -90
+        const degrees = landscape ? event.beta : event.gamma
+        const reversed = screenAngle === 180 || screenAngle === 270 || screenAngle === -90
+        const direction = reversed ? -1 : 1
+        sensorTilt = Math.max(-1, Math.min(1, direction * degrees / (landscape ? 45 : 30)))
+        if (!drag) moveHearts(sensorTilt)
+        if (!received) {
+          received = true
+          clearTimeout(waitForSensor)
+          status.textContent = '已接收手机方向。左右倾斜即可晃动爱心。'
+        }
+      }, { passive: true })
+    } catch {
+      status.textContent = '无法读取手机方向，可以在瓶内拖动爱心。'
+    } finally {
+      sensor.disabled = sensorEnabled
+    }
+  }
+  draw()
+</script></body></html>

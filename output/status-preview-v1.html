@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>拾光｜我的状态预览</title>
+  <style>
+    :root {
+      --page: #fafafa;
+      --card: #fff;
+      --surface: #f5f5f5;
+      --text: #171717;
+      --secondary: #737373;
+      --muted: #a0a0a0;
+      --border: #e8e8e8;
+      --divider: #efefef;
+      --brand: #d83b68;
+      --brand-pressed: #b72d57;
+      --brand-soft: #f9e6ec;
+      --success: #5b6cff;
+      --danger: #ed4956;
+      --ring: conic-gradient(#833ab4, #d83b68, #f77737, #fcaf45, #833ab4);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #e9e9e9; color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; }
+    button, input { font: inherit; }
+    button { border: 0; cursor: pointer; }
+    .stage { display: grid; min-height: 100vh; place-items: center; padding: 28px; }
+    .phone { position: relative; width: min(390px, 100%); min-height: 844px; overflow: hidden; border: 11px solid #242424; border-radius: 52px; background: var(--page); box-shadow: 0 20px 55px rgba(0,0,0,.22); }
+    .notch { position: absolute; z-index: 5; top: 0; left: 50%; width: 168px; height: 34px; border-radius: 0 0 22px 22px; background: #050505; transform: translateX(-50%); }
+    .screen { min-height: 822px; padding: 52px 22px 34px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; margin: 0 4px 21px; }
+    .group { display: flex; flex-direction: column; gap: 4px; }
+    .eyebrow { color: var(--secondary); font-size: 12px; letter-spacing: 2px; }
+    .group-name { font-family: "Songti SC", serif; font-size: 23px; font-weight: 700; }
+    .more { display: grid; width: 54px; height: 37px; place-items: center; border: 1px solid var(--border); border-radius: 22px; background: var(--card); color: var(--text); font-size: 18px; letter-spacing: 3px; }
+    .countdown { position: relative; overflow: hidden; padding: 20px; border: 1px solid var(--border); border-radius: 25px; background: var(--card); }
+    .kicker { color: var(--secondary); font-size: 11px; letter-spacing: 1.7px; }
+    .title { display: flex; align-items: baseline; gap: 7px; margin-top: 8px; font-size: 25px; font-weight: 800; }
+    .days { color: var(--brand); font-size: 62px; line-height: 1.1; letter-spacing: -4px; }
+    .date { margin-top: 3px; color: var(--secondary); font-size: 15px; }
+    .people { display: grid; grid-template-columns: 1fr 72px 1fr; align-items: center; min-height: 188px; padding: 20px 0 9px; }
+    .person { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 30px; }
+    .status-pill { position: absolute; top: 0; left: 50%; min-width: 112px; max-width: 150px; overflow: hidden; padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); box-shadow: 0 5px 16px rgba(0,0,0,.07); color: var(--text); font-size: 13px; text-align: center; text-overflow: ellipsis; white-space: nowrap; transform: translateX(-50%); }
+    .status-pill.editable { border-color: var(--brand); color: var(--brand); }
+    .avatar-ring { display: grid; width: 104px; height: 104px; padding: 6px; place-items: center; border-radius: 50%; background: var(--ring); }
+    .avatar { display: grid; width: 100%; height: 100%; place-items: center; border: 4px solid var(--card); border-radius: 50%; background: #263553; color: white; font-size: 34px; font-weight: 800; }
+    .avatar.buddy { background: #b5074e; }
+    .name { margin-top: 7px; font-size: 17px; font-weight: 800; }
+    .city { margin-top: 2px; color: var(--secondary); font-size: 14px; }
+    .route { position: relative; height: 20px; border-top: 3px dashed #d8d8d8; }
+    .plane { position: absolute; top: -15px; left: 50%; padding: 0 5px; background: var(--card); color: var(--brand); font-size: 22px; transform: translateX(-50%); }
+    .hero { position: relative; height: 254px; overflow: hidden; border-radius: 15px; background: #777 url('../assets/travel/desert-dunes.jpg') center/cover; }
+    .hero::after { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 35%, rgba(0,0,0,.72)); content: ""; }
+    .hero-copy { position: absolute; z-index: 1; right: 21px; bottom: 18px; left: 21px; color: white; }
+    .hero-kicker { font-size: 11px; letter-spacing: 2px; }
+    .hero-title { margin-top: 6px; font-size: 29px; font-weight: 800; }
+    .hero-place { margin-top: 5px; font-size: 14px; }
+    .footer { display: flex; justify-content: space-between; margin-top: 16px; color: var(--secondary); font-size: 14px; }
+    .tools { display: flex; gap: 9px; margin-top: 15px; }
+    .tool { padding: 8px 11px; border-radius: 10px; background: var(--surface); color: var(--brand); font-size: 13px; }
+    .fab { position: absolute; right: 24px; bottom: 31px; display: grid; width: 58px; height: 58px; place-items: center; border-radius: 50%; background: linear-gradient(135deg, #ed4956, #b72d9a); color: white; font-size: 36px; box-shadow: 0 9px 24px rgba(216,59,104,.28); }
+    .hint { margin: 18px auto 0; color: var(--secondary); font-size: 12px; text-align: center; }
+    .scrim { position: absolute; z-index: 10; inset: 0; display: none; align-items: flex-end; background: rgba(0,0,0,.38); }
+    .scrim.open { display: flex; }
+    .sheet { width: 100%; padding: 23px 22px calc(22px + env(safe-area-inset-bottom)); border-radius: 27px 27px 0 0; background: var(--card); }
+    .sheet-head { display: flex; align-items: flex-start; justify-content: space-between; }
+    .sheet-title { font-size: 22px; font-weight: 800; }
+    .sheet-copy { margin-top: 6px; color: var(--secondary); font-size: 13px; }
+    .close { width: 30px; height: 30px; border-radius: 50%; background: var(--surface); color: var(--secondary); font-size: 22px; line-height: 25px; }
+    .field { position: relative; margin-top: 20px; }
+    .field input { width: 100%; height: 50px; padding: 0 56px 0 15px; border: 1px solid var(--border); border-radius: 13px; outline: 0; background: var(--page); color: var(--text); font-size: 17px; }
+    .field input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+    .counter { position: absolute; top: 16px; right: 14px; color: var(--muted); font-size: 12px; }
+    .error { min-height: 19px; margin-top: 6px; color: var(--danger); font-size: 12px; }
+    .actions { display: flex; gap: 10px; margin-top: 6px; }
+    .action { flex: 1; height: 46px; border-radius: 13px; font-size: 15px; font-weight: 700; }
+    .cancel { background: var(--surface); color: var(--text); }
+    .save { background: var(--brand); color: white; }
+    .save:active { background: var(--brand-pressed); }
+    .clear { width: 100%; margin-top: 12px; background: transparent; color: var(--danger); font-size: 13px; }
+    @media (max-width: 430px) { .stage { padding: 0; }.phone { width: 100%; min-height: 100vh; border: 0; border-radius: 0; }.screen { min-height: 100vh; } }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <section class="phone" aria-label="拾光首页预览">
+      <div class="notch"></div>
+      <div class="screen">
+        <header class="topbar"><div class="group"><span class="eyebrow">我的分组</span><span class="group-name">爱爱心</span></div><button class="more" aria-label="更多">•••</button></header>
+        <section class="countdown">
+          <div class="kicker">COUNTDOWN · 大家 爱爱心</div>
+          <div class="title">距离见面还有 <span class="days">12</span> 天</div>
+          <div class="date">2026年12月24日 · 象山相聚</div>
+          <div class="people">
+            <div class="person">
+              <button id="statusPill" class="status-pill editable" type="button" aria-label="编辑我的状态">今天也在期待</button>
+              <div class="avatar-ring"><div class="avatar">林</div></div><div class="name">林林</div><div class="city">杭州</div>
+            </div>
+            <div class="route"><span class="plane">✈</span></div>
+            <div class="person"><div class="status-pill">正在打包 🧳</div><div class="avatar-ring"><div class="avatar buddy">阿</div></div><div class="name">阿禾</div><div class="city">兰州</div></div>
+          </div>
+          <div class="hero"><div class="hero-copy"><div class="hero-kicker">NEXT CHAPTER</div><div class="hero-title">把冬天留给海</div><div class="hero-place">杭州东站 · 象山松兰山 · 宁波</div></div></div>
+          <div class="footer"><span>新的故事，从这次开始</span><span>打开相聚　↗</span></div>
+        </section>
+        <div class="tools"><span class="tool">全部事件</span><span class="tool">今日心情</span><span class="tool">输入邀请码</span></div>
+        <p class="hint">点击头像上方的状态即可编辑，最多 8 个字符</p>
+      </div>
+      <button class="fab" aria-label="创建事件">＋</button>
+      <div id="scrim" class="scrim" role="dialog" aria-modal="true" aria-label="编辑我的状态">
+        <form id="statusForm" class="sheet">
+          <div class="sheet-head"><div><div class="sheet-title">编辑我的状态</div><div class="sheet-copy">这条状态会显示在你的头像上方</div></div><button id="closeButton" class="close" type="button" aria-label="关闭">×</button></div>
+          <div class="field"><input id="statusInput" maxlength="8" autocomplete="off" placeholder="例如：今天也在期待" /><span id="counter" class="counter">0/8</span></div>
+          <div id="error" class="error" aria-live="polite"></div>
+          <div class="actions"><button id="cancelButton" class="action cancel" type="button">取消</button><button class="action save" type="submit">保存状态</button></div>
+          <button id="clearButton" class="clear" type="button">清除我的状态</button>
+        </form>
+      </div>
+    </section>
+  </main>
+  <script>
+    const pill = document.querySelector('#statusPill')
+    const scrim = document.querySelector('#scrim')
+    const input = document.querySelector('#statusInput')
+    const counter = document.querySelector('#counter')
+    const error = document.querySelector('#error')
+    const fallback = '设置我的状态'
+    let status = '今天也在期待'
+    function lengthOf(value) { return Array.from(value).length }
+    function refreshCounter() { counter.textContent = `${lengthOf(input.value)}/8`; error.textContent = lengthOf(input.value) > 8 ? '状态最多 8 个字符' : '' }
+    function openEditor() { input.value = status === fallback ? '' : status; refreshCounter(); scrim.classList.add('open'); requestAnimationFrame(() => input.focus()) }
+    function closeEditor() { scrim.classList.remove('open'); error.textContent = '' }
+    pill.addEventListener('click', openEditor)
+    input.addEventListener('input', refreshCounter)
+    document.querySelector('#closeButton').addEventListener('click', closeEditor)
+    document.querySelector('#cancelButton').addEventListener('click', closeEditor)
+    document.querySelector('#clearButton').addEventListener('click', () => { status = fallback; pill.textContent = status; closeEditor() })
+    document.querySelector('#statusForm').addEventListener('submit', event => { event.preventDefault(); const value = input.value.trim(); if (!value) { error.textContent = '请输入状态，或选择清除我的状态'; return } if (lengthOf(value) > 8) { error.textContent = '状态最多 8 个字符'; return } status = value; pill.textContent = value; closeEditor() })
+    scrim.addEventListener('click', event => { if (event.target === scrim) closeEditor() })
+  </script>
+</body>
+</html>

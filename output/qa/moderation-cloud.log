@@ -1,0 +1,20 @@
+snapshot true 752 10fb3287-0424-4c5c-b00a-9dc6808f1b0b 
+upsertEvent true 1774 9cf60389-5f9d-4bc6-9b20-08e0b255ea8a 
+upsertEvent true 1784 f01de2ca-d000-4688-b6ba-cece51f2cca2 
+invite true 1307 765f82ff-0de1-43c1-bdbe-423cac1a44c8 
+join true 795 0ead3eef-b5b2-4b59-bfae-27016b6d6448 
+savePreparation true 1318 d16c8fd9-8a03-4104-993f-3f2a56067748 
+togglePreparation true 804 9418508b-3deb-4cdb-9edc-a703df76c406 
+deletePreparation true 747 724b31ba-07ad-4cd7-bd1f-faecfdabc79b 
+saveDailyMood true 1407 a37243ad-fc9b-4ad3-9285-efc927cd60c7 
+removeDailyMood true 791 ee41747d-1ab4-403a-b24c-17d51360a4df 
+setMemberStatus true 1431 9b6f2745-86b1-42f3-9f68-673de3451dca 
+increaseAnticipation true 920 c2eab1f5-fdaf-45b9-9ae5-8d132b054804 
+upload true 2829 f1786832-33c1-41f2-80d4-3664227ea6b3 
+addMoment true 1666 4bd2faee-aa17-4b21-bdf2-57f3781a3d25 
+photo true 788 894bc9a5-63a5-4970-a956-27e98ea5df7d 
+deleteEvent true 894 05bcbff4-d49e-4ce1-931a-80e17e5ea4b3 
+timeout waiting for automator response [
+  '    at Receiver.getData (/private/tmp/shiguang-auto-node/node_modules/ws/lib/receiver.js:427:17)',
+  '    at Receiver.startLoop (/private/tmp/shiguang-auto-node/node_modules/ws/lib/receiver.js:196:22)'
+]

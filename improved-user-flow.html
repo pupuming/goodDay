@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>拾光 · 相聚流程原型</title>
+<style>
+:root { color-scheme: light; --ink:#242e2a; --muted:#606a62; --brand:#235344; --brand-dark:#193f34; --cream:#f7f5ee; --paper:#fffefa; --line:#e2e6de; --wash:#e7eee4; }
+* { box-sizing:border-box }
+body { margin:0; min-height:100vh; color:var(--ink); background:#e9eee7; font:15px/1.55 "Instrument Sans","PingFang SC","Microsoft YaHei",sans-serif }
+button,input,textarea { font:inherit }
+button { cursor:pointer; color:inherit }
+button:focus-visible,input:focus-visible,textarea:focus-visible { outline:2px solid #42775f; outline-offset:3px }
+h1,h2,h3,p { margin:0 }
+h1,h2,h3 { line-height:1.28 }
+img { display:block; max-width:100%; object-fit:cover }
+small { color:var(--muted); font-size:.82rem }
+.wrap { margin:auto; max-width:960px; padding:30px 30px 40px }
+.studio { display:flex; gap:36px; align-items:flex-start; justify-content:center }
+.guide { width:255px; flex:none; position:sticky; top:32px; padding-top:25px }
+.guide h1 { font-size:29px; letter-spacing:.04em; margin-bottom:8px }
+.guide p { color:var(--muted); margin-bottom:23px }
+.scenarios { display:grid; gap:6px }
+.scenarios button { padding:11px 14px; min-height:44px; text-align:left; border:1px solid transparent; border-radius:12px; background:transparent }
+.scenarios button[aria-pressed="true"] { background:#fbfcf8; border-color:#cdd9ce; font-weight:700; color:var(--brand-dark) }
+.phone { width:min(100%,426px); flex:none; background:var(--cream); border:1px solid #d4ddd2; border-radius:29px; overflow:hidden; box-shadow:0 16px 54px #173d2920; display:grid; grid-template-rows:auto 1fr auto; min-height:690px }
+.top { display:flex; justify-content:space-between; align-items:center; min-height:69px; padding:12px 21px; border-bottom:1px solid var(--line) }
+.top strong { font-size:23px; letter-spacing:.11em }
+.top button,.link { color:var(--brand); border:0; background:none; font-weight:650; min-height:44px; padding:6px 0 }
+#screen { padding:18px 20px 24px; min-width:0 }
+nav { display:grid; grid-template-columns:repeat(3,1fr); background:var(--paper); border-top:1px solid var(--line); padding:7px 12px }
+nav button { border:none; background:none; color:var(--muted); min-height:47px; border-radius:11px; padding:4px 2px; font-size:13px }
+nav button[aria-current="page"] { background:var(--wash); font-weight:700; color:var(--brand-dark) }
+.hero { position:relative; border-radius:19px; overflow:hidden; min-height:244px; display:flex; align-items:flex-end; color:white; background:var(--brand-dark) }
+.hero img,.hero::after { position:absolute; inset:0; width:100%; height:100% }
+.hero::after { content:""; background:linear-gradient(180deg,#16372d24 0%,#102e24d9 100%) }
+.hero-copy { z-index:1; padding:21px; overflow-wrap:anywhere }
+.hero h1 { font-size:28px; margin:6px 0 }
+.hero p { font-size:13px; color:#f1f4ed }
+.hero .count { font-size:42px; line-height:1; font-weight:700; margin:7px 0 10px; font-variant-numeric:tabular-nums }
+.count span { font-size:15px; margin-left:5px }
+.page-title { font-size:24px; margin:8px 0 }
+.section-title { font-size:16px; margin:20px 0 9px }
+.action,.secondary { min-height:46px; border:1px solid transparent; border-radius:12px; padding:9px 14px; font-weight:650 }
+.action { background:var(--brand); color:#fff }
+.secondary { background:var(--paper); border-color:var(--line); color:var(--brand-dark) }
+.full { display:block; width:100%; margin-top:12px }
+.panel { background:var(--paper); border:1px solid var(--line); border-radius:15px; padding:14px; margin-top:12px; overflow-wrap:anywhere }
+.moods,.tabs { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px }
+.moods button,.tabs button { background:var(--paper); border:1px solid var(--line); padding:7px 12px; min-height:41px; border-radius:100px }
+.moods button[aria-pressed="true"],.tabs button[aria-pressed="true"] { background:var(--wash); border-color:#a9c0ab; color:var(--brand-dark); font-weight:650 }
+.entry-list { display:grid; gap:8px; margin:12px 0 0 }
+.event-card { width:100%; display:grid; grid-template-columns:72px minmax(0,1fr) auto; gap:12px; text-align:left; align-items:center; background:var(--paper); border:1px solid var(--line); border-radius:15px; padding:9px; overflow-wrap:anywhere }
+.event-card img,.event-card .placeholder { width:72px; height:64px; border-radius:9px; background:#dce6da }
+.event-card small,.event-card strong { display:block }
+.event-card small { margin-top:3px }
+.event-card .arrow { color:var(--brand); padding-right:4px; font-size:20px }
+.event-head { margin-bottom:11px; overflow-wrap:anywhere }
+.event-head .link { margin-bottom:3px }
+.list-row { display:flex; align-items:flex-start; gap:9px; padding:8px 0; overflow-wrap:anywhere }
+.list-row input { accent-color:var(--brand); flex:none; margin-top:4px }
+.record { padding:11px 0; border-top:1px solid var(--line); margin-top:8px; overflow-wrap:anywhere }
+.record img { margin-top:8px; width:100%; max-height:220px; border-radius:10px }
+.record p { margin-top:3px; white-space:pre-wrap }
+form { display:grid; gap:11px }
+form label { display:grid; gap:5px; font-size:14px }
+form input:not([type="checkbox"]),form textarea { width:100%; min-width:0; border:1px solid #cad4ca; border-radius:9px; background:var(--paper); padding:9px; color:inherit }
+form textarea { resize:vertical; min-height:96px }
+.inline-form { display:flex; align-items:center; margin-top:10px }
+.form-help,.empty { color:var(--muted) }
+.fields { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+dialog { width:min(calc(100% - 32px),388px); border:1px solid var(--line); border-radius:17px; padding:20px; color:var(--ink); background:var(--cream) }
+dialog::backdrop { background:#193b3468 }
+dialog h2 { margin-bottom:12px }
+.dialog-actions { display:flex; gap:8px; justify-content:flex-end }
+.form-error:not(:empty) { color:#8d382b; font-size:13px }
+#notice { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); padding:9px 16px; border-radius:10px; color:white; background:var(--brand-dark); max-width:90%; z-index:2 }
+@media(max-width:730px) {
+  .wrap { padding:14px 12px 22px }
+  .studio { display:grid; justify-items:center; gap:12px }
+  .guide { position:static; padding-top:0; width:min(100%,426px) }
+  .guide h1 { font-size:19px; margin-bottom:3px }
+  .guide p { margin-bottom:9px; font-size:13px }
+  .scenarios { grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px }
+  .scenarios button { text-align:center; padding:6px 2px; font-size:12px }
+  .phone { min-height:625px; border-radius:20px }
+  #screen { padding-inline:15px }
+  .top { padding-inline:15px }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="studio">
+    <aside class="guide">
+      <h1>拾光 · 改版原型</h1>
+      <p>切换演示阶段，体验同一场相聚。</p>
+      <div class="scenarios" aria-label="相聚演示阶段">
+        <button data-stage="before" aria-pressed="true">相聚前</button>
+        <button data-stage="during" aria-pressed="false">相聚中</button>
+        <button data-stage="after" aria-pressed="false">相聚后</button>
+      </div>
+    </aside>
+    <div class="phone">
+      <header class="top"><strong>拾光</strong><button data-action="new">＋ 新建相聚</button></header>
+      <main id="screen" aria-label="小程序预览"></main>
+      <nav aria-label="小程序导航">
+        <button data-page="home" aria-current="page">首页</button>
+        <button data-page="events">相聚</button>
+        <button data-page="memories">记忆</button>
+      </nav>
+    </div>
+  </div>
+</div>
+<dialog id="dialog"></dialog>
+<div id="notice" role="status" hidden></div>
+<script>
+const day = 86400000
+const demoStart = new Date('2026-12-25T10:00')
+const demoEnd = new Date('2026-12-27T18:00')
+const demoTimes = { before: new Date('2026-12-13T10:00'), during: demoStart, after: new Date('2026-12-28T10:00') }
+const stageNames = { before: '相聚前', during: '相聚中', after: '相聚后' }
+const detailTabs = { timeline: '时间线', tasks: '准备', route: '行程' }
+const images = {
+  cover: 'assets/travel/travel-hero.jpg',
+  desert: 'assets/travel/desert-dunes.jpg'
+}
+const events = [
+  { id: 'winter', name: '去看冬天的海', person: '阿禾', place: '象山松兰山', start: demoStart.getTime(), end: demoEnd.getTime(), image: images.cover,
+    tasks: [{ text: '订往返车票', done: true }, { text: '收拾相机和保暖外套', done: false }],
+    records: [{ stage: 'before', createdAt: +demoTimes.before, text: '想找一家看得见海的咖啡店，坐到太阳下山。' }] },
+  { id: 'west', name: '西北之夏', person: '阿禾', place: '敦煌 · 张掖', start: +new Date('2026-06-12T10:00'), end: +new Date('2026-06-18T18:00'), image: images.desert,
+    tasks: [], records: [{ stage: 'during', createdAt: +new Date('2026-06-15T19:10'), text: '鸣沙山的日落，比我们想象得还要安静。', photo: images.desert }] },
+  { id: 'walk', name: '周末散步', person: '周周', place: '', start: +new Date('2026-12-06T15:00'), end: +new Date('2026-12-06T18:00'), image: '',
+    tasks: [], records: [{ stage: 'during', createdAt: +new Date('2026-12-06T17:50'), text: '走到天黑才回家，顺路买了两块蛋糕。' }] }
+]
+const screen = document.querySelector('#screen')
+const dialog = document.querySelector('#dialog')
+const notice = document.querySelector('#notice')
+const dateTimeLabel = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const moodLabels = ['期待', '开心', '平静', '忙碌']
+let stage = 'before'
+let page = 'home'
+let eventId = 'winter'
+let detailTab = 'timeline'
+let returnPage = 'events'
+let noticeTimer
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character])
+}
+function phase(event) {
+  const now = +demoTimes[stage]
+  if (event.start > now) return 'before'
+  return event.end > now ? 'during' : 'after'
+}
+function primaryEvent() {
+  const byStart = [...events].sort((left, right) => left.start - right.start)
+  return byStart.find(event => phase(event) === 'during') || byStart.find(event => phase(event) === 'before')
+}
+function currentEvent() { return events.find(event => event.id === eventId) }
+function eventMeta(event) {
+  return [event.person && '和' + event.person, dateTimeLabel.format(event.start), event.place].filter(Boolean).map(escapeHtml).join(' · ')
+}
+function notify(message) {
+  if (dialog.open) {
+    dialog.querySelector('.form-error').textContent = message
+    return
+  }
+  clearTimeout(noticeTimer)
+  notice.textContent = message
+  notice.hidden = false
+  noticeTimer = setTimeout(() => { notice.hidden = true }, 1900)
+}
+function action(label, name, style = 'action full') {
+  return `<button class="${style}" data-action="${name}">${label}</button>`
+}
+function eventCard(event) {
+  const thumbnail = event.image ? `<img src="${event.image}" alt="">` : '<span class="placeholder" aria-hidden="true"></span>'
+  return `<button class="event-card" data-event="${event.id}">${thumbnail}<span><strong>${escapeHtml(event.name)}</strong><small>${eventMeta(event)}</small></span><span class="arrow" aria-hidden="true">›</span></button>`
+}
+function renderHome() {
+  const event = primaryEvent()
+  if (!event) {
+    return `<h1 class="page-title">下一次相聚</h1><div class="panel"><p>还没有安排新的见面。</p>${action('创建下一次相聚', 'new')}</div>`
+  }
+  const isLive = phase(event) === 'during'
+  const remaining = Math.ceil((event.start - demoTimes[stage]) / day)
+  const count = isLive ? '' : `<div class="count">${remaining}<span>天</span></div>`
+  const heroImage = event.image ? `<img src="${event.image}" alt="">` : ''
+  const mood = isLive ? '' : `<section class="panel"><h2 class="section-title" style="margin:0">今天想到这次见面</h2><div class="moods">${moodLabels.map(label => `<button data-mood="${label}" aria-pressed="${event.mood === label}">${label}</button>`).join('')}</div></section>`
+  return `<div class="hero">${heroImage}<div class="hero-copy"><p>${isLive ? '正在相聚' : '距离下一次见面'}</p>${count}<h1>${escapeHtml(event.name)}</h1><p>${eventMeta(event)}</p></div></div>
+    ${isLive ? action('现场记录', 'home-live') : ''}
+    <button class="${isLive ? 'secondary' : 'action'} full" data-event="${event.id}">查看相聚详情</button>${mood}`
+}
+function renderList(isMemory) {
+  const list = events.filter(event => (phase(event) === 'after') === isMemory)
+    .sort((left, right) => isMemory ? right.end - left.end : left.start - right.start)
+  const title = isMemory ? '记忆' : '相聚'
+  const empty = isMemory ? '结束后的相聚会收在这里。' : '还没有进行中或已安排的相聚。'
+  return `<h1 class="page-title">${title}</h1><div class="entry-list">${list.map(eventCard).join('') || `<div class="panel empty">${empty}</div>`}</div>${isMemory ? action('＋ 发起下一次相聚', 'new') : ''}`
+}
+function renderTasks(event) {
+  const rows = event.tasks.map((task, index) => `<label class="list-row"><input type="checkbox" data-task="${index}" ${task.done ? 'checked' : ''}>${escapeHtml(task.text)}</label>`).join('')
+  return `<section class="panel">${rows || '<p class="empty">还没有准备事项。</p>'}
+    <form class="inline-form" data-form="task"><input name="task" maxlength="70" required aria-label="准备事项" placeholder="添加准备事项"><button class="secondary">添加</button></form></section>`
+}
+function renderTimeline(event) {
+  const records = event.records.filter(record => record.createdAt <= +demoTimes[stage]).reverse()
+    .sort((left, right) => right.createdAt - left.createdAt)
+  return `<section class="panel"><h2 class="section-title" style="margin:0">共同记录</h2>
+    ${records.map(record => `<article class="record"><small>${stageNames[record.stage]}</small>${record.text ? `<p>${escapeHtml(record.text)}</p>` : ''}${record.photo ? `<img src="${record.photo}" alt="相聚照片">` : ''}</article>`).join('') || '<p class="empty">还没有记录。</p>'}</section>`
+}
+function renderDetail() {
+  const event = currentEvent()
+  const status = phase(event)
+  const backLabel = returnPage === 'memories' ? '记忆' : returnPage === 'home' ? '首页' : '相聚'
+  const button = status === 'during' ? action('现场记录', 'live') : action(status === 'after' ? '补写回忆' : '写下期待', 'record')
+  const panel = detailTab === 'timeline' ? renderTimeline(event) : detailTab === 'tasks' ? renderTasks(event) : `<section class="panel"><p>${escapeHtml(event.place || '地点待定')}</p><small>${dateTimeLabel.format(event.start)} — ${dateTimeLabel.format(event.end)}</small></section>`
+  return `<div class="event-head"><button class="link" data-action="back">‹ 返回${backLabel}</button><small style="display:block">${stageNames[status]}</small><h1 class="page-title">${escapeHtml(event.name)}</h1><small>${eventMeta(event)}</small></div>
+    ${!event.person && status !== 'after' ? action('邀请搭子', 'invite', 'secondary full') : ''}
+    <div class="tabs" aria-label="相聚详情">${Object.entries(detailTabs).map(([key, label]) => `<button data-tab="${key}" aria-pressed="${detailTab === key}">${label}</button>`).join('')}</div>
+    ${panel}${detailTab === 'timeline' ? button : ''}`
+}
+function renderLive() {
+  if (phase(currentEvent()) !== 'during') {
+    page = 'detail'
+    return renderDetail()
+  }
+  const event = currentEvent()
+  return `<button class="link" data-action="timeline">‹ 返回时间线</button>
+    <h1 class="page-title">现场记录</h1><p class="form-help">${escapeHtml(event.name)}</p>
+    <section class="panel"><form data-form="record">${recordFields()}</form></section>`
+}
+function recordFields() {
+  return `<label>文字<textarea name="text" maxlength="500" placeholder="写下想留下的这一刻"></textarea></label>
+    <label>照片<input type="file" name="photo" accept="image/*"></label><small>写一句或选张照片即可保存。</small><button class="action" type="submit">保存记录</button>`
+}
+function render() {
+  const activeNav = page === 'detail' || page === 'live' ? returnPage : page
+  document.querySelectorAll('[data-page]').forEach(button => {
+    if (button.dataset.page === activeNav) button.setAttribute('aria-current', 'page')
+    else button.removeAttribute('aria-current')
+  })
+  document.querySelectorAll('[data-stage]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.stage === stage)))
+  const views = { home: renderHome, events: () => renderList(false), memories: () => renderList(true), detail: renderDetail, live: renderLive }
+  screen.innerHTML = views[page]()
+}
+function navigate(nextPage) {
+  page = nextPage
+  render()
+}
+function openEvent(id, back, view = 'detail') {
+  eventId = id
+  returnPage = back
+  detailTab = 'timeline'
+  navigate(view)
+}
+function dateFieldValue(date) {
+  const pad = number => String(number).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+function openDialog(content) {
+  dialog.innerHTML = content
+  const error = document.createElement('p')
+  error.className = 'form-error'
+  error.setAttribute('role', 'alert')
+  dialog.querySelector('form').prepend(error)
+  dialog.showModal()
+}
+function newEventDialog() {
+  const start = new Date(+demoTimes[stage] + day)
+  const end = new Date(+start + 7200000)
+  openDialog(`<h2>新建相聚</h2><form data-form="new">
+    <label>相聚名称<input name="name" required maxlength="40" placeholder="例如 周六去看展"></label>
+    <div class="fields">
+      <label>开始<input name="start" type="datetime-local" required value="${dateFieldValue(start)}"></label>
+      <label>结束<input name="end" type="datetime-local" required value="${dateFieldValue(end)}"></label>
+    </div>
+    <label>地点（选填）<input name="place" maxlength="55" placeholder="地点可以之后再定"></label>
+    <div class="dialog-actions">${action('取消', 'close', 'secondary')}<button class="action" type="submit">创建相聚</button></div>
+    </form>`)
+  dialog.querySelector('[data-action="close"]').type = 'button'
+}
+function inviteDialog() {
+  openDialog(`<h2>邀请搭子</h2><form data-form="invite"><p class="form-help">原型演示。添加姓名可预览邀请后的相聚详情。</p>
+    <label>搭子姓名<input name="person" required maxlength="24" placeholder="例如 阿禾"></label>
+    <div class="dialog-actions"><button type="button" class="secondary" data-action="close">取消</button><button type="submit" class="action">模拟加入</button></div></form>`)
+}
+function recordDialog() {
+  openDialog(`<h2>${phase(currentEvent()) === 'before' ? '写下期待' : '补写回忆'}</h2><form data-form="record">${recordFields()}<button type="button" class="secondary" data-action="close">取消</button></form>`)
+}
+document.addEventListener('click', event => {
+  const button = event.target.closest('button')
+  if (!button) return
+  const { stage: nextStage, page: nextPage, event: nextEvent, tab, mood, action: name } = button.dataset
+  if (nextStage) {
+    stage = nextStage
+    if (stage === 'after') navigate('memories')
+    else openEvent('winter', 'home', stage === 'during' ? 'live' : 'home')
+  } else if (nextPage) {
+    navigate(nextPage)
+  } else if (nextEvent) {
+    openEvent(nextEvent, page)
+  } else if (tab) {
+    detailTab = tab
+    render()
+  } else if (mood) {
+    primaryEvent().mood = mood
+    render()
+    screen.querySelector(`[data-mood="${mood}"]`).focus()
+    notify('已记录心情')
+  } else {
+    const handlers = {
+      new: newEventDialog, invite: inviteDialog, record: recordDialog, close: () => dialog.close(),
+      'home-live': () => openEvent(primaryEvent().id, 'home', 'live'), live: () => navigate('live'),
+      timeline: () => { detailTab = 'timeline'; navigate('detail') }, back: () => navigate(returnPage)
+    }
+    handlers[name]?.()
+  }
+})
+document.addEventListener('change', event => {
+  if (event.target.dataset.task !== undefined) currentEvent().tasks[Number(event.target.dataset.task)].done = event.target.checked
+})
+document.addEventListener('submit', event => {
+  event.preventDefault()
+  const form = event.target
+  const fields = new FormData(form)
+  const value = key => String(fields.get(key) || '').trim()
+  const type = form.dataset.form
+  if (type === 'new') {
+    const name = value('name')
+    const start = +new Date(value('start'))
+    const end = +new Date(value('end'))
+    if (!name || !(end > start)) { notify('请填写名称，并让结束时间晚于开始时间'); return }
+    const id = 'meet-' + Date.now()
+    events.push({ id, name, start, end, place: value('place'), image: '', person: '', tasks: [], records: [] })
+    dialog.close()
+    openEvent(id, 'events')
+    notify('相聚已创建')
+  } else if (type === 'invite') {
+    if (!value('person')) return
+    currentEvent().person = value('person')
+    dialog.close()
+    render()
+    notify('已模拟搭子加入')
+  } else if (type === 'task') {
+    if (!value('task')) return
+    currentEvent().tasks.push({ text: value('task'), done: false })
+    render()
+    screen.querySelector('[name="task"]').focus()
+  } else if (type === 'record') {
+    const text = value('text')
+    const file = fields.get('photo')
+    if (!text && !file.size) { notify('写一句或选张照片即可保存'); return }
+    if (file.size && !file.type.startsWith('image/')) { notify('请选择图片文件'); return }
+    const current = currentEvent()
+    current.records.push({ text, photo: file.size ? URL.createObjectURL(file) : '', stage: phase(current), createdAt: +demoTimes[stage] })
+    if (dialog.open) dialog.close()
+    detailTab = 'timeline'
+    navigate('detail')
+    notify('已保存到时间线')
+  }
+})
+render()
+</script>
+</body>
+</html>

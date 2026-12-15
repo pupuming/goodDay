@@ -1,0 +1,39 @@
+✔ 无缓存冷启动先等微信建档，重入只加入一次，按云端返回的 ID 直达 (2.26775ms)
+✔ 失败保留网络提示，重试成功直达，不返回首页 (0.281709ms)
+✔ 已移除、过期或已满时不跳转，展示具体原因 (1.41375ms)
+✔ 切换记忆时延迟返回的旧邀请码不会串到当前卡片 (0.976334ms)
+✔ 列表同步无需下载照片，详情仅下载当前动态，撤销权限后清理缓存 (0.694542ms)
+✔ 不同微信身份的邀请、个人心情、内容归属、移除与旧邀请失效 (12.946083ms)
+✔ 最多八名成员，重复加入不占名额 (3.707625ms)
+✔ 较旧的微信选图接口返回统一的照片路径 (1.948541ms)
+✔ 云端编辑和重新读取时保留区域及地点分类 (2.054167ms)
+✔ 邀请被撤销、满员和删除时提示明确，老成员可反复直达 (2.813667ms)
+✔ event pages prefer their route event over a different active event (0.984542ms)
+✔ global composer uses the selected group and never guesses when no target is chosen (0.099833ms)
+✔ event phase boundaries are inclusive at start and end (0.123375ms)
+✔ countdown clamps past events to zero (0.881292ms)
+✔ date labels are stable for local device time (0.981666ms)
+✔ local store seeds once and adds a moment exactly once per call (2.581958ms)
+✔ existing local event data migrates to demo interaction defaults (0.297375ms)
+✔ event invitations stop at eight members (3.207209ms)
+✔ deleting an event removes it from member lists and memory and invalidates its active ID (9.645958ms)
+✔ responses can only be edited or removed by their author and deleted moments reject mutations (1.897959ms)
+✔ removing a local companion preserves existing membership and the creator can manage event members (4.101708ms)
+✔ cleared moods and deleted preparation items stay removed after reload (1.7125ms)
+✔ back returns to the caller first and uses its fallback only without a usable page stack (0.41975ms)
+✔ map overview includes both statuses and each route follows only its own card order (4.902375ms)
+✔ city choices draw area coverage with a clickable label and no visible point or route (0.2885ms)
+✔ missing coordinates remain written on event cards and do not create map points or invented legs (0.310875ms)
+✔ each completed event gets only its own visible review text and dynamic photos (0.202ms)
+✔ map selection saves a real location and opens again at the saved coordinates (1.340875ms)
+✔ clear city selections remain areas for the memory map (0.113291ms)
+✔ cancelling map selection keeps the draft and releases the picker guard (0.35875ms)
+✔ denied location permission offers settings and invalid coordinates cannot update the draft (0.520333ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 116.578833

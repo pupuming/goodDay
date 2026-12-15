@@ -1,0 +1,61 @@
+✔ 无缓存冷启动先等微信建档，重入只加入一次，按云端返回的 ID 直达 (1.967709ms)
+✔ 失败保留网络提示，重试成功直达，不返回首页 (1.323291ms)
+✔ 已移除、过期或已满时不跳转，展示具体原因 (0.870083ms)
+✔ 切换记忆时延迟返回的旧邀请码不会串到当前卡片 (0.928084ms)
+✔ 列表同步无需下载照片，详情仅下载当前动态，撤销权限后清理缓存 (1.528166ms)
+content security msgSecCheck undefined
+content security msgSecCheck undefined
+content security msgSecCheck undefined
+content security imgSecCheck 87014
+✔ 已发布动态和回应读取当前昵称，共同成员才能读取对方的头像 (27.240583ms)
+✔ 不同微信身份的邀请、个人心情、内容归属、移除与旧邀请失效 (3.5255ms)
+✔ 最多八名成员，重复加入不占名额 (4.581625ms)
+✔ 成员状态按 Unicode 最多 8 个字符，清除置空且快照不返回空状态 (1.698333ms)
+✔ 较旧的微信选图接口返回统一的照片路径 (1.366209ms)
+✔ 云端编辑和重新读取时保留区域及地点分类 (1.1575ms)
+✔ 邀请被撤销、满员和删除时提示明确，老成员可反复直达 (4.893333ms)
+✔ 微信标记风险、建议复核或接口异常时，发布和编辑保留原状态 (2.635333ms)
+✔ 昵称长度、组合表情、空白字符与兼容计数 (1.540041ms)
+✔ 仅更新当前微信账号，昵称审核失败、刷新和他人访问不会覆盖旧值 (2.46575ms)
+✔ 头像与昵称独立更新，图片审核失败不覆盖，按本人及版本读取，可恢复默认 (1.537167ms)
+✔ event pages prefer their route event over a different active event (0.531334ms)
+✔ global composer uses the selected group and never guesses when no target is chosen (0.088958ms)
+✔ event phase boundaries are inclusive at start and end (0.16875ms)
+✔ countdown clamps past events to zero (0.606375ms)
+✔ date labels are stable for local device time (1.9265ms)
+✔ local store seeds once and adds a moment exactly once per call (16.843958ms)
+✔ existing local event data migrates to demo interaction defaults (0.248ms)
+✔ event invitations stop at eight members (4.6635ms)
+✔ 全屏创建时收起导航，键盘及地图取消保留草稿，返回原标签 (1.558208ms)
+✔ 全屏创建检查日期和主题，允许不填地点，连点仅保存一次并进入邀请 (3.368542ms)
+✔ deleting an event removes it from member lists and memory and invalidates its active ID (7.49775ms)
+✔ responses can only be edited or removed by their author and deleted moments reject mutations (1.441083ms)
+✔ removing a local companion preserves existing membership and the creator can manage event members (5.555541ms)
+✔ cleared moods and deleted preparation items stay removed after reload (1.301209ms)
+✔ back returns to the caller first and uses its fallback only without a usable page stack (0.284292ms)
+✔ 动态标题跟随胶囊位置变化，读不到胶囊时避开状态栏 (1.283917ms)
+✔ 切换动态分组回到首条，重复点击保留位置，收藏筛选可退出 (1.820416ms)
+✔ 普通成员不能发起删除 (1.006708ms)
+✔ 两个入口共用确认，重复点击只弹一次，取消保留草稿 (4.286291ms)
+✔ 确认成功仅删除指定事件并回到首页 (0.604292ms)
+✔ 响应丢失且断网时等待核对，恢复网络后不重复删除 (4.095042ms)
+✔ 重新读取后事件仍存在，恢复编辑并要求再次确认 (0.60375ms)
+✔ map overview includes both statuses and each route follows only its own card order (1.784416ms)
+✔ city choices draw area coverage with a clickable label and no visible point or route (0.248708ms)
+✔ missing coordinates remain written on event cards and do not create map points or invented legs (0.286375ms)
+✔ each completed event gets only its own visible review text and dynamic photos (0.181459ms)
+✔ map selection saves a real location and opens again at the saved coordinates (1.0865ms)
+✔ clear city selections remain areas for the memory map (0.099416ms)
+✔ cancelling map selection keeps the draft and releases the picker guard (0.175667ms)
+✔ denied location permission offers settings and invalid coordinates cannot update the draft (0.169167ms)
+✔ 头像按账号和版本缓存，迟到的图片不会覆盖新头像，切换账号清除旧图 (0.883083ms)
+✔ 横图竖图及缩放拖到边缘后都能铺满 512 方图 (0.252375ms)
+✔ 动态头像合并重复请求，换头像后忽略旧响应，移除成员后清理图片 (0.817333ms)
+ℹ tests 49
+ℹ suites 0
+ℹ pass 49
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 202.366333
