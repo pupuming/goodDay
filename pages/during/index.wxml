@@ -10,7 +10,14 @@
   <view wx:if="{{moments.length === 0}}" class="during-empty"><text class="empty-title">先享受相聚，再把想留下的记下来</text><text class="empty-copy">照片和一句话，就能成为今天的回忆。</text></view>
   <view class="feed-list">
     <view wx:for="{{moments}}" wx:key="id" class="feed-post">
-      <view class="post-header"><view class="post-avatar-ring"><text class="post-avatar">{{item.authorName[0]}}</text></view><view class="post-author"><text>{{item.authorName}}</text><text class="post-location" wx:if="{{item.locationName}}">⌖ {{item.locationName}} · {{item.timeLabel}}</text></view><text class="time" wx:if="{{!item.locationName}}">{{item.timeLabel}}</text></view>
+      <view class="post-header">
+        <view class="post-avatar-ring"><view class="post-avatar">
+          <image wx:if="{{profileAvatars['u' + item.authorId]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.authorId]}}" mode="aspectFill" />
+          <text wx:else>{{item.authorName[0]}}</text>
+        </view></view>
+        <view class="post-author"><text>{{item.authorName}}</text><text class="post-location" wx:if="{{item.locationName}}">⌖ {{item.locationName}} · {{item.timeLabel}}</text></view>
+        <text class="time" wx:if="{{!item.locationName}}">{{item.timeLabel}}</text>
+      </view>
       <image wx:for="{{item.images}}" wx:for-item="photo" wx:key="*this" class="post-image" src="{{photo}}" mode="aspectFill" bindtap="previewImage" data-src="{{photo}}" data-id="{{item.id}}" />
       <view class="post-actions"><text class="heart-action {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}}　{{item.likeCount}}</text><text class="comment-action" data-id="{{item.id}}" bindtap="addComment">◯　{{item.commentCount}}</text><text class="mood-tag" wx:if="{{item.mood}}">{{item.mood}}</text></view>
       <text class="post-copy" wx:if="{{item.text}}"><text class="copy-author">{{item.authorName}}</text>　{{item.text}}</text>

@@ -1,0 +1,28 @@
+{
+  "version": "1.0.10",
+  "appId": "wx3010a5fbe5e2a213",
+  "uploadedAt": "2026-12-15T18:02:00+08:00",
+  "packageBytes": 1260854,
+  "previewBytes": 1239746,
+  "cloudFunctions": {
+    "shiguangData": "deployed"
+  },
+  "databaseMetadata": "deployment/database.json",
+  "sha256": {
+    "app.js": "3a64e7c68ba46669b9394606ab8610a24640eacf79ce43b60e2d4a74ae756545",
+    "app.json": "62742cc0f7effbcc2bcab863edbd229e60a4c68dc0c8e351dc4aca0a90cedfc1",
+    "app.wxss": "ec7a2cf26efac37d859d9bc422fb865c7979d9ac1f1ab39be9ab024976f924ca",
+    "project.config.json": "0e290ffde3c1eb92a678cf0facbcc6915d78be151a9b4056b896f940cad31c5d",
+    "sitemap.json": "fd5008c72c8ff45c335aae6d361615c181bbc3f7ddf3df5ad97e5f7affe7ea13",
+    "pages/home/index.wxml": "b4174aabc8245fc03925c50c9c2633124a4d09a12b00a64b0af36e035a5d00ff",
+    "pages/home/index.js": "9aff701232deb070a69d6599ef08d2fb2bb40a65b9a8419ace5af602ab23e43c",
+    "pages/home/index.wxss": "c6d9d103bffa9da24fc777f8e7b881282ac06bec5a389fe960cc29ed134f438a",
+    "utils/store.js": "588c89b97afa43c8a1bce909ad45c5088bfc26ed40a8af0f1a4798a65b074d86",
+    "utils/cloud-data.js": "bb9d62627a9cae0d8bc5be100893d4e3865131a47828bc67bf2cc836104195cd",
+    "cloudfunctions/shiguangData/index.js": "d5c31b2c6bdc67f097b895314dfca58c89070de7da8d59b962a8d16884bfb405",
+    "deployment/database.json": "e0c98b76b7955400572d06a02472cb17dea6280e1f5fd35e406669d47676bc5f",
+    "deployment/collections-verified.json": "711ec9a72231266a1e414b9a70d1c4dfe0a15c4e67dafd733946657dc07d3630",
+    "tests/cloud-workflow.test.js": "7efddc0634244c5eece7435241ee0059df419af58399e570f70bdcc5110f41b8",
+    "tests/core.test.js": "a4291a0ac62ec7a90eb58dbe8c4c62f34f51b9aac437f820b0c4359eca852d9e"
+  }
+}

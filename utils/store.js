@@ -4,12 +4,46 @@ const DAILY_MOOD_KEY = 'shiguang-daily-moods-v1'
 const ACTIVE_EVENT_KEY = 'shiguang-active-event-v1'
 const SETTINGS_KEY = 'shiguang-settings-v1'
 const MAX_EVENT_MEMBERS = 8
+const MEMBER_COLORS = ['#D83B68', '#833AB4', '#F77737', '#FCAF45', '#5B6CFF', '#3A8DDE', '#A05A7A', '#6F6F9B']
 const DEFAULT_PREPARATIONS = [
   { id: 'tickets', title: '预订兰州到敦煌动车票', completed: true },
   { id: 'camera', title: '收纳相机和保暖外套', completed: false }
 ]
 
 let cloudData
+function stableIndex(value) {
+  let hash = 0
+  for (const char of String(value)) hash = (hash * 31 + char.codePointAt(0)) >>> 0
+  return hash % MEMBER_COLORS.length
+}
+function ensureMemberColors(event) {
+  event.memberColors = event.memberColors || {}
+  const used = new Set()
+  for (const userId of event.memberIds || []) {
+    const current = event.memberColors[userId]
+    if (current && !used.has(current)) {
+      used.add(current)
+      continue
+    }
+    for (let offset = 0; offset < MEMBER_COLORS.length; offset += 1) {
+      const color = MEMBER_COLORS[(stableIndex(`${event.id}:${userId}`) + offset) % MEMBER_COLORS.length]
+      if (!used.has(color)) {
+        event.memberColors[userId] = color
+        used.add(color)
+        break
+      }
+    }
+  }
+  return event.memberColors
+}
+function recordAnticipation(event, actionType, actionId) {
+  event.anticipationScores = event.anticipationScores || {}
+  const scoreKey = `${actionType}:${actionId}`
+  if (event.anticipationScores[scoreKey]) return false
+  event.anticipationScores[scoreKey] = Date.now()
+  event.anticipationCount = Math.min(100, (event.anticipationCount || 0) + 1)
+  return true
+}
 function getState() {
   if (cloudData) return cloudData.getState()
   return wx.getStorageSync(STORAGE_KEY) || null
@@ -32,6 +66,10 @@ function ensureSeedData() {
     storedState.events = (storedState.events || []).map(event => {
       if (!Array.isArray(event.prepItems)) { event.prepItems = event.id === 'demo-sea-trip' ? DEFAULT_PREPARATIONS.map(item => ({ ...item })) : []; changed = true }
       if (!Number.isFinite(event.anticipationCount) || (event.id === 'demo-sea-trip' && event.anticipationCount === 0)) { event.anticipationCount = event.id === 'demo-sea-trip' ? 86 : 0; changed = true }
+      if (!event.anticipationScores || Array.isArray(event.anticipationScores)) { event.anticipationScores = {}; changed = true }
+      const previousColors = JSON.stringify(event.memberColors || {})
+      ensureMemberColors(event)
+      if (JSON.stringify(event.memberColors) !== previousColors) changed = true
       if (!Array.isArray(event.memberStatuses)) {
         event.memberStatuses = event.id === 'demo-sea-trip' ? [
           { userId: 'local-user', status: '挑衣服中 🧥', updatedAt: Date.now() },
@@ -91,6 +129,8 @@ function ensureSeedData() {
         { userId: 'local-user', status: '挑衣服中 🧥', updatedAt: now },
         { userId: 'buddy-he', status: '正在打包 🧳', updatedAt: now }
       ],
+      memberColors: { 'local-user': '#D83B68', 'buddy-he': '#833AB4' },
+      anticipationScores: {},
       createdAt: now,
       moments: [
         { id: 'moment-1', authorId: 'local-user', authorName: '林林', text: '想找一家能看见海的咖啡店，坐到太阳下山。', mood: '期待', phaseAtCreation: 'before', createdAt: now - 3600000, images: ['/assets/travel/ocean-memory.jpg'], likedBy: [], comments: [] },
@@ -165,6 +205,7 @@ function addMoment(eventId, moment, actorId) {
     event.moments = event.moments || []
     if (event.moments.some(item => item.id === moment.id)) return false
     event.moments.unshift(moment)
+    recordAnticipation(event, 'moment', moment.id)
   })
 }
 function updateMoment(eventId, momentId, updates, actorId) {
@@ -279,9 +320,11 @@ function ensureInviteCode(event) {
 
 function getEventMembers(event) {
   const state = getState() || { user: {}, companions: [] }
+  if (!event) return []
+  ensureMemberColors(event)
   return (event?.memberIds || []).map((id, index) => {
     const member = id === state.user.id ? state.user : (state.companions || []).find(item => item.id === id)
-    return member ? { ...member, initial: characters(member.name || '搭')[0], isCreator: id === event.creatorId, order: index } : { id, name: `搭子${index}`, avatar: '', isCreator: id === event.creatorId, order: index }
+    return member ? { ...member, initial: characters(member.name || '搭')[0], memberColor: event.memberColors[id], isCreator: id === event.creatorId, order: index } : { id, name: `搭子${index}`, avatar: '', memberColor: event.memberColors[id], isCreator: id === event.creatorId, order: index }
   })
 }
 
@@ -302,6 +345,7 @@ function joinEvent(eventId, companionId) {
     state.companions.push({ id: companionId, name: '搭子' + nextNumber, avatar: '' })
   }
   event.memberIds.push(companionId)
+  ensureMemberColors(event)
   event.updatedAt = Date.now()
   const saved = saveState(state)
   return { ok: saved, count: event.memberIds.length, members: getEventMembers(event) }
@@ -318,23 +362,41 @@ function removeEventMember(eventId, memberId, actorId) {
 function setMemberStatus(eventId, userId, status) {
   const state = getState()
   const event = getEvent(eventId)
-  if (!state || !event || !event.memberIds.includes(userId)) return false
+  const value = typeof status === 'string' ? status.trim() : ''
+  if (!state || !event || userId !== state.user?.id || !event.memberIds.includes(userId) || Array.from(value).length > 8) return false
   return mutateEvent(eventId, item => {
     item.memberStatuses = item.memberStatuses || []
-    if (!status) {
+    if (!value) {
       item.memberStatuses = item.memberStatuses.filter(entry => entry.userId !== userId)
       return
     }
     const current = item.memberStatuses.find(entry => entry.userId === userId)
-    if (current) Object.assign(current, { status, updatedAt: Date.now() })
-    else item.memberStatuses.push({ userId, status, updatedAt: Date.now() })
+    if (!current || !current.status?.trim()) recordAnticipation(item, 'status', localDateKey())
+    if (current) Object.assign(current, { status: value, updatedAt: Date.now() })
+    else item.memberStatuses.push({ userId, status: value, updatedAt: Date.now() })
   })
 }
 
 function toggleMomentLike(eventId, momentId, userId) {
   return mutateMoment(eventId, momentId, userId, moment => {
     const likedBy = moment.likedBy || []
-    moment.likedBy = likedBy.includes(userId) ? likedBy.filter(id => id !== userId) : likedBy.concat(userId)
+    if (likedBy.includes(userId)) moment.likedBy = likedBy.filter(id => id !== userId)
+    else {
+      moment.likedBy = likedBy.concat(userId)
+      recordAnticipation(getEvent(eventId), 'like', momentId + ':' + userId)
+    }
+  })
+}
+
+function setCommentLike(eventId, momentId, commentId, liked) {
+  const userId = getState()?.user?.id
+  return mutateMoment(eventId, momentId, userId, moment => {
+    const comment = moment.comments?.find(item => item.id === commentId)
+    if (!comment) return false
+    const likedBy = new Set(comment.likedBy || [])
+    if (liked) likedBy.add(userId)
+    else likedBy.delete(userId)
+    comment.likedBy = [...likedBy]
   })
 }
 
@@ -342,15 +404,20 @@ function commentText(text) {
   return typeof text === 'string' ? text.trim() : ''
 }
 
-function addMomentComment(eventId, momentId, user, text) {
+function addMomentComment(eventId, momentId, user, text, replyToId) {
   const trimmed = commentText(text)
   if (!trimmed || trimmed.length > 500) return false
   return mutateMoment(eventId, momentId, user?.id, moment => {
     moment.comments = moment.comments || []
+    const id = 'comment-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7)
+    const target = replyToId && moment.comments.find(item => item.id === replyToId)
+    if (replyToId && !target) return false
     moment.comments.push({
-      id: 'comment-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+      ...(target ? { parentId: target.parentId || target.id, replyToId } : {}),
+      id,
       authorId: user.id, authorName: user.name, text: trimmed, createdAt: Date.now()
     })
+    recordAnticipation(getEvent(eventId), 'comment', id)
   })
 }
 
@@ -407,13 +474,21 @@ function saveDailyMood(eventId, date, mood) {
   const allowedMoods = ['开心', '期待', '着急', '忙碌']
   if (!getMemberEvent(eventId) || !date || !allowedMoods.includes(mood)) return false
   const moods = wx.getStorageSync(DAILY_MOOD_KEY) || {}
+  const isFirstToday = !moods[`${eventId}:${date}`]
   moods[`${eventId}:${date}`] = { eventId, date, mood, updatedAt: Date.now() }
   try {
     wx.setStorageSync(DAILY_MOOD_KEY, moods)
+    if (isFirstToday) mutateEvent(eventId, event => { recordAnticipation(event, 'mood', date) })
     return true
   } catch (error) {
     return false
   }
+}
+
+function localDateKey(value = new Date()) {
+  const month = String(value.getMonth() + 1).padStart(2, '0')
+  const day = String(value.getDate()).padStart(2, '0')
+  return `${value.getFullYear()}-${month}-${day}`
 }
 
 module.exports = {
@@ -421,7 +496,7 @@ module.exports = {
   addMoment, updateMoment, deleteMoment, getCompanions, getMemories, saveCompanion, removeCompanion,
   getDailyMood, saveDailyMood, removeDailyMood, getActiveEventId, setActiveEventId, togglePreparation, savePreparation, deletePreparation,
   increaseAnticipation, joinEvent, removeEventMember, ensureInviteCode, getEventMembers, MAX_EVENT_MEMBERS,
-  setMemberStatus, toggleMomentLike, addMomentComment, updateMomentComment, deleteMomentComment, getSettings, saveSettings
+  setMemberStatus, toggleMomentLike, setCommentLike, addMomentComment, updateMomentComment, deleteMomentComment, getSettings, saveSettings
 }
 
 // 云端只接受具体操作，成员和作者身份由微信云函数确定。
@@ -430,7 +505,7 @@ function useCloud() {
   const actions = [
     'upsertEvent', 'deleteEvent', 'saveCompanion', 'removeCompanion', 'removeEventMember',
     'addMoment', 'updateMoment', 'deleteMoment', 'toggleMomentLike', 'setMemberStatus',
-    'addMomentComment', 'updateMomentComment', 'deleteMomentComment', 'increaseAnticipation',
+    'setCommentLike', 'addMomentComment', 'updateMomentComment', 'deleteMomentComment', 'increaseAnticipation',
     'saveDailyMood', 'removeDailyMood', 'togglePreparation', 'savePreparation', 'deletePreparation'
   ]
   for (const action of actions) {
@@ -441,6 +516,7 @@ function useCloud() {
     return cloudData.write('upsertEvent', { id, title, subtitle, startAt, endAt, coverImage, stops })
   }
   module.exports.showAvatar = cloudData.showAvatar
+  module.exports.showAvatars = cloudData.showAvatars
   module.exports.saveProfile = cloudData.saveProfile
   module.exports.loadPhotos = cloudData.loadPhotos
   module.exports.refresh = cloudData.refresh

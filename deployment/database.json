@@ -72,7 +72,7 @@
     },
     {
       "name": "event_members",
-      "description": "事件成员及当前状态",
+      "description": "事件成员及当前状态；statusText 为兼容历史数据保留的可选字段，按 Unicode 字符最多 8 个，清除时置空",
       "fields": [
         "_id",
         "eventId",
@@ -80,6 +80,7 @@
         "role",
         "status",
         "statusText",
+        "memberColor",
         "joinedAt",
         "updatedAt"
       ],
@@ -98,7 +99,11 @@
           },
           "unique": true
         }
-      ]
+      ],
+      "fieldDescriptions": {
+        "statusText": "成员在该事件中的自定义状态，最多 8 个 Unicode 字符；空字符串表示已清除，读取时不展示"
+        ,"memberColor": "事件内稳定分配的成员爱心颜色"
+      }
     },
     {
       "name": "event_stops",
@@ -201,6 +206,9 @@
         "momentId",
         "authorId",
         "text",
+        "parentId",
+        "replyToId",
+        "likedBy",
         "createdAt",
         "updatedAt"
       ],
@@ -251,6 +259,29 @@
             "userId": 1,
             "eventId": 1,
             "date": 1
+          },
+          "unique": true
+        }
+      ]
+    },
+    {
+      "name": "anticipation_scores",
+      "description": "期待值幂等计分明细，业务唯一键为事件、成员、动作类型和动作标识",
+      "fields": [
+        "_id",
+        "eventId",
+        "userId",
+        "actionType",
+        "actionId",
+        "createdAt"
+      ],
+      "indexes": [
+        {
+          "keys": {
+            "eventId": 1,
+            "userId": 1,
+            "actionType": 1,
+            "actionId": 1
           },
           "unique": true
         }

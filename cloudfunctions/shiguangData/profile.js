@@ -23,13 +23,8 @@ function validAvatar(value) {
   return false
 }
 
-async function profileAction({ db, uid, openid, action, args, check, label, securityCheck, checkImage, randomId }) {
+async function profileAction({ db, uid, openid, args, check, securityCheck, checkImage, randomId }) {
   const users = db.collection('users')
-  if (action === 'avatar') {
-    const { data } = await users.doc(uid).get()
-    check(data?.avatarContent && data.avatarVersion === args[0], '头像已更新，请刷新')
-    return { content: data.avatarContent, version: data.avatarVersion, id: uid }
-  }
   const [field, value] = args
   check(args.length === 2 && (field === 'name' || field === 'avatar'), '请重新编辑资料')
   const patch = {}

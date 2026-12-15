@@ -27,10 +27,27 @@ async function photoPath(eventId, id) {
   try { return await task } finally { pending.delete(id) }
 }
 
-// 独立于事件照片缓存，头像只保留在当前账号的内存中。
-let avatarCache = null
+// 只在当前账号的内存中缓存头像，同一个版本合并请求。
+const avatarCache = new Map()
+let memberAvatars = new Map()
 function avatarKey(user) {
   return user?.avatarVersion ? user.id + ':' + user.avatarVersion : ''
+}
+
+function requestAvatar(user, eventId) {
+  const key = avatarKey(user)
+  const existing = avatarCache.get(user.id)
+  if (existing?.key === key) return existing.request
+  const args = eventId ? [user.avatarVersion, user.id, eventId] : [user.avatarVersion]
+  const request = call('avatar', ...args).then(result => {
+    if (result.id !== user.id || result.version !== user.avatarVersion || !result.content) throw new Error('头像已更新')
+    return 'data:image/jpeg;base64,' + result.content
+  }).catch(error => {
+    if (avatarCache.get(user.id)?.request === request) avatarCache.delete(user.id)
+    throw error
+  })
+  avatarCache.set(user.id, { key, request })
+  return request
 }
 
 async function showAvatar(page) {
@@ -42,20 +59,47 @@ async function showAvatar(page) {
     page.setData({ avatarSrc: '' })
   }
   if (!key) return
-  if (avatarCache?.key !== key) {
-    const request = call('avatar', user.avatarVersion).then(result => {
-      if (result.id !== user.id || result.version !== user.avatarVersion || !result.content) throw new Error('头像已更新')
-      return 'data:image/jpeg;base64,' + result.content
-    })
-    avatarCache = { key, request }
-  }
-  const entry = avatarCache
   try {
-    const src = await entry.request
+    const src = await requestAvatar(user)
     if (current() && page.data.avatarSrc !== src) page.setData({ avatarSrc: src })
-  } catch (error) {
-    if (avatarCache === entry) avatarCache = null
+  } catch (error) { /* 保留默认头像 */ }
+}
+
+function memberAvatar(id) {
+  return state?.user && id === state.user.id ? { user: state.user } : memberAvatars.get(id)
+}
+
+async function showAvatars(page, ids) {
+  const viewerId = state?.user?.id
+  const keys = new Map()
+  const jobs = []
+  for (const id of new Set(ids)) {
+    const entry = memberAvatar(id)
+    const key = avatarKey(entry?.user)
+    if (!key) continue
+    keys.set(id, key)
+    jobs.push(entry)
   }
+  const previous = page.profileAvatarKeys
+  page.profileAvatarKeys = keys
+  const clear = {}
+  for (const [id, key] of previous || []) {
+    if (keys.get(id) !== key || page.profileAvatarViewer !== viewerId) clear['profileAvatars.u' + id] = ''
+  }
+  page.profileAvatarViewer = viewerId
+  if (Object.keys(clear).length) page.setData(clear)
+  await Promise.all(jobs.map(async ({ user, eventId }) => {
+    const id = user.id
+    try {
+      const src = await requestAvatar(user, eventId)
+      const key = keys.get(id)
+      if (state?.user?.id === viewerId && avatarKey(memberAvatar(id)?.user) === key &&
+          page.profileAvatarKeys.get(id) === key && getCurrentPages().slice(-1)[0] === page &&
+          page.data.profileAvatars?.['u' + id] !== src) {
+        page.setData({ ['profileAvatars.u' + id]: src })
+      }
+    } catch (error) { /* 保留默认头像 */ }
+  }))
 }
 
 function saveProfile(field, value) {
@@ -65,10 +109,20 @@ function saveProfile(field, value) {
     const result = await call('saveProfile', field, value)
     if (result.id !== id) throw new Error('账号已变更，请重启')
     const user = { ...state.user }
-    if (field === 'name') user.name = result.name
-    else {
+    if (field === 'name') {
+      user.name = result.name
+      for (const event of state.events) {
+        for (const moment of event.moments) {
+          if (moment.authorId === id) moment.authorName = user.name
+          for (const comment of moment.comments || []) {
+            if (comment.authorId === id) comment.authorName = user.name
+          }
+        }
+      }
+    } else {
       user.avatarVersion = result.avatarVersion
-      avatarCache = value ? { key: avatarKey(user), request: Promise.resolve('data:image/jpeg;base64,' + value) } : null
+      if (value) avatarCache.set(id, { key: avatarKey(user), request: Promise.resolve('data:image/jpeg;base64,' + value) })
+      else avatarCache.delete(id)
     }
     state.user = user
     return user
@@ -81,7 +135,13 @@ let galleries = []
 function accept(next) {
   active = new Set()
   galleries = []
+  memberAvatars = new Map()
+  const companions = new Map((next.companions || []).map(user => [user.id, user]))
   for (const event of next.events) {
+    for (const id of event.memberIds || []) {
+      const user = companions.get(id)
+      if (user?.avatarVersion) memberAvatars.set(id, { user, eventId: event.id })
+    }
     for (const moment of event.moments) {
       const ids = moment.images
       ids.forEach(id => active.add(id))
@@ -96,7 +156,11 @@ function accept(next) {
     photoIds.delete(path)
     try { wx.getFileSystemManager().unlinkSync(path) } catch (error) { /* 已由微信清理 */ }
   }
-  if (avatarKey(next.user) !== avatarCache?.key) avatarCache = null
+  if (state?.user?.id !== next.user?.id) avatarCache.clear()
+  for (const [id, { key }] of avatarCache) {
+    const user = next.user?.id === id ? next.user : memberAvatars.get(id)?.user
+    if (avatarKey(user) !== key) avatarCache.delete(id)
+  }
   state = next
 }
 
@@ -203,4 +267,4 @@ function joinByCode(code) {
   })
 }
 
-module.exports = { showAvatar, saveProfile, joinByCode, refresh, write, upload, loadPhotos, getState: () => state }
+module.exports = { showAvatar, showAvatars, saveProfile, joinByCode, refresh, write, upload, loadPhotos, getState: () => state }

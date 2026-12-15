@@ -46,3 +46,41 @@ test('横图竖图及缩放拖到边缘后都能铺满 512 方图', () => {
     }
   }
 })
+
+test('动态头像合并重复请求，换头像后忽略旧响应，移除成员后清理图片', async () => {
+  const peerId = '303a'
+  const snapshot = { user: { id: 'alice' }, companions: [{ id: peerId, avatarVersion: 'old' }],
+    events: [{ id: 'group', memberIds: ['alice', peerId], moments: [] }] }
+  const page = { data: { profileAvatars: {} }, setData(patch) {
+    for (const [path, value] of Object.entries(patch)) this.data.profileAvatars[path.split('.')[1]] = value
+  } }
+  global.getCurrentPages = () => [page]
+  global.getApp = () => ({ loginToCloud: async () => snapshot.user.id })
+  const requests = []
+  let finishOld
+  global.wx = { cloud: { callFunction: async ({ data }) => {
+    if (data.action === 'snapshot') return { result: { ok: true, state: structuredClone(snapshot) } }
+    assert.equal(data.action, 'avatar')
+    const [version, id, eventId] = data.args
+    assert.equal(id, peerId)
+    assert.equal(eventId, 'group')
+    requests.push(version)
+    const response = { result: { ok: true, id, version, content: version } }
+    if (version === 'old') return new Promise(resolve => { finishOld = () => resolve(response) })
+    return response
+  } } }
+  await cloud.refresh()
+  const pending = cloud.showAvatars(page, [peerId, peerId])
+  const duplicate = cloud.showAvatars(page, [peerId])
+  snapshot.companions[0].avatarVersion = 'new'
+  await cloud.refresh()
+  await cloud.showAvatars(page, [peerId])
+  finishOld()
+  await Promise.all([pending, duplicate])
+  assert.deepEqual(requests, ['old', 'new'])
+  assert.equal(page.data.profileAvatars['u' + peerId], 'data:image/jpeg;base64,new')
+  snapshot.events[0].memberIds.pop()
+  await cloud.refresh()
+  await cloud.showAvatars(page, [peerId])
+  assert.equal(page.data.profileAvatars['u' + peerId], '')
+})

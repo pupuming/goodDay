@@ -26,6 +26,7 @@ function summarizeText(text) {
 }
 
 Page({
+  ...require('../../utils/comment-panel'),
   data: {
     groups: [], selectedGroupId: '', onlyBookmarks: false, moments: [],
     topInset: 32, menuHeight: 32, menuLeft: 0, themeClass: '',
@@ -62,8 +63,8 @@ Page({
     const dark = store.getSettings().theme === 'dark'
     this.setData({ themeClass: dark ? 'dark-theme' : '' })
     wx.setNavigationBarColor({
-      frontColor: dark ? '#ffffff' : '#000000',
-      backgroundColor: dark ? '#171515' : '#fffdfa'
+      frontColor: dark ? '#F5F5F5' : '#171717',
+      backgroundColor: dark ? '#111111' : '#FAFAFA'
     })
     this.load()
     this.getTabBar()?.setSelected(1)
@@ -76,7 +77,7 @@ Page({
       this.handleAddAction(action)
     }
   },
-  syncTabBarCover() { this.getTabBar()?.setCovered(this.data.composerOpen) },
+  syncTabBarCover() { this.getTabBar()?.setCovered(Boolean(this.data.composerOpen || this.data.commentMomentId)) },
   load() {
     const state = store.getState() || { user: {}, companions: [] }
     const events = store.getMemberEvents(state.user.id)
@@ -124,6 +125,8 @@ Page({
       targetPhaseLabel: target.phaseLabel || '',
       selectedStopIndex: Math.min(this.data.selectedStopIndex, stopOptions.length - 1)
     })
+    if (this.data.commentMomentId) this.refreshComments()
+    else store.showAvatars?.(this, moments.map(moment => moment.authorId))
     store.loadPhotos(this, moments, () => this.load())
   },
   toggleBookmarkFilter() {
@@ -204,7 +207,7 @@ Page({
       images = await momentActions.saveImages(event.id, this.data.draftImages, existing?.images)
     } catch (error) {
       this.setData({ submitting: false })
-      wx.showToast({ title: '照片保存失败，请重试', icon: 'none' })
+      wx.showToast({ title: error.publicMessage || '照片保存失败，请重试', icon: 'none' })
       return
     }
     const createdAt = Date.now()
@@ -216,7 +219,7 @@ Page({
         authorId: user.id, authorName: user.name, phaseAtCreation: date.phaseFor(event, createdAt), createdAt, likedBy: [], comments: []
       }, user.id)
     this.setData({ submitting: false })
-    if (!saved) { wx.showToast({ title: '保存失败，请重试', icon: 'none' }); return }
+    if (!saved) return
     this.resetComposer()
     if (!editingId) this.setData({ onlyBookmarks: false })
     if (this.data.selectedGroupId) this.setData({ selectedGroupId: event.id })
@@ -288,7 +291,15 @@ Page({
   },
   addComment(event) {
     const { eventId, id } = event.currentTarget.dataset
-    momentActions.openComments(eventId, id)
+    this.resetCommentInput()
+    this.setData({ commentEventId: eventId, commentMomentId: id })
+    this.refreshComments()
+    this.syncTabBarCover()
+  },
+  closeComments() {
+    if (this.data.commentBusy) return
+    this.setData({ commentEventId: '', commentMomentId: '' })
+    this.syncTabBarCover()
   },
   noop() {}
 })

@@ -10,7 +10,7 @@ function confirmDeleteMoment(eventId, momentId, onDeleted) {
     title: '删除这条动态？',
     content: '动态、照片和回应会从时间线与记忆中移除。',
     confirmText: '删除',
-    confirmColor: '#ad2b55',
+    confirmColor: '#ED4956',
     success: async result => {
       if (!result.confirm) return
       if (await store.deleteMoment(eventId, momentId, store.getState()?.user?.id)) {

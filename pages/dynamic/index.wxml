@@ -20,7 +20,10 @@
   <view class="dynamic-feed">
     <view wx:for="{{moments}}" wx:key="key" class="dynamic-post">
       <view class="post-header">
-        <view class="post-avatar">{{item.avatarLabel}}</view>
+        <view class="post-avatar">
+          <image wx:if="{{profileAvatars['u' + item.authorId]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.authorId]}}" mode="aspectFill" />
+          <text wx:else>{{item.avatarLabel}}</text>
+        </view>
         <view class="post-author">
           <text class="author-name">{{item.authorName}}</text>
           <text class="post-meta">{{item.groupName}}<text wx:if="{{item.locationName}}"> · {{item.locationName}}</text></text>
@@ -42,12 +45,6 @@
         </block>
       </view>
 
-      <view class="post-actions">
-        <view class="post-action heart-action" aria-role="button" aria-label="{{item.liked ? '取消点赞' : '点赞'}}" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}}</view>
-        <view class="post-action" aria-role="button" aria-label="回应动态" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="addComment">◯</view>
-        <view class="post-action" aria-role="button" aria-label="查看所属事件" data-event-id="{{item.eventId}}" bindtap="openEvent">⌁</view>
-        <view class="post-action bookmark-action {{item.bookmarked ? 'bookmarked' : ''}}" aria-role="button" aria-label="{{item.bookmarked ? '取消收藏' : '收藏'}}" data-key="{{item.key}}" bindtap="toggleBookmark">{{item.bookmarked ? '♣' : '♧'}}</view>
-      </view>
       <view wx:if="{{item.textPreview}}" class="post-caption">
         <text class="caption-author">{{item.authorName}}</text>
         <text class="caption-text" user-select>{{item.expanded ? item.text : item.textPreview}}</text>
@@ -57,6 +54,12 @@
         <text>{{item.timeLabel}}</text>
         <text wx:if="{{item.timeLabel && item.mood}}" class="footer-divider">·</text>
         <text wx:if="{{item.mood}}">{{item.mood}}</text>
+      </view>
+      <view class="post-actions">
+        <view class="post-action heart-action" aria-role="button" aria-label="{{item.liked ? '取消点赞' : '点赞'}}" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}} 喜欢</view>
+        <view class="post-action" aria-role="button" aria-label="回应动态" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="addComment">评论 {{item.commentCount}}</view>
+        <view class="post-action" aria-role="button" aria-label="查看所属事件" data-event-id="{{item.eventId}}" bindtap="openEvent">所属相聚</view>
+        <view class="post-action bookmark-action {{item.bookmarked ? 'bookmarked' : ''}}" aria-role="button" aria-label="{{item.bookmarked ? '取消收藏' : '收藏'}}" data-key="{{item.key}}" bindtap="toggleBookmark"><view class="bookmark-icon" aria-hidden="true"></view>{{item.bookmarked ? '已收藏' : '收藏'}}</view>
       </view>
     </view>
   </view>
@@ -71,7 +74,7 @@
       </picker>
       <view wx:if="{{targetEventId}}" class="dynamic-publish-context">{{targetPhaseLabel}} · 仅该相聚成员可见</view>
       <textarea class="composer-input" placeholder="写下此刻…" maxlength="500" value="{{draftText}}" disabled="{{submitting}}"
-        fixed="{{true}}" adjust-position="{{false}}" bindkeyboardheightchange="onComposerKeyboardChange" bindblur="onComposerBlur" bindinput="onDraftInput" />
+        fixed="{{true}}" adjust-position="{{false}}" bindkeyboardheightchange="onComposerKeyboardChange" bindblur="onComposerBlur" bindinput="onDraftInput" placeholder-class="input-placeholder" />
       <view class="moods">
         <text wx:for="{{moods}}" wx:key="*this" class="mood-option {{selectedMood === item ? 'chosen' : ''}}" data-mood="{{item}}" bindtap="selectMood">{{item}}</text>
       </view>
@@ -89,4 +92,7 @@
   </view>
 </view>
 
+<view wx:if="{{commentMomentId}}" class="composer-backdrop {{themeClass}}" bindtap="closeComments">
+  <view class="discussion-wrap" catchtap="noop"><include src="../../utils/comment-panel.wxml"/></view>
+</view>
 </block>

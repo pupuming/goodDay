@@ -7,6 +7,7 @@ const hash = value => crypto.createHash('sha256').update(value).digest('hex')
 const key = (...parts) => hash(JSON.stringify(parts)).slice(0, 32)
 const randomId = () => crypto.randomBytes(16).toString('hex')
 const label = id => '搭子' + id.slice(0, 4)
+const MEMBER_COLORS = ['#D83B68', '#833AB4', '#F77737', '#FCAF45', '#5B6CFF', '#3A8DDE', '#A05A7A', '#6F6F9B']
 function check(ok, message = '操作无效或已无权限') {
   if (!ok) throw Object.assign(new Error(message), { publicMessage: message })
 }
@@ -14,9 +15,41 @@ function text(value, max, optional = false) {
   check(typeof value === 'string' && value.length <= max && (optional || value.trim()))
   return value.trim()
 }
+function unicodeText(value, max, optional = false, message = '内容格式无效') {
+  check(typeof value === 'string', message)
+  const trimmed = value.trim()
+  check(optional || trimmed, message)
+  check(Array.from(trimmed).length <= max, message)
+  return trimmed
+}
 function validId(id) {
   check(typeof id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(id))
   return id
+}
+function validActionId(id) {
+  check(typeof id === 'string' && id.length > 0 && id.length <= 160, '动作标识无效')
+  return id
+}
+function dateKey(value) {
+  const date = new Date(value + 8 * 60 * 60 * 1000)
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`
+}
+function memberColor(eventId, userId, used) {
+  const start = parseInt(hash(`${eventId}:${userId}`).slice(0, 8), 16) % MEMBER_COLORS.length
+  for (let offset = 0; offset < MEMBER_COLORS.length; offset += 1) {
+    const color = MEMBER_COLORS[(start + offset) % MEMBER_COLORS.length]
+    if (!used.has(color)) return color
+  }
+  return MEMBER_COLORS[start]
+}
+async function awardAnticipation(tx, event, userId, actionType, actionId, now) {
+  const scoreId = key(event._id, userId, actionType, validActionId(actionId))
+  if (await read(tx, 'anticipation_scores', scoreId)) return false
+  await put(tx, 'anticipation_scores', scoreId, { eventId: event._id, userId, actionType, actionId, createdAt: now })
+  const count = Number.isFinite(event.anticipationCount) ? event.anticipationCount : 0
+  if (count < 100) await change(tx, 'events', event._id, { anticipationCount: Math.min(100, count + 1) })
+  event.anticipationCount = Math.min(100, count + 1)
+  return true
 }
 async function read(tx, collection, id) {
   try {
@@ -52,21 +85,31 @@ function asItem(row) {
   return { ...fields, id: _id }
 }
 async function snapshot(uid) {
-  const [profiles, mine, links] = await Promise.all([
-    db.collection('users').where({ _id: uid }).field({ displayName: true, avatarVersion: true }).limit(1).get(),
+  const [mine, links] = await Promise.all([
     rows('event_members', { userId: uid, status: 'active' }),
     rows('companion_links', { ownerId: uid })
   ])
   const entries = await byEvents('events', mine.map(item => item.eventId), '_id')
   const events = entries.filter(e => !e.deletedAt && e.memberIds.includes(uid)).map(asItem)
   const ids = events.map(e => e.id)
-  const [members, stops, prep, moments, comments, likes, moods] = await Promise.all([
+  const memberIds = [...new Set([uid, ...events.flatMap(event => event.memberIds)])]
+  const [members, stops, prep, moments, comments, likes, moods, profiles] = await Promise.all([
     ...['event_members','event_stops','preparations','moments','moment_comments','moment_likes'].map(t => byEvents(t, ids)),
-    rows('daily_moods', { userId: uid })
+    rows('daily_moods', { userId: uid }),
+    memberProfiles(memberIds)
   ])
-  const companions = links.map(link => ({ id: link.peerId, name: link.nickname, removedAt: link.removedAt || 0 }))
-  const names = new Map(companions.map(item => [item.id, item.name]))
-  const nameOf = id => names.get(id) || label(id)
+  const user = publicProfile(uid, profiles.get(uid), label)
+  const companions = new Map(links.map(link => [link.peerId, {
+    id: link.peerId, name: link.nickname, removedAt: link.removedAt || 0
+  }]))
+  for (const id of memberIds) {
+    if (id === uid) continue
+    const profile = publicProfile(id, profiles.get(id), label)
+    const companion = companions.get(id)
+    const alias = companion?.name === label(id) ? '' : companion?.name
+    companions.set(id, { ...companion, ...profile, name: alias || profile.name })
+  }
+  const nameOf = id => id === uid ? user.name : profiles.get(id)?.displayName || companions.get(id)?.name || label(id)
   const grouped = (list, field) => {
     const groups = new Map()
     for (const row of list) {
@@ -76,32 +119,53 @@ async function snapshot(uid) {
     }
     return id => groups.get(id) || []
   }
-  const statusFor = grouped(members.filter(m => m.status === 'active' && m.statusText), 'eventId')
+  const statusFor = grouped(members.filter(m => m.status === 'active' && m.statusText?.trim()), 'eventId')
   const stopsFor = grouped(stops.sort((a,b) => a.order - b.order), 'eventId')
   const prepFor = grouped(prep.sort((a,b) => a.order - b.order), 'eventId')
   const commentsFor = grouped(comments.sort((a,b) => a.createdAt - b.createdAt), 'momentId')
   const likesFor = grouped(likes, 'momentId')
   const momentsFor = grouped(moments.filter(m => !m.deletedAt).sort((a,b) => b.createdAt - a.createdAt), 'eventId')
   for (const event of events) {
+    const eventRows = members.filter(member => member.eventId === event.id && member.status === 'active')
+    const assignedColors = new Set()
+    const colorByUser = {}
+    for (const memberId of event.memberIds) {
+      const row = eventRows.find(member => member.userId === memberId)
+      if (!row) continue
+      const color = row.memberColor && !assignedColors.has(row.memberColor)
+        ? row.memberColor
+        : memberColor(event.id, memberId, assignedColors)
+      assignedColors.add(color)
+      colorByUser[memberId] = color
+      if (row.memberColor !== color) {
+        row.memberColor = color
+        await change(db, 'event_members', row._id, { memberColor: color })
+      }
+    }
+    event.memberColors = colorByUser
+    event.anticipationCount = Math.max(0, Math.min(100, Number(event.anticipationCount) || 0))
     event.stops = stopsFor(event.id).map(asItem)
     event.location = event.stops[0] || null
     event.prepItems = prepFor(event.id).map(asItem)
-    event.memberStatuses = statusFor(event.id).map(m => ({ userId: m.userId, status: m.statusText }))
+    event.memberStatuses = statusFor(event.id).map(m => ({ userId: m.userId, status: m.statusText.trim(), memberColor: colorByUser[m.userId] }))
     event.moments = momentsFor(event.id).map(row => ({
       ...asItem(row), authorName: nameOf(row.authorId),
       likedBy: likesFor(row._id).map(like => like.userId),
       comments: commentsFor(row._id).map(c => ({ ...asItem(c), authorName: nameOf(c.authorId) }))
     }))
-    for (const id of event.memberIds) {
-      if (id !== uid && !names.has(id)) {
-        const name = label(id)
-        companions.push({ id, name })
-        names.set(id, name)
-      }
-    }
   }
-  return { user: publicProfile(uid, profiles.data[0], label), companions, events: events.sort((a,b) => b.createdAt - a.createdAt),
+  return { user, companions: [...companions.values()], events: events.sort((a,b) => b.createdAt - a.createdAt),
     moods: moods.filter(m => ids.includes(m.eventId)) }
+}
+
+async function memberProfiles(ids) {
+  const batches = []
+  for (let i = 0; i < ids.length; i += 20) {
+    batches.push(db.collection('users').where({ _id: db.command.in(ids.slice(i, i + 20)) })
+      .field({ _id: true, displayName: true, avatarVersion: true }).limit(20).get())
+  }
+  const results = await Promise.all(batches)
+  return new Map(results.flatMap(({ data }) => data.map(row => [row._id, row])))
 }
 
 async function memberEvent(tx, eventId, uid) {
@@ -139,7 +203,7 @@ async function saveEvent(tx, uid, input, now) {
     await change(tx, 'events', id, fields)
   } else {
     await put(tx, 'events', id, { ...fields, memberIds: [uid], creatorId: uid, createdAt: now, anticipationCount: 0, inviteVersion: 0 })
-    await put(tx, 'event_members', key(id, uid), { eventId: id, userId: uid, role: 'owner', status: 'active', joinedAt: now })
+    await put(tx, 'event_members', key(id, uid), { eventId: id, userId: uid, role: 'owner', status: 'active', memberColor: memberColor(id, uid, new Set()), joinedAt: now })
   }
   return { eventId: id }
 }
@@ -159,7 +223,12 @@ async function join(tx, uid, code, now) {
   check(event.memberIds.length < 8, '人数已满，最多 8 人')
   check(invite.usesRemaining > 0, '邀请已失效，请向创建者索取新邀请')
   await change(tx, 'events', eventId, { memberIds: event.memberIds.concat(uid), updatedAt: now })
-  await put(tx, 'event_members', key(eventId, uid), { eventId, userId: uid, role: 'member', status: 'active', joinedAt: now })
+  const usedColors = new Set()
+  for (const memberId of event.memberIds) {
+    const member = await read(tx, 'event_members', key(eventId, memberId))
+    if (member?.memberColor) usedColors.add(member.memberColor)
+  }
+  await put(tx, 'event_members', key(eventId, uid), { eventId, userId: uid, role: 'member', status: 'active', memberColor: memberColor(eventId, uid, usedColors), joinedAt: now })
   await change(tx, 'invites', invite._id, { usesRemaining: invite.usesRemaining - 1 })
   return { eventId }
 }
@@ -196,7 +265,14 @@ async function mutate(tx, uid, request, legacyPhotos) {
     await change(tx, 'events', eventId, { deletedAt: now })
     for (const user of event.memberIds) await change(tx, 'event_members', key(eventId, user), { status: 'removed' })
   } else if (action === 'setMemberStatus') {
-    await change(tx, 'event_members', key(eventId, uid), { statusText: text(third, 60, true), updatedAt: now })
+    // 旧客户端传入 eventId, userId, status；新参数只需 eventId, status。
+    const status = unicodeText(typeof third === 'string' ? third : id, 8, true, '状态最多 8 个字符')
+    const member = await read(tx, 'event_members', key(eventId, uid))
+    check(member?.status === 'active', '你已不是该事件成员')
+    const wasEmpty = !member.statusText?.trim()
+    // 保留 statusText 字段以兼容历史记录；清除时置空，读取端会过滤空状态。
+    await change(tx, 'event_members', key(eventId, uid), { statusText: status, updatedAt: now })
+    if (status && wasEmpty) await awardAnticipation(tx, event, uid, 'status', dateKey(now), now)
   } else if (action === 'increaseAnticipation') {
     await change(tx, 'events', eventId, { anticipationCount: Math.min(100, event.anticipationCount + 1) })
   } else if (action === 'saveDailyMood' || action === 'removeDailyMood') {
@@ -205,7 +281,9 @@ async function mutate(tx, uid, request, legacyPhotos) {
     if (action === 'removeDailyMood') await tx.collection('daily_moods').doc(moodId).remove()
     else {
       check(['开心','期待','着急','忙碌'].includes(third))
+      const previous = await read(tx, 'daily_moods', moodId)
       await put(tx, 'daily_moods', moodId, { eventId, userId: uid, date: id, mood: third, updatedAt: now })
+      if (!previous) await awardAnticipation(tx, event, uid, 'mood', id, now)
     }
   } else if (['savePreparation','deletePreparation','togglePreparation'].includes(action)) {
     if (id) {
@@ -252,6 +330,7 @@ async function mutate(tx, uid, request, legacyPhotos) {
       if (creating) {
         const phaseAtCreation = now < event.startAt ? 'before' : now < event.endAt ? 'during' : 'after'
         await put(tx, 'moments', momentId, { ...fields, createdAt: now, phaseAtCreation })
+        await awardAnticipation(tx, event, uid, 'moment', momentId, now)
       } else await change(tx, 'moments', momentId, fields)
     } else if (action === 'deleteMoment') {
       check(moment.authorId === uid)
@@ -259,9 +338,28 @@ async function mutate(tx, uid, request, legacyPhotos) {
     } else if (action === 'toggleMomentLike') {
       const likeId = key(momentId, uid)
       if (await read(tx, 'moment_likes', likeId)) await tx.collection('moment_likes').doc(likeId).remove()
-      else await put(tx, 'moment_likes', likeId, { eventId, momentId, userId: uid, createdAt: now })
+      else {
+        await put(tx, 'moment_likes', likeId, { eventId, momentId, userId: uid, createdAt: now })
+        await awardAnticipation(tx, event, uid, 'like', momentId, now)
+      }
+    } else if (action === 'setCommentLike') {
+      const comment = await read(tx, 'moment_comments', third)
+      check(comment && comment.eventId === eventId && comment.momentId === momentId && typeof fourth === 'boolean')
+      const likedBy = new Set(comment.likedBy || [])
+      if (fourth) likedBy.add(uid)
+      else likedBy.delete(uid)
+      await change(tx, 'moment_comments', third, { likedBy: [...likedBy] })
     } else if (action === 'addMomentComment') {
-      await put(tx, 'moment_comments', randomId(), { eventId, momentId, authorId: uid, text: text(fourth, 500), createdAt: now })
+      const commentId = randomId()
+      const fields = { eventId, momentId, authorId: uid, text: text(fourth, 500), createdAt: now }
+      if (fifth) {
+        const target = await read(tx, 'moment_comments', fifth)
+        check(target && target.eventId === eventId && target.momentId === momentId, '原评论已无法回复')
+        fields.parentId = target.parentId || target._id
+        fields.replyToId = target._id
+      }
+      await put(tx, 'moment_comments', commentId, fields)
+      await awardAnticipation(tx, event, uid, 'comment', commentId, now)
     } else {
       check(action === 'updateMomentComment' || action === 'deleteMomentComment')
       const comment = await read(tx, 'moment_comments', third)
@@ -278,12 +376,19 @@ async function securityCheck(method, payload) {
   try {
     result = await cloud.openapi.security[method](payload)
   } catch (error) {
-    const code = error.errCode ?? error.errcode
+    const code = Number(error.errCode ?? error.errcode)
     console.warn('content security', method, code)
-    check(false, Number(code) === 87014 ? '内容未通过微信安全审核' : '微信内容审核暂不可用，请稍后重试')
+    check(false, securityErrorMessage(code))
   }
-  check(result?.errCode === 0 || result?.errcode === 0, '微信内容审核未通过')
+  const code = Number(result?.errCode ?? result?.errcode)
+  check(code === 0, securityErrorMessage(code))
   if (method === 'msgSecCheck') check(result.result?.suggest === 'pass', '文字未通过微信安全审核')
+}
+
+function securityErrorMessage(code) {
+  if (code === 87014) return '内容未通过微信安全审核'
+  if (code === 45009) return '微信审核额度已用完，请稍后重试'
+  return '微信内容审核暂不可用，请稍后重试'
 }
 
 async function checkImage(content) {
@@ -332,6 +437,9 @@ async function moderate(request, uid, openid) {
     }
     case 'saveCompanion': fields = [args[1]]; scene = 1; break
     case 'setMemberStatus':
+      await memberEvent(db, args[0], uid)
+      unicodeText(typeof args[2] === 'string' ? args[2] : args[1], 8, true, '状态最多 8 个字符')
+      return legacyPhotos
     case 'saveDailyMood':
     case 'savePreparation': fields = [args[2]]; break
     case 'addMomentComment': fields = [args[3]]; scene = 2; break
@@ -366,9 +474,22 @@ exports.main = async request => {
     check(APPID === 'wx3010a5fbe5e2a213' && OPENID, '请重新登录微信')
     const uid = hash(APPID + ':' + OPENID)
     check(Array.isArray(request.args))
-    if (request.action === 'saveProfile' || request.action === 'avatar') {
-      const result = await profileAction({ db, uid, openid: OPENID, action: request.action, args: request.args,
-        check, label, securityCheck, checkImage, randomId })
+    if (request.action === 'avatar') {
+      const [version, peerId, eventId] = request.args
+      check(request.args.length === 1 || request.args.length === 3)
+      let userId = uid
+      if (request.args.length === 3) {
+        userId = validId(peerId)
+        const event = await memberEvent(db, eventId, uid)
+        check(event.memberIds.includes(userId))
+      }
+      const user = await read(db, 'users', userId)
+      check(user?.avatarContent && user.avatarVersion === version, '头像已更新，请刷新')
+      return { ok: true, content: user.avatarContent, version: user.avatarVersion, id: userId }
+    }
+    if (request.action === 'saveProfile') {
+      const result = await profileAction({ db, uid, openid: OPENID, args: request.args,
+        check, securityCheck, checkImage, randomId })
       return { ok: true, ...result }
     }
     const legacyPhotos = await moderate(request, uid, OPENID)

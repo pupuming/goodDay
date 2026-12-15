@@ -1,16 +1,14 @@
 {
   "environment": "nonline-d5gidzvdec12faa19",
   "appId": "wx3010a5fbe5e2a213",
-  "requests": {
-    "collections": "1cda78cc-1772-4e37-bca5-d8b92f19f648",
-    "permissions": "4a352d87-193a-40fb-89fd-68ee6e2c22df",
-    "indexes": "da073164-154e-4fa0-bcce-0548f1eb37f4"
-  },
+  "requestId": "2e7e9c55-461f-4455-bb09-ed16448d7730",
+  "inventoryRequest": "e1f714e0-4177-45f2-abe6-560302bc32e8",
   "tables": [
     {
       "name": "users",
       "permissions": "ADMINONLY",
-      "indexes": []
+      "indexes": [],
+      "requestId": "6c4bb31e-c3dd-4068-b6e3-4aab623d2114"
     },
     {
       "name": "companion_links",
@@ -23,7 +21,8 @@
           },
           "unique": false
         }
-      ]
+      ],
+      "requestId": "8172439f-6a99-442a-b4bf-e8355c1b57a5"
     },
     {
       "name": "events",
@@ -36,7 +35,8 @@
           },
           "unique": false
         }
-      ]
+      ],
+      "requestId": "acfa58aa-ff98-42bc-b292-440d0b8d315e"
     },
     {
       "name": "event_members",
@@ -56,7 +56,8 @@
           },
           "unique": true
         }
-      ]
+      ],
+      "requestId": "a8895ecd-1935-4481-9663-839ba2451d49"
     },
     {
       "name": "event_stops",
@@ -69,7 +70,8 @@
           },
           "unique": false
         }
-      ]
+      ],
+      "requestId": "ea661fd9-07fb-4588-9920-30601b078316"
     },
     {
       "name": "preparations",
@@ -82,7 +84,8 @@
           },
           "unique": false
         }
-      ]
+      ],
+      "requestId": "6d6fa230-3d8f-4f1a-8cd5-c76a7998ed6a"
     },
     {
       "name": "moments",
@@ -95,7 +98,8 @@
           },
           "unique": false
         }
-      ]
+      ],
+      "requestId": "15c4ce06-be93-44d6-b36b-20db5133732c"
     },
     {
       "name": "moment_media",
@@ -108,7 +112,8 @@
           },
           "unique": false
         }
-      ]
+      ],
+      "requestId": "af3ff857-59d2-4d8a-b0a6-1f6b788a7c9a"
     },
     {
       "name": "moment_comments",
@@ -121,7 +126,8 @@
           },
           "unique": false
         }
-      ]
+      ],
+      "requestId": "0bb68fa2-8424-4233-bc2e-69d24aec2bf2"
     },
     {
       "name": "moment_likes",
@@ -134,7 +140,8 @@
           },
           "unique": true
         }
-      ]
+      ],
+      "requestId": "8f357562-ff7d-4451-ae8e-cf236013420f"
     },
     {
       "name": "daily_moods",
@@ -148,7 +155,24 @@
           },
           "unique": true
         }
-      ]
+      ],
+      "requestId": "ba955afb-e438-4983-9e41-8a22571117c5"
+    },
+    {
+      "name": "anticipation_scores",
+      "permissions": "ADMINONLY",
+      "indexes": [
+        {
+          "keys": {
+            "eventId": 1,
+            "userId": 1,
+            "actionType": 1,
+            "actionId": 1
+          },
+          "unique": true
+        }
+      ],
+      "requestId": "8b706d0b-91d6-4a3a-a7a1-9e207dcc718c"
     },
     {
       "name": "invites",
@@ -160,7 +184,8 @@
           },
           "unique": true
         }
-      ]
+      ],
+      "requestId": "91c548ce-794d-4a7b-aad2-e46ef82e2d9b"
     }
   ]
 }

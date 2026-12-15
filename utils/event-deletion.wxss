@@ -1,3 +1,3 @@
-.delete-status { position:fixed; z-index:100; top:0; right:0; bottom:0; left:0; display:flex; flex-direction:column; gap:24rpx; align-items:center; justify-content:center; padding:32rpx; background:#fffdfa; color:#4d3934; }
-.delete-status.dark-theme { background:#211b1c; color:#f5eeea; }
-.delete-status button { color:#ad2a55; }
+.delete-status { position:fixed; z-index:100; top:0; right:0; bottom:0; left:0; display:flex; flex-direction:column; gap:24rpx; align-items:center; justify-content:center; padding:32rpx; background:var(--color-danger-soft); color:var(--color-danger); }
+.delete-status.dark-theme { background:var(--color-danger-soft); color:var(--color-danger); }
+.delete-status button { color:var(--color-danger); }

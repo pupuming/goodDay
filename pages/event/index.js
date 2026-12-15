@@ -25,7 +25,8 @@ Page({
   verifyDeletion: deletion.verify,
   retryInvite: invitation.retry,
   onShareAppMessage: invitation.share,
-  data: { event: {}, phases: PHASES, selectedPhase: 'before', filteredMoments: [], composerOpen: false, draftText: '', draftImages: [], moods: ['期待', '开心', '平静', '感动'], selectedMood: '', selectedStopId: '', selectedStopName: '', stopOptions: [], editingMomentId: '', submitting: false, isCreator: false, currentUserId: '', memberNames: '', eventRange: '', routeLabel: '', countdownText: '', phaseCaption: '', composerPlaceholder: '', recordAction: '', actualPhase: '', topInset: 32, themeClass: '' },
+  data: {
+    loadState: 'loading', event: {}, phases: PHASES, selectedPhase: 'before', filteredMoments: [], composerOpen: false, draftText: '', draftImages: [], moods: ['期待', '开心', '平静', '感动'], selectedMood: '', selectedStopId: '', selectedStopName: '', stopOptions: [], editingMomentId: '', submitting: false, isCreator: false, currentUserId: '', memberNames: '', eventRange: '', routeLabel: '', countdownText: '', phaseCaption: '', composerPlaceholder: '', recordAction: '', actualPhase: '', topInset: 32, themeClass: '' },
   onLoad(options) {
     this.eventId = options.id || ''
     this.setData({ topInset: system.contentTopInset() })
@@ -35,18 +36,20 @@ Page({
   },
   async onShow() {
     if (this.data.deleteStage) return this.verifyDeletion()
+    if (this.data.loadState === 'error') this.setData({ loadState: 'loading' })
     const synced = await store.refresh()
     const stack = getCurrentPages()
     if (stack[stack.length - 1] !== this) return
-    this.setData({ syncFailed: !synced })
     if (!synced) {
-      if (this.stopTimer) this.stopTimer()
+      this.setData({ loadState: 'error' })
+      this.stopTimer()
       return
     }
 
     this.setData({ themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' })
     if (!this.eventId) this.eventId = flow.resolveEventId('', store.getActiveEventId(), store.getMemberEvents())
     this.loadEvent()
+    this.setData({ loadState: 'ready' })
     invitation.prepare(this, this.eventId)
   },
   onHide() { this.stopTimer() },
@@ -90,6 +93,7 @@ Page({
     const userId = store.getState().user.id
     const moments = (event.moments || []).filter(item => item.phaseAtCreation === this.data.selectedPhase && !item.deletedAt).sort((a, b) => b.createdAt - a.createdAt).map(item => ({ ...item, canEdit: item.authorId === userId, liked: (item.likedBy || []).includes(userId), likeCount: (item.likedBy || []).length, commentCount: (item.comments || []).length, timeLabel: formatMomentTime(item.createdAt), images: item.images || [] }))
     this.setData({ event: { ...event, moments: [] }, filteredMoments: moments })
+    store.showAvatars?.(this, moments.map(moment => moment.authorId))
     store.loadPhotos(this, moments, () => this.refreshMoments())
   },
   stopTimer() { if (this.timer) clearInterval(this.timer) },
@@ -165,7 +169,7 @@ Page({
       images = await momentActions.saveImages(event.id, this.data.draftImages, editingMoment?.images)
     } catch (error) {
       this.setData({ submitting: false })
-      wx.showToast({ title: '照片保存失败，请重试', icon: 'none' })
+      wx.showToast({ title: error.publicMessage || '照片保存失败，请重试', icon: 'none' })
       return
     }
     const createdAt = Date.now()
@@ -178,10 +182,7 @@ Page({
           authorId: user.id, authorName: user.name, phaseAtCreation, createdAt, likedBy: [], comments: []
         }, user.id)
     this.setData({ submitting: false })
-    if (!saved) {
-      wx.showToast({ title: '动态保存失败，请重试', icon: 'none' })
-      return
-    }
+    if (!saved) return
     this.cancelComposer()
     this.setData({ selectedPhase: phaseAtCreation })
     this.refreshPhase()

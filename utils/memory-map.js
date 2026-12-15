@@ -1,7 +1,8 @@
 const date = require('./date')
 
 const DEFAULT_CENTER = { latitude: 35.8, longitude: 104.2 }
-const MAP_COLORS = { completed: '#d53e70', pending: '#929298' }
+// 地图业务状态与《色彩规范.md》一致：完成使用蓝紫，待完成使用中性灰。
+const MAP_COLORS = { completed: '#5B6CFF', pending: '#A0A0A0' }
 const REGION_RADIUS = 20000
 const REGION_TYPES = ['城市', '区域', '地区', '省份']
 
@@ -105,12 +106,12 @@ function toMapOverlays(events) {
     const color = event.completed ? MAP_COLORS.completed : MAP_COLORS.pending
     const callout = {
       content: `${event.title} · ${event.statusLabel}`,
-      color: event.completed ? '#a42652' : '#525158',
-      bgColor: event.completed ? '#fff0f5' : '#f2f2f4',
+      color: event.completed ? '#5B6CFF' : '#737373',
+      bgColor: event.completed ? '#EEF0FF' : '#F5F5F5',
       fontSize: 12,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: event.completed ? '#f1b8cb' : '#d8d8dc',
+      borderColor: event.completed ? '#8A96FF' : '#E8E8E8',
       padding: 8,
       display: 'ALWAYS'
     }
@@ -121,8 +122,8 @@ function toMapOverlays(events) {
       circles.push({
         ...event.region.point,
         radius: event.region.radius,
-        color: '#ac826770',
-        fillColor: '#d3aa8e56',
+        color: '#A0A0A0',
+        fillColor: '#F5F5F5',
         strokeWidth: 1
       })
       const id = markers.length + 1

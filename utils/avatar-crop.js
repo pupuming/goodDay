@@ -10,7 +10,7 @@ function draw(crop) {
   crop.x = clamp(crop.x, (width - size) / 2)
   crop.y = clamp(crop.y, (height - size) / 2)
   const ctx = canvas.getContext('2d')
-  ctx.fillStyle = '#fff'
+  ctx.fillStyle = '#FFFFFF'
   ctx.fillRect(0, 0, size, size)
   ctx.drawImage(image, (size - width) / 2 + crop.x, (size - height) / 2 + crop.y, width, height)
 }

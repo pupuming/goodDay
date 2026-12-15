@@ -25,32 +25,54 @@ function timeLabel(timestamp) {
   const value = new Date(timestamp)
   return `${String(value.getHours()).padStart(2, '0')}:${String(value.getMinutes()).padStart(2, '0')}`
 }
+const HEART_POINTS = [
+  [17, 84, .82], [32, 88, .9], [49, 86, .78], [66, 89, .88], [82, 84, .8],
+  [23, 70, .76], [40, 73, .9], [58, 71, .8], [75, 70, .86],
+  [31, 57, .78], [49, 58, .9], [67, 56, .8], [84, 57, .76],
+  [40, 44, .82], [58, 43, .78], [75, 45, .82], [52, 30, .74]
+]
+function anticipationHearts(count, members) {
+  const amount = Math.max(0, Math.min(HEART_POINTS.length, Math.round((Number(count) || 0) * HEART_POINTS.length / 100)))
+  return HEART_POINTS.slice(0, amount).map(([left, top, scale], index) => ({
+    id: `heart-${index}`,
+    left,
+    top,
+    scale,
+    rotate: [-14, 10, -5, 14][index % 4],
+    color: members[index % Math.max(1, members.length)]?.memberColor || ['#D83B68', '#833AB4', '#F77737'][index % 3]
+  }))
+}
 
 Page({
   retryInvite: invitation.retry,
   onShareAppMessage: invitation.share,
   data: {
+    loadState: 'loading',
     avatarSrc: '', event: {}, hasEvent: false, countdown: {}, eventBuddy: '阿禾', eventDate: '', eventPlace: '', eventRange: '', eventRoute: '', groupPosition: '',
     monthLabel: '', approachOffset: 0, userName: '林林', memberAvatars: [], memberNames: '', eventPhase: 'before',
     lastSeenLabel: '新的故事，从这次开始', topInset: 32, entryVisible: false, entryMoods: ['开心', '期待', '着急', '忙碌'],
     selectedEntryMood: '', entryApproachOffset: 0, todayLabel: '', themeClass: '', prepCompleted: 0, prepTotal: 0,
-    countdownProgress: 0, dateStamp: '', heroImage: '/assets/travel/travel-hero.jpg', ownStatus: '今天也在期待',
-    buddyStatus: '', statusOptions: ['挑衣服中 🧥', '正在打包 🧳', '已经出门 ✈️', '在路上', '期待见面', '清除我的状态'],
+    countdownProgress: 0, dateStamp: '', heroImage: '/assets/travel/travel-hero.jpg', ownStatus: '', anticipationHearts: [], heartOffset: 0, sensorOffset: 0, jarDragging: false,
+    buddyStatus: '', statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusError: '', statusSaving: false, statusKeyboardHeight: 0,
+    statusPresets: ['很幸福', '期待见面', '今天也在想你', '准备出发啦', '忙里偷闲中', '保持好心情'],
     createModalOpen: false, createKeyboardHeight: 0, createTitle: '', createStartDate: '', createEndDate: '', createDateError: '', createPlace: null, choosingPlace: false, creating: false,
     inviteModalOpen: false, inviteEvent: {}, inviteMembers: [], inviteMemberCount: 1, inviteFull: false, shareCode: ''
   },
   onLoad() { this.setData({ topInset: system.contentTopInset() }) },
   onReady() { this.syncTabBarCover() },
   async onPullDownRefresh() {
+    this.closeStatusEditor()
     try { await this.onShow() } finally { wx.stopPullDownRefresh() }
   },
   async onShow() {
+    if (this.data.loadState === 'error') this.setData({ loadState: 'loading' })
     const synced = await store.refresh()
     const stack = getCurrentPages()
     if (stack[stack.length - 1] !== this) return
-    this.setData({ syncFailed: !synced })
     if (!synced) {
-      if (this.stopTimer) this.stopTimer()
+      this.setData({ loadState: 'error', statusEditorOpen: false, statusKeyboardHeight: 0 })
+      this.syncTabBarCover()
+      this.stopTimer()
       return
     }
 
@@ -63,6 +85,10 @@ Page({
     }
     this.getTabBar()?.setSelected(0)
     this.syncTabBarCover()
+    this.resolveEntry()
+    this.setData({ loadState: 'ready' })
+  },
+  resolveEntry() {
     const app = getApp()
     const addAction = app.globalData.pendingAddAction
     if (addAction?.type === 'event') {
@@ -88,10 +114,10 @@ Page({
     }
   },
   syncTabBarCover() {
-    this.getTabBar()?.setCovered(this.data.createModalOpen || this.data.inviteModalOpen || this.data.entryVisible)
+    this.getTabBar()?.setCovered(this.data.createModalOpen || this.data.inviteModalOpen || this.data.entryVisible || this.data.statusEditorOpen)
   },
-  onHide() { this.stopTimer() },
-  onUnload() { this.stopTimer() },
+  onHide() { this.stopTimer(); this.stopAnticipationMotion() },
+  onUnload() { this.stopTimer(); this.stopAnticipationMotion() },
   applyTheme() {
     const themeClass = store.getSettings().theme === 'dark' ? 'dark-theme' : ''
     getApp().globalData.theme = themeClass ? 'dark' : 'light'
@@ -105,7 +131,8 @@ Page({
     const event = events.find(item => item.id === store.getActiveEventId()) || events.filter(item => item.endAt > now).sort((left, right) => left.startAt - right.startAt)[0] || events.slice().sort((left, right) => right.endAt - left.endAt)[0]
     if (!event) {
       const state = store.getState()
-      this.setData({ hasEvent: false, event: {}, userName: state?.user?.name || '朋友', monthLabel: `${new Date().getMonth() + 1}月` })
+      this.setData({ hasEvent: false, entryVisible: false, statusEditorOpen: false, statusKeyboardHeight: 0, event: {}, userName: state?.user?.name || '朋友', monthLabel: `${new Date().getMonth() + 1}月` })
+      store.showAvatars?.(this, [])
       return
     }
     store.setActiveEventId(event.id)
@@ -119,15 +146,16 @@ Page({
       const progress = Math.max(0, Math.min(1, (Date.now() - (current.createdAt || current.startAt)) / duration))
       const eventPhase = date.phaseFor(current)
       const approachOffset = Math.round(progress * 250)
-      const memberAvatars = store.getEventMembers(current).slice(0, store.MAX_EVENT_MEMBERS)
+      const memberStatuses = current.memberStatuses || []
+      const statusOf = userId => memberStatuses.find(item => item.userId === userId)?.status?.trim() || ''
+      const memberAvatars = store.getEventMembers(current).slice(0, store.MAX_EVENT_MEMBERS).map(item => ({ ...item, status: statusOf(item.id), isSelf: item.id === state.user.id }))
       const memberNames = memberAvatars.map(item => item.name).join('、')
       const lastEvent = events.filter(item => item.id !== current.id && item.endAt <= Date.now() && item.memberIds.some(id => current.memberIds.includes(id))).sort((left, right) => right.endAt - left.endAt)[0]
       const lastSeenLabel = lastEvent ? `上次相聚 · ${Math.max(0, Math.floor((Date.now() - lastEvent.endAt) / 86400000))}天前` : '新的故事，从这次开始'
       const prepItems = current.prepItems || []
       const prepCompleted = prepItems.filter(item => item.completed).length
-      const memberStatuses = current.memberStatuses || []
-      const ownStatus = memberStatuses.find(item => item.userId === state.user.id)?.status || '设置我的状态'
-      const buddyStatus = memberStatuses.find(item => item.userId === upcomingBuddy?.id)?.status || ''
+      const ownStatus = statusOf(state.user.id)
+      const buddyStatus = statusOf(upcomingBuddy?.id)
       const countdownProgress = Math.round(progress * 100)
       this.setData({
         event: { ...current, moments: [] }, hasEvent: true, countdown, eventPhase, approachOffset, userName: state.user.name, memberAvatars, memberNames, groupPosition: `${groupIndex + 1} / ${events.length}`,
@@ -135,8 +163,10 @@ Page({
         eventRange: `${date.formatDate(current.startAt, { year: true })} — ${date.formatDate(current.endAt, { year: true })}`, eventRoute: (current.stops || []).map(stop => stop.name).join(' · '),
         eventBuddy: memberAvatars.slice(1).map(item => item.name).join('、') || '大家', lastSeenLabel, monthLabel: `${new Date().getMonth() + 1}月`, prepItems,
         prepCompleted, prepTotal: prepItems.length, countdownProgress, dateStamp: timeLabel(Date.now()),
-        heroImage: current.coverImage || destinationImage(current), ownStatus, buddyStatus
+        heroImage: current.coverImage || destinationImage(current), ownStatus, buddyStatus, currentUserId: state.user.id,
+        anticipationHearts: anticipationHearts(current.anticipationCount, memberAvatars), heartOffset: this.data.heartOffset || 0
       })
+      this.showMemberAvatars()
     }
     tick()
     invitation.prepare(this, event.id)
@@ -272,6 +302,12 @@ Page({
     if (!event) return
     const members = store.getEventMembers(event)
     this.setData({ inviteEvent: { ...event, moments: [] }, inviteMembers: members, inviteMemberCount: members.length, inviteFull: members.length >= store.MAX_EVENT_MEMBERS })
+    this.showMemberAvatars()
+  },
+  showMemberAvatars() {
+    const { memberAvatars, inviteMembers, inviteModalOpen } = this.data
+    const members = inviteModalOpen ? memberAvatars.concat(inviteMembers) : memberAvatars
+    store.showAvatars?.(this, members.map(member => member.id))
   },
   hideInviteOverlay() {
     this.setData({ inviteModalOpen: false, inviteReturnTab: '' })
@@ -306,18 +342,132 @@ Page({
     await store.togglePreparation(this.data.event.id, event.currentTarget.dataset.id)
     this.load()
   },
+  enableAnticipationMotion() {
+    this.startAnticipationMotion()
+  },
+  startAnticipationMotion() {
+    if (this.motionListening || this.motionStarting || !this.data.hasEvent) return
+    if (typeof wx.startDeviceMotionListening !== 'function' || typeof wx.onDeviceMotionChange !== 'function') {
+      wx.showToast({ title: '暂不支持方向感应，可拖动爱心', icon: 'none' })
+      return
+    }
+    this.motionStarting = true
+    wx.startDeviceMotionListening({ interval: 'ui', success: () => {
+      this.motionListening = true
+      this.motionStarting = false
+      this.motionHandler = result => this.onDeviceMotionChange(result)
+      wx.onDeviceMotionChange(this.motionHandler)
+    }, fail: () => {
+      this.motionStarting = false
+      wx.showToast({ title: '未获得方向权限，可拖动爱心', icon: 'none' })
+    } })
+  },
+  stopAnticipationMotion() {
+    if (this.motionHandler && typeof wx.offDeviceMotionChange === 'function') wx.offDeviceMotionChange(this.motionHandler)
+    if (this.motionListening && typeof wx.stopDeviceMotionListening === 'function') wx.stopDeviceMotionListening()
+    this.motionListening = false
+    this.motionStarting = false
+    this.motionHandler = null
+  },
+  onDeviceMotionChange(result) {
+    const beta = Number(result?.beta)
+    const gamma = Number(result?.gamma)
+    if (!Number.isFinite(beta) || !Number.isFinite(gamma)) return
+    const info = typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync()
+    const landscape = Number(info.windowWidth) > Number(info.windowHeight)
+    const degrees = landscape ? beta : gamma
+    const offset = Math.max(-36, Math.min(36, degrees / 45 * 36))
+    this.data.sensorOffset = offset
+    if (!this.data.jarDragging) this.setData({ heartOffset: offset })
+  },
+  onJarTouchStart(event) {
+    const touch = event.touches?.[0]
+    if (!touch) return
+    this.jarDragStartX = touch.pageX
+    this.jarDragStartOffset = Number(this.data.heartOffset) || 0
+    this.setData({ jarDragging: true })
+  },
+  onJarTouchMove(event) {
+    const touch = event.touches?.[0]
+    if (!touch || this.jarDragStartX == null) return
+    const info = typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync()
+    const width = Math.max(1, Number(info.windowWidth) || 375)
+    const offset = Math.max(-36, Math.min(36, this.jarDragStartOffset + (touch.pageX - this.jarDragStartX) / width * 120))
+    this.setData({ heartOffset: offset })
+  },
+  onJarTouchEnd() {
+    this.jarDragStartX = null
+    this.setData({ jarDragging: false, heartOffset: this.data.sensorOffset || 0 })
+  },
   async increaseAnticipation() {
     if (!await store.increaseAnticipation(this.data.event.id)) return
     this.load()
   },
-  editOwnStatus() {
-    wx.showActionSheet({ itemList: this.data.statusOptions, success: async result => {
-      const option = this.data.statusOptions[result.tapIndex]
-      const status = option === '清除我的状态' ? '' : option
-      if (option && await store.setMemberStatus(this.data.event.id, store.getState()?.user?.id, status)) {
-        this.setData({ ownStatus: status || '设置我的状态' })
-      }
-    } })
+  openStatusEditor() {
+    if (this.data.statusSaving || this.data.statusEditorOpen || !this.data.event?.id) return
+    this.setData({ statusEditorOpen: true, statusEditMode: false, statusDraft: this.data.ownStatus || '', statusLength: Array.from(this.data.ownStatus || '').length, statusKeyboardHeight: 0, statusError: '' })
+    this.syncTabBarCover()
+  },
+  closeStatusEditor() {
+    if (this.data.statusSaving) return
+    this.setData({ statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusKeyboardHeight: 0, statusError: '' })
+    this.syncTabBarCover()
+  },
+  editStatusText() {
+    if (this.data.statusSaving || this.data.statusEditMode) return
+    this.setData({ statusEditMode: true, statusDraft: this.data.ownStatus || '', statusLength: Array.from(this.data.ownStatus || '').length, statusError: '' })
+  },
+  onStatusKeyboardChange(event) {
+    if (this.data.statusEditorOpen) this.setData({ statusKeyboardHeight: event.detail.height || 0 })
+  },
+  onStatusDraft(event) {
+    const value = event.detail.value || ''
+    this.setData({ statusDraft: value, statusLength: Array.from(value.trim()).length, statusError: Array.from(value.trim()).length > 8 ? '状态最多 8 个字符' : '' })
+  },
+  async chooseStatusPreset(event) {
+    if (this.data.statusSaving) return
+    const status = event.currentTarget.dataset.status || ''
+    if (!status || Array.from(status).length > 8 || status === this.data.ownStatus) {
+      if (status === this.data.ownStatus) this.closeStatusEditor()
+      return
+    }
+    this.setData({ statusSaving: true, statusError: '' })
+    const saved = await store.setMemberStatus(this.data.event.id, store.getState()?.user?.id, status)
+    if (!saved) {
+      this.setData({ statusSaving: false, statusError: '保存失败，请检查网络后重试' })
+      return
+    }
+    this.setData({ statusSaving: false, statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusKeyboardHeight: 0, statusError: '', ownStatus: status })
+    this.syncTabBarCover()
+    this.load()
+  },
+  async saveOwnStatus() {
+    if (this.data.statusSaving || !this.data.statusEditorOpen) return
+    const status = (this.data.statusDraft || '').trim()
+    if (!status) { this.setData({ statusError: '请输入状态' }); return }
+    if (Array.from(status).length > 8) { this.setData({ statusError: '状态最多 8 个字符' }); return }
+    this.setData({ statusSaving: true, statusError: '' })
+    const userId = store.getState()?.user?.id
+    const saved = await store.setMemberStatus(this.data.event.id, userId, status)
+    if (!saved) {
+      this.setData({ statusSaving: false, statusError: '保存失败，请检查网络后重试' })
+      return
+    }
+    this.setData({ statusSaving: false, statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusKeyboardHeight: 0, statusError: '', ownStatus: status })
+    this.syncTabBarCover()
+    this.load()
+  },
+  async clearOwnStatus() {
+    if (this.data.statusSaving || !this.data.statusEditorOpen) return
+    this.setData({ statusSaving: true, statusError: '' })
+    const saved = await store.setMemberStatus(this.data.event.id, store.getState()?.user?.id, '')
+    if (!saved) {
+      this.setData({ statusSaving: false, statusError: '清除失败，请检查网络后重试' })
+      return
+    }
+    this.setData({ statusSaving: false, statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusKeyboardHeight: 0, statusError: '', ownStatus: '' })
+    this.syncTabBarCover()
+    this.load()
   },
   stopTimer() {
     if (this.timer) clearInterval(this.timer)
@@ -329,6 +479,7 @@ Page({
   openSettings() { navigation.openPage('/pages/settings/index') },
   openEventList() { navigation.openPage('/pages/event-list/index') },
   moveGroup(event) {
+    this.closeStatusEditor()
     const events = store.getMemberEvents()
     if (events.length < 2) return
     const currentIndex = events.findIndex(item => item.id === this.data.event.id)

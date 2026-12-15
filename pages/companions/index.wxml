@@ -6,7 +6,10 @@
   <view class="invite-card"><text class="invite-copy">通过相聚邀请加入的好友会显示在这里。也可以单独记录搭子昵称。</text><button class="invite-button" bindtap="editCompanion">添加搭子备注</button></view>
   <view class="section-heading"><text>搭子名单</text></view>
   <view class="companion-card card" wx:for="{{companions}}" wx:key="id">
-    <view class="companion-avatar">{{item.name[0]}}</view>
+    <view class="companion-avatar">
+      <image wx:if="{{profileAvatars['u' + item.id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.id]}}" mode="aspectFill" />
+      <text wx:else>{{item.name[0]}}</text>
+    </view>
     <view class="companion-info"><text class="companion-name">{{item.name}}</text><text class="companion-meta">共同事件 {{item.eventCount}} 场</text></view>
     <view class="companion-controls"><text aria-role="button" data-id="{{item.id}}" bindtap="editCompanion">编辑</text><text aria-role="button" data-id="{{item.id}}" bindtap="removeCompanion">移除</text></view>
   </view>

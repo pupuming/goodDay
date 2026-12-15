@@ -27,6 +27,7 @@ Page({
       ...item, eventCount: events.filter(event => event.memberIds.includes(item.id)).length
     }))
     this.setData({ companions })
+    store.showAvatars?.(this, companions.map(companion => companion.id))
   },
   editCompanion(event) {
     const id = event.currentTarget.dataset.id
@@ -56,7 +57,7 @@ Page({
       title: '移除这位搭子？',
       content: '搭子会从名单中移除。已有事件的成员和记录会保留。',
       confirmText: '移除',
-      confirmColor: '#ad2b55',
+      confirmColor: '#ED4956',
       success: async result => {
         if (!result.confirm) return
         if (await store.removeCompanion(id, store.getState()?.user?.id)) this.load()

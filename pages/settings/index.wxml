@@ -12,7 +12,7 @@
   </view>
   <view class="settings-group">
     <view class="settings-row" bindtap="refreshAccount"><view><text class="settings-title">微信账号 · {{accountStatus}}</text><text wx:if="{{accountNumber}}" class="settings-detail">账号编号 {{accountNumber}}</text></view></view>
-    <view class="settings-row"><view><text class="settings-title">深色模式</text><text class="settings-detail">为夜晚换一套柔和底色</text></view><switch checked="{{darkMode}}" color="#cf3d6a" bindchange="toggleDarkMode"/></view>
+    <view class="settings-row"><view><text class="settings-title">深色模式</text><text class="settings-detail">为夜晚换一套柔和底色</text></view><switch checked="{{darkMode}}" color="#D83B68" bindchange="toggleDarkMode"/></view>
     <view class="settings-row" bindtap="openCompanions"><view><text class="settings-title">我的搭子</text><text class="settings-detail">查看一起记录的人</text></view><text class="settings-arrow">›</text></view>
     <view class="settings-row" bindtap="showAbout"><view><text class="settings-title">关于拾光</text><text class="settings-detail">数据与隐私说明</text></view><text class="settings-arrow">›</text></view>
   </view>
@@ -27,7 +27,7 @@
         <view wx:else class="spacer"></view>
       </view>
       <block wx:if="{{editor === 'name'}}">
-        <input type="nickname" class="name-input" value="{{draft}}" maxlength="-1" disabled="{{saving}}" placeholder="输入昵称" adjust-position="{{false}}" confirm-type="done" bindinput="changeName" bindblur="changeName" bindconfirm="confirmName" bindkeyboardheightchange="onKeyboard" />
+        <input type="nickname" class="name-input" value="{{draft}}" maxlength="-1" disabled="{{saving}}" placeholder="输入昵称" adjust-position="{{false}}" confirm-type="done" bindinput="changeName" bindblur="changeName" bindconfirm="confirmName" bindkeyboardheightchange="onKeyboard" placeholder-class="input-placeholder" />
         <view class="name-tips {{nameError ? 'editor-error' : ''}}"><text>{{nameError || '可输入 1–8 个字符'}}</text><text>{{nameLength}} / 8</text></view>
       </block>
       <block wx:elif="{{editor === 'avatar'}}">
@@ -37,7 +37,7 @@
       </block>
       <block wx:else>
         <view class="crop-frame"><canvas type="2d" id="crop" bindtouchstart="panStart" catchtouchmove="panMove"></canvas></view>
-        <slider min="100" max="300" value="100" block-size="22" activeColor="#cf3d6a" disabled="{{!cropReady || saving}}" bindchanging="zoomCrop" bindchange="zoomCrop" />
+        <slider min="100" max="300" value="100" block-size="22" activeColor="#D83B68" disabled="{{!cropReady || saving}}" bindchanging="zoomCrop" bindchange="zoomCrop" />
         <text class="crop-tip">{{!cropReady ? '正在读取照片…' : lowRes ? '原图较小，建议选择更清晰的照片' : '拖动图片调整位置，滑动横条缩放'}}</text>
       </block>
       <text wx:if="{{error}}" class="editor-error">{{error}}</text>

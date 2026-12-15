@@ -41,6 +41,7 @@ Page({
     const dayNumber = Math.max(1, Math.floor((Math.min(Date.now(), event.endAt) - event.startAt) / 86400000) + 1)
     const moments = (event.moments || []).filter(item => item.phaseAtCreation === actualPhase && !item.deletedAt).sort((a, b) => b.createdAt - a.createdAt).map(item => ({ ...item, images: item.images || [], liked: (item.likedBy || []).includes(state.user.id), likeCount: (item.likedBy || []).length, commentCount: (item.comments || []).length, timeLabel: timeLabel(item.createdAt), lastComment: (item.comments || []).slice(-1)[0] || null }))
     this.setData({ event: { ...event, moments: [] }, members, dayNumber, moments, dateLabel: date.formatDate(Date.now(), { year: true }), activeStopName: (event.stops || []).slice(-1)[0]?.name || '相聚中', actualPhase, phaseLabel })
+    store.showAvatars?.(this, moments.map(moment => moment.authorId))
     store.loadPhotos(this, moments, () => this.load())
   },
   goBack() { navigation.back() },

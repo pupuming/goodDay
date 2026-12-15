@@ -1,0 +1,40 @@
+/* 唯一色板来源：根目录《色彩规范.md》。页面与独立组件共享语义变量。 */
+page, .tabbar, .add-menu, .add-fab {
+  --color-page: #FAFAFA;
+  --color-card: #FFFFFF;
+  --color-surface: #F5F5F5;
+  --color-text: #171717;
+  --color-secondary: #737373;
+  --color-muted: #A0A0A0;
+  --color-disabled: #C7C7C7;
+  --color-border: #E8E8E8;
+  --color-divider: #EFEFEF;
+  --color-inverse: #FFFFFF;
+  --color-brand: #D83B68;
+  --color-brand-pressed: #B72D57;
+  --color-brand-soft: #F9E6EC;
+  --color-brand-subtle: #FFF6F9;
+  --color-success: #5B6CFF;
+  --color-success-soft: #EEF0FF;
+  --color-danger: #ED4956;
+  --color-danger-soft: #FFF0F1;
+}
+
+.dark-theme {
+  --color-page: #111111;
+  --color-card: #1C1C1C;
+  --color-surface: #252525;
+  --color-text: #F5F5F5;
+  --color-secondary: #A8A8A8;
+  --color-muted: #737373;
+  --color-disabled: #737373;
+  --color-border: #333333;
+  --color-divider: #333333;
+  --color-brand: #E34A75;
+  --color-brand-soft: #252525;
+  --color-brand-subtle: #1C1C1C;
+  --color-success: #8A96FF;
+  --color-success-soft: #252525;
+  --color-danger: #FF6672;
+  --color-danger-soft: #252525;
+}

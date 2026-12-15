@@ -1,0 +1,24 @@
+.discussion { display: flex; flex-direction: column; width: 100%; max-height: 85vh; color: var(--color-text); background: var(--color-card); border-radius: 28rpx 28rpx 0 0; padding-bottom: env(safe-area-inset-bottom); overflow: hidden; }
+.discussion-head, .discussion-compose { display: flex; align-items: center; gap: 16rpx; padding: 22rpx 28rpx; }
+.discussion-head { justify-content: space-between; border-bottom: 1rpx solid var(--color-divider); }
+.discussion-title, .discussion-context { display: block; }
+.discussion-title { font-size: 29rpx; font-weight: 700; }
+.discussion-context, .discussion-meta, .discussion-target, .discussion-empty { color: var(--color-secondary); font-size: 22rpx; }
+.discussion-head button, .discussion-compose button { margin: 0; padding: 0 16rpx; color: var(--color-text); background: transparent; font-size: 27rpx; }
+.discussion button::after { border: 0; }
+.discussion-list { height: 43vh; }
+.discussion-row { display: flex; gap: 14rpx; padding: 22rpx 26rpx; align-items: flex-start; }
+.discussion-reply { margin-left: 54rpx; }
+.discussion-avatar { flex: none; width: 54rpx; height: 54rpx; border-radius: 50%; text-align: center; line-height: 54rpx; background: var(--color-surface); overflow: hidden; font-size: 22rpx; }
+.discussion-avatar image { width: 100%; height: 100%; }
+.discussion-body { flex: 1; min-width: 0; }
+.discussion-name { font-size: 22rpx; color: var(--color-secondary); }
+.discussion-author { color: var(--color-brand); background: var(--color-brand-soft); padding: 2rpx 8rpx; }
+.discussion-text { margin: 6rpx 0; font-size: 27rpx; white-space: pre-wrap; overflow-wrap: anywhere; }
+.discussion-meta { display: flex; flex-wrap: wrap; gap: 14rpx; }
+.discussion-like { padding: 10rpx; color: var(--color-secondary); }
+.discussion-like.active { color: var(--color-brand); }
+.discussion-compose { border-top: 1rpx solid var(--color-divider); }
+.discussion-compose input { flex: 1; min-width: 0; padding: 12rpx 20rpx; border-radius: 40rpx; background: var(--color-surface); font-size: 26rpx; }
+.discussion-compose button[disabled] { color: var(--color-disabled); }
+.discussion-target, .discussion-empty { padding: 14rpx 28rpx; }

@@ -26,6 +26,7 @@ Page({
     const canManage = event.creatorId === store.getState().user.id
     const full = members.length >= store.MAX_EVENT_MEMBERS
     this.setData({ event, members, memberCount: members.length, full, canManage, loading: false })
+    store.showAvatars?.(this, members.map(member => member.id))
     await invitation.prepare(this, event.id)
   },
   onUnload() { this.closed = true },

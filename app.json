@@ -15,16 +15,16 @@
   "window": {
     "navigationBarTitleText": "拾光",
     "navigationStyle": "custom",
-    "navigationBarBackgroundColor": "#fafafa",
+    "navigationBarBackgroundColor": "#FAFAFA",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#fafafa",
+    "backgroundColor": "#FAFAFA",
     "backgroundTextStyle": "light"
   },
   "tabBar": {
     "custom": true,
-    "color": "#777777",
-    "selectedColor": "#cf3d6a",
-    "backgroundColor": "#fafafa",
+      "color": "#737373",
+      "selectedColor": "#D83B68",
+      "backgroundColor": "#FAFAFA",
     "borderStyle": "white",
     "list": [
       { "pagePath": "pages/home/index", "text": "拾光" },

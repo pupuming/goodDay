@@ -48,7 +48,7 @@ function request() {
     title: '删除整个事件？',
     content: '删除「' + event.title + '」后，所有成员都将无法查看这场相聚及其中的动态和照片。',
     confirmText: '确认删除',
-    confirmColor: '#ad2b55',
+    confirmColor: '#ED4956',
     fail: () => this.setData({ deleteStage: '' }),
     success: async result => {
       if (this.deleteDisposed) return
