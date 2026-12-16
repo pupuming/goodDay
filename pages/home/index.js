@@ -466,13 +466,15 @@ Page({
       return
     }
     this.motionStarting = true
+    this.motionHandler = result => this.onDeviceMotionChange(result)
+    wx.onDeviceMotionChange(this.motionHandler)
     wx.startDeviceMotionListening({ interval: 'ui', success: () => {
       this.motionListening = true
       this.motionStarting = false
-      this.motionHandler = result => this.onDeviceMotionChange(result)
-      wx.onDeviceMotionChange(this.motionHandler)
     }, fail: () => {
       this.motionStarting = false
+      if (typeof wx.offDeviceMotionChange === 'function') wx.offDeviceMotionChange(this.motionHandler)
+      this.motionHandler = null
       wx.showToast({ title: '未获得方向权限，可拖动爱心', icon: 'none' })
     } })
   },
@@ -490,11 +492,13 @@ Page({
     const info = typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync()
     const landscape = Number(info.windowWidth) > Number(info.windowHeight)
     const degrees = landscape ? beta : gamma
-    const offset = Math.max(-36, Math.min(36, degrees / 45 * 36))
+    const sensitivity = landscape ? 45 : 30
+    const offset = Math.max(-48, Math.min(48, degrees / sensitivity * 48))
     this.data.sensorOffset = offset
     if (!this.data.jarDragging) this.setData({ heartOffset: offset })
   },
   onJarTouchStart(event) {
+    this.startAnticipationMotion()
     const touch = event.touches?.[0]
     if (!touch) return
     this.jarDragStartX = touch.pageX
