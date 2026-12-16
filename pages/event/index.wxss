@@ -13,8 +13,16 @@
 
 .event-fab { position: fixed; z-index: 7; right: 36rpx; bottom: calc(40rpx + env(safe-area-inset-bottom)); display: flex; width: 100rpx !important; min-width: 100rpx !important; max-width: 100rpx !important; height: 100rpx !important; flex: 0 0 100rpx; align-items: center; justify-content: center; margin: 0; padding: 0; box-sizing: border-box; overflow: hidden; border-radius: 50%; background: linear-gradient(140deg, #833AB4, #D83B68, #F77737, #FCAF45); color: var(--color-inverse); font-size: 58rpx; line-height: 1; }
 .event-fab::after { border: 0; }
-.timeline-delete { padding: 12rpx 4rpx; color: var(--color-danger); font-size: 23rpx; }
-.dark-theme .timeline-delete { color: var(--color-danger); }
+.timeline-delete {
+  display: inline-flex;
+  align-items: center;
+  min-height: 64rpx;
+  margin-left: auto;
+  padding: 0 4rpx;
+  color: var(--color-danger);
+  font-size: 23rpx;
+  white-space: nowrap;
+}
 .editable-photo { position: relative; flex: none; }
 .editable-photo text { position: absolute; right: 0; top: 0; padding: 0 8rpx; border-radius: 0 8rpx 0 8rpx; background: rgba(0,0,0,.62); color: var(--color-inverse); font-size: 23rpx; }
 .prep-panel { margin: 18rpx 0 24rpx; padding: 16rpx 20rpx; border: 1rpx solid var(--color-border); border-radius: 20rpx; background: var(--color-card); }

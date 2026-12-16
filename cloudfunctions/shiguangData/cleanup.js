@@ -37,7 +37,7 @@ async function purgeDeleted(db, now, read) {
     if (!await clearChildren(db, _id, 'eventId', children)) continue
     if (!await read(db, 'events', _id)) continue
     await db.collection('events').doc(_id).update({ data: {
-      purgedAt: now, title: '', subtitle: '', stopIds: [], memberIds: [], coverImage: ''
+      purgedAt: now, title: '', subtitle: '', stopIds: [], memberIds: [], coverImage: '', customCoverContent: '', customCoverVersion: '', customCoverCrop: null
     } })
   }
 }

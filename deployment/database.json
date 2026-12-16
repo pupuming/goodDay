@@ -14,6 +14,7 @@
         "avatarFileId",
         "avatarVersion",
         "avatarContent",
+        "dailyMoodPromptDate",
         "createdAt",
         "updatedAt"
       ],
@@ -42,7 +43,7 @@
     },
     {
       "name": "events",
-      "description": "相聚事件",
+      "description": "相聚事件；customCoverContent 仅由有成员权限的专用接口返回，customCoverVersion 用于安全缓存失效",
       "fields": [
         "_id",
         "title",
@@ -54,6 +55,9 @@
         "stopIds",
         "visibility",
         "coverImage",
+        "customCoverContent",
+        "customCoverVersion",
+        "customCoverCrop",
         "anticipationCount",
         "inviteVersion",
         "createdAt",
@@ -103,8 +107,8 @@
         }
       ],
       "fieldDescriptions": {
-        "statusText": "成员在该事件中的自定义状态，最多 8 个 Unicode 字符；空字符串表示已清除，读取时不展示"
-        ,"memberColor": "事件内稳定分配的成员爱心颜色"
+        "statusText": "成员在该事件中的自定义状态，最多 8 个 Unicode 字符；空字符串表示已清除，读取时不展示",
+        "memberColor": "事件内稳定分配的成员爱心颜色"
       }
     },
     {
@@ -250,7 +254,7 @@
     },
     {
       "name": "daily_moods",
-      "description": "个人每日心情",
+      "description": "按相聚、用户和日期记录每日心情。仅当天的心情会显示给同一相聚的当前成员",
       "fields": [
         "_id",
         "eventId",
@@ -267,6 +271,14 @@
             "date": 1
           },
           "unique": true
+        },
+        {
+          "keys": {
+            "eventId": 1,
+            "date": 1,
+            "_id": 1
+          },
+          "unique": false
         }
       ]
     },

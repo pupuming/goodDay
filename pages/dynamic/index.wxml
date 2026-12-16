@@ -57,7 +57,7 @@
       </view>
       <view class="post-actions">
         <view class="post-action heart-action" aria-role="button" aria-label="{{item.liked ? '取消点赞' : '点赞'}}" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}} 喜欢</view>
-        <view class="post-action" aria-role="button" aria-label="回应动态" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="addComment">评论 {{item.commentCount}}</view>
+        <view class="post-action comment-action" aria-role="button" aria-label="回应动态，{{item.commentCount}} 条评论" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="addComment"><text class="comment-action-label">评论</text><text class="comment-action-count">{{item.commentCount}}</text></view>
         <view class="post-action" aria-role="button" aria-label="查看所属事件" data-event-id="{{item.eventId}}" bindtap="openEvent">所属相聚</view>
         <view class="post-action bookmark-action {{item.bookmarked ? 'bookmarked' : ''}}" aria-role="button" aria-label="{{item.bookmarked ? '取消收藏' : '收藏'}}" data-key="{{item.key}}" bindtap="toggleBookmark"><view class="bookmark-icon" aria-hidden="true"></view>{{item.bookmarked ? '已收藏' : '收藏'}}</view>
       </view>

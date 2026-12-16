@@ -25,7 +25,7 @@ Page({
   retryInvite: invitation.retry,
   onShareAppMessage: invitation.share,
   data: {
-    loadState: 'loading', event: {}, phases: PHASES, selectedPhase: 'before', filteredMoments: [], composerOpen: false, draftText: '', draftImages: [], moods: ['期待', '开心', '平静', '感动'], selectedMood: '', selectedStopId: '', stopOptions: [], editingMomentId: '', submitting: false, isCreator: false, currentUserId: '', memberNames: '', eventRange: '', routeLabel: '', countdownText: '', phaseCaption: '', composerPlaceholder: '', recordAction: '', actualPhase: '', topInset: 32, themeClass: '' },
+    loadState: 'loading', event: {}, eventCoverSrc: '', eventCoverStyle: '', phases: PHASES, selectedPhase: 'before', filteredMoments: [], composerOpen: false, draftText: '', draftImages: [], moods: ['期待', '开心', '平静', '感动'], selectedMood: '', selectedStopId: '', stopOptions: [], editingMomentId: '', submitting: false, isCreator: false, currentUserId: '', memberNames: '', eventRange: '', routeLabel: '', countdownText: '', phaseCaption: '', composerPlaceholder: '', recordAction: '', actualPhase: '', topInset: 32, themeClass: '' },
   onLoad(options) {
     this.eventId = options.id || ''
     this.pendingCommentId = this.eventId && options.commentId
@@ -83,6 +83,9 @@ Page({
       selectedPhase, actualPhase: phase
     })
     this.loadStopOptions(event)
+    store.showEventCover?.(this, event, image => this.setData({
+      eventCoverSrc: image.src, eventCoverStyle: this.coverStyle(image.src ? image.crop : null)
+    }))
     this.refreshPhase()
     this.refreshMoments()
     this.stopTimer()
@@ -107,6 +110,10 @@ Page({
     this.setData({ event: { ...event, moments: [] }, filteredMoments: moments })
     store.showAvatars?.(this, moments.filter(moment => !moment.authorRemoved).map(moment => moment.authorId))
     store.loadPhotos(this, moments, () => this.refreshMoments())
+  },
+  coverStyle(crop) {
+    const value = crop || { zoom: 1, x: 50, y: 50 }
+    return 'object-position:' + value.x + '% ' + value.y + '%;transform:scale(' + value.zoom + ')'
   },
   stopTimer() { if (this.timer) clearInterval(this.timer) },
   selectPhase(event) {

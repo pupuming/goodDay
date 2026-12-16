@@ -53,6 +53,70 @@ for (const name of ['home', 'event']) {
     assert.equal(page.data.loadState, 'ready')
     assert.equal(page.data.event.id, undefined)
   })
+  if (name === 'home') test('今日心情等待保存、允许重试，选择与跳过都只关闭对应账号当天的提示', async t => {
+    const date = require('../utils/date')
+    let now = Date.parse('2026-12-16T23:55:00+08:00')
+    t.mock.method(Date, 'now', () => now)
+    let completed = ''
+    let user = { id: 'owner' }
+    t.mock.method(store, 'getState', () => ({ user }))
+    t.mock.method(store, 'getDailyMood', () => undefined)
+    t.mock.method(store, 'isDailyMoodPromptComplete', day => completed === day)
+    let saveCalls = 0
+    let finishSave
+    t.mock.method(store, 'saveDailyMood', (eventId, day, mood, mode) => {
+      saveCalls += 1
+      assert.deepEqual([eventId, day, mood, mode], ['trip', date.businessDay(), '期待', 'entry'])
+      return new Promise(resolve => {
+        finishSave = ok => { if (ok) completed = day; resolve(ok) }
+      })
+    })
+    t.mock.method(store, 'completeDailyMoodPrompt', async day => { completed = day; return true })
+    global.wx = { getStorageSync() {} }
+    global.getApp = () => ({ globalData: {} })
+    const page = {
+      ...definition, data: { ...definition.data, loadState: 'ready', hasEvent: true, event: { id: 'trip' } },
+      setData(patch) { Object.assign(this.data, patch) }, getTabBar() {}, load() {}
+    }
+    global.getCurrentPages = () => [page]
+    page.resolveEntry()
+    assert.equal(page.data.entryVisible, true)
+    assert.match(template, /class="person-name"[^]*?wx:if="{{item.dailyMood}}"[^]*?class="hero-photo-frame"/)
+    const tap = { currentTarget: { dataset: { mood: '期待' } } }
+    let save = page.selectEntryMood(tap)
+    await page.selectEntryMood(tap)
+    await page.skipEntry()
+    assert.equal(saveCalls, 1)
+    finishSave(false)
+    await save
+    assert.equal(page.data.entryVisible, true)
+    assert.match(page.data.entryError, /重试/)
+
+    save = page.selectEntryMood(tap)
+    finishSave(true)
+    await save
+    page.resolveEntry()
+    assert.equal(page.data.entryVisible, false)
+
+    now += 10 * 60000
+    page.resolveEntry()
+    assert.equal(page.data.entryVisible, true)
+    await page.skipEntry()
+    page.resolveEntry()
+    assert.equal(page.data.entryVisible, false)
+
+    user = { id: 'guest' }
+    completed = ''
+    page.resolveEntry()
+    assert.equal(page.data.entryVisible, true)
+    page.setData({ event: { id: 'another' } })
+    page.resolveEntry()
+    assert.equal(page.moodEntry.eventId, 'another')
+    page.setData({ event: {}, hasEvent: false })
+    page.resolveEntry()
+    assert.equal(page.data.entryVisible, false)
+  })
+
 }
 
 for (const name of ['during']) {

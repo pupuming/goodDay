@@ -84,6 +84,8 @@
   font-size: 23rpx;
   line-height: 1;
 }
+.comment-action { flex: none; gap: 6rpx; white-space: nowrap; }
+.comment-action-label, .comment-action-count { flex: none; white-space: nowrap; }
 .heart-action, .bookmark-action.bookmarked { color: var(--color-brand); }
 .bookmark-action { margin-left: auto; gap: 8rpx; }
 .bookmark-icon { width: 24rpx; height: 32rpx; background: currentColor; clip-path: polygon(0 0,100% 0,100% 100%,50% 76%,0 100%,0 0,12% 10%,12% 82%,50% 63%,88% 82%,88% 10%,12% 10%); }

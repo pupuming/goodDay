@@ -6,6 +6,34 @@ const navigation = require('../../utils/navigation')
 const { chooseEventPlace, destinationImage } = require('../../utils/places')
 
 const PENDING_INVITE_KEY = 'shiguang-pending-invite-event'
+const ENTRY_MOODS = [
+  { label: '开心', emoji: '😊' },
+  { label: '期待', emoji: '🤩' },
+  { label: '着急', emoji: '😣' },
+  { label: '忙碌', emoji: '😅' }
+]
+const PHASE_ORDER = { before: 0, during: 1, after: 2 }
+const PHASE_COPY = {
+  before: { label: '期待中', chapter: 'NEXT CHAPTER', action: '打开相聚' },
+  during: { label: '进行中', chapter: 'HAPPENING NOW', action: '打开相聚' },
+  after: { label: '已结束', chapter: 'MEMORY', action: '打开回顾' }
+}
+const PAGE_EXIT_MS = 180
+const PAGE_ENTER_MS = 300
+const FALLBACK_COVER = '/assets/travel/travel-hero.jpg'
+
+function orderedEvents(now) {
+  return store.getMemberEvents().map(event => ({ event, phase: date.phaseFor(event, now) }))
+    .sort((left, right) => {
+      const phaseOrder = PHASE_ORDER[left.phase] - PHASE_ORDER[right.phase]
+      if (phaseOrder) return phaseOrder
+      const a = left.event
+      const b = right.event
+      const timeOrder = left.phase === 'after' ? b.endAt - a.endAt : a.startAt - b.startAt
+      return timeOrder || String(a.id).localeCompare(String(b.id))
+    })
+}
+
 const HEART_POINTS = [
   [17, 84, .82], [32, 88, .9], [49, 86, .78], [66, 89, .88], [82, 84, .8],
   [23, 70, .76], [40, 73, .9], [58, 71, .8], [75, 70, .86],
@@ -29,45 +57,59 @@ Page({
   onShareAppMessage: invitation.share,
   data: {
     loadState: 'loading',
-    avatarSrc: '', event: {}, hasEvent: false, countdown: {}, eventBuddy: '阿禾', eventDate: '', eventPlace: '', eventRange: '', eventRoute: '', groupPosition: '',
+    avatarSrc: '', event: {}, hasEvent: false, countdown: {}, eventBuddy: '阿禾', eventDate: '', eventPlace: '', eventRange: '', eventRoute: '', groupPosition: '', hasPreviousGroup: false, hasNextGroup: false, groupMotion: '', groupChanging: false, groupRefreshing: false,
     monthLabel: '', approachOffset: 0, userName: '林林', memberAvatars: [], memberNames: '', eventPhase: 'before',
-    lastSeenLabel: '新的故事，从这次开始', topInset: 32, entryVisible: false, entryMoods: ['开心', '期待', '着急', '忙碌'],
-    selectedEntryMood: '', entryApproachOffset: 0, todayLabel: '', themeClass: '', prepCompleted: 0, prepTotal: 0,
+    lastSeenLabel: '新的故事，从这次开始', topInset: 70, hasOwnDailyMood: false, entryVisible: false, entrySaving: false, entryError: '', entryMoods: ENTRY_MOODS,
+    selectedEntryMood: '', themeClass: '', prepCompleted: 0, prepTotal: 0,
     countdownProgress: 0, dateStamp: '', heroImage: '/assets/travel/travel-hero.jpg', ownStatus: '', anticipationHearts: [], heartOffset: 0, sensorOffset: 0, jarDragging: false,
-    buddyStatus: '', statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusError: '', statusSaving: false, statusKeyboardHeight: 0,
+    buddyStatus: '', coverEditorOpen: false, coverSaving: false, coverDraftSrc: '',
+    coverDraftMode: 'image', coverZoom: 1, coverX: 50, coverY: 50, statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusError: '', statusSaving: false, statusKeyboardHeight: 0,
     statusPresets: ['很幸福', '期待见面', '今天也在想你', '准备出发啦', '忙里偷闲中', '保持好心情'],
     createModalOpen: false, createKeyboardHeight: 0, createTitle: '', createStartDate: '', createEndDate: '', createDateError: '', createPlace: null, choosingPlace: false, creating: false,
     inviteModalOpen: false, inviteEvent: {}, inviteMembers: [], inviteMemberCount: 1, inviteFull: false, shareCode: ''
   },
   onLoad() { this.setData({ topInset: system.contentTopInset() }) },
-  onReady() { this.syncTabBarCover() },
+  onReady() {
+    if (this.data.loadState === 'loading') this.getTabBar()?.setCovered(true)
+    else this.syncTabBarCover()
+  },
   async onPullDownRefresh() {
     this.closeStatusEditor()
     try { await this.onShow() } finally { wx.stopPullDownRefresh() }
   },
   async onShow() {
+    const refresh = {}
+    this.homeRefresh = refresh
+    this.stopTimer()
+    this.cancelGroupChange({ groupRefreshing: true })
+    this.invitationRequest = null
+    this.homeInviteKey = ''
     if (this.data.loadState === 'error') this.setData({ loadState: 'loading' })
     const synced = await store.refresh()
     const stack = getCurrentPages()
-    if (stack[stack.length - 1] !== this) return
+    if (this.homeRefresh !== refresh || stack[stack.length - 1] !== this) return
+    this.setData({ groupRefreshing: false })
     if (!synced) {
       this.setData({ loadState: 'error', statusEditorOpen: false, statusKeyboardHeight: 0 })
-      this.syncTabBarCover()
+      this.closeTodayMood()
       this.stopTimer()
       return
     }
 
     this.applyTheme()
     store.showAvatar(this)
-    this.load()
+    const active = store.getActiveEventId()
+    const sameAccount = this.data.currentUserId === store.getState()?.user?.id
+    const externalSelection = sameAccount && active !== this.lastHomeActiveId ? active : ''
+    this.load(externalSelection)
     if (this.data.inviteModalOpen) {
       if (this.data.inviteEvent.id !== this.data.event.id) this.hideInviteOverlay()
       else this.refreshInviteOverlay()
     }
     this.getTabBar()?.setSelected(0)
-    this.syncTabBarCover()
     this.resolveEntry()
     this.setData({ loadState: 'ready' })
+    this.syncTabBarCover()
   },
   resolveEntry() {
     const app = getApp()
@@ -80,134 +122,212 @@ Page({
     const pendingInviteEventId = wx.getStorageSync(PENDING_INVITE_KEY)
     if (pendingInviteEventId) {
       wx.removeStorageSync(PENDING_INVITE_KEY)
-      wx.setStorageSync('shiguang-entry-shown-date', date.businessDay())
-      this.setData({ entryVisible: false })
+      this.closeTodayMood()
       if (store.getMemberEvent(pendingInviteEventId)) {
         store.setActiveEventId(pendingInviteEventId)
-        if (this.data.event.id !== pendingInviteEventId) this.load()
+        if (this.data.event.id !== pendingInviteEventId) this.load(pendingInviteEventId)
         this.openInviteOverlay(pendingInviteEventId, this.createReturnTab)
         this.createReturnTab = ''
+        return
       }
     }
-    const today = date.businessDay()
-    if (this.data.hasEvent && !this.data.createModalOpen && !pendingInviteEventId && wx.getStorageSync('shiguang-entry-shown-date') !== today) {
-      wx.setStorageSync('shiguang-entry-shown-date', today)
-      const todayLabel = date.businessDateLabel()
-      this.setData({ entryVisible: true, todayLabel })
-      this.syncTabBarCover()
-      this.loadEntryMood(today)
+    const now = Date.now()
+    const today = date.businessDay(now)
+    const context = this.moodEntry
+    const sameEntry = context?.eventId === this.data.event.id &&
+      context?.userId === store.getState()?.user?.id && context?.day === today
+    if (context && !sameEntry) this.closeTodayMood()
+    if (!this.data.hasEvent || this.data.createModalOpen || this.data.inviteModalOpen ||
+        this.data.statusEditorOpen || this.data.coverEditorOpen) return
+    if (store.isDailyMoodPromptComplete(today)) {
+      if (sameEntry && context.automatic && !this.data.entrySaving) this.closeTodayMood()
+      return
     }
+    if (!sameEntry) this.openTodayMood(true, now)
   },
   syncTabBarCover() {
-    this.getTabBar()?.setCovered(this.data.createModalOpen || this.data.inviteModalOpen || this.data.entryVisible || this.data.statusEditorOpen)
+    this.getTabBar()?.setCovered(this.data.coverEditorOpen || this.data.createModalOpen ||
+      this.data.inviteModalOpen || this.data.entryVisible || this.data.statusEditorOpen)
   },
-  onHide() { this.stopTimer(); this.stopAnticipationMotion() },
-  onUnload() { this.stopTimer(); this.stopAnticipationMotion() },
+  onHide() {
+    this.homeRefresh = null
+    this.invitationRequest = null
+    this.cancelGroupChange({ groupRefreshing: false })
+    this.stopTimer()
+    this.stopAnticipationMotion()
+  },
+  onUnload() { this.onHide() },
   applyTheme() {
     const themeClass = store.getSettings().theme === 'dark' ? 'dark-theme' : ''
     getApp().globalData.theme = themeClass ? 'dark' : 'light'
     this.setData({ themeClass })
     this.getTabBar()?.setTheme(themeClass)
   },
-  load() {
+  load(eventId, motion = '') {
     this.stopTimer()
-    const events = store.getMemberEvents()
     const now = Date.now()
-    const event = events.find(item => item.id === store.getActiveEventId()) || events.filter(item => item.endAt > now).sort((left, right) => left.startAt - right.startAt)[0] || events.slice().sort((left, right) => right.endAt - left.endAt)[0]
-    if (!event) {
-      const state = store.getState()
-      this.setData({ hasEvent: false, entryVisible: false, statusEditorOpen: false, statusKeyboardHeight: 0, event: {}, userName: state?.user?.name || '朋友', monthLabel: date.businessDateLabel().split('月')[0] + '月' })
+    const groups = orderedEvents(now)
+    const events = groups.map(group => group.event)
+    const state = store.getState()
+    const userId = state?.user?.id || ''
+    const previousId = this.data.currentUserId === userId ? this.data.event.id : ''
+    const selected = groups.find(group => group.event.id === (eventId || previousId)) || groups[0]
+    if (!selected) {
+      if (this.moodEntry) this.closeTodayMood()
+      this.invitationRequest = null
+      this.homeInviteKey = ''
+      this.homeCover = null
+      this.lastHomeActiveId = ''
+      this.setData({
+        hasEvent: false, event: {}, currentUserId: userId, memberAvatars: [], groupPosition: '',
+        hasPreviousGroup: false, hasNextGroup: false, canInvite: false, shareCode: '',
+        statusEditorOpen: false, statusKeyboardHeight: 0, coverEditorOpen: false, userName: state?.user?.name || '朋友',
+        monthLabel: date.businessDateLabel().split('月')[0] + '月'
+      })
       store.showAvatars?.(this, [])
       return
     }
-    store.setActiveEventId(event.id)
-    const groupIndex = events.findIndex(item => item.id === event.id)
-    const state = store.getState()
-    const tick = () => {
-      const current = store.getEvent(event.id) || event
-      const countdown = date.countdown(current.startAt)
-      const upcomingBuddy = (state.companions || []).find(item => event.memberIds.includes(item.id))
-      const duration = Math.max(1, current.startAt - (current.createdAt || current.startAt))
-      const progress = Math.max(0, Math.min(1, (Date.now() - (current.createdAt || current.startAt)) / duration))
-      const eventPhase = date.phaseFor(current)
-      const approachOffset = Math.round(progress * 250)
-      const memberStatuses = current.memberStatuses || []
-      const statusOf = userId => memberStatuses.find(item => item.userId === userId)?.status?.trim() || ''
-      const memberAvatars = store.getEventMembers(current).slice(0, store.MAX_EVENT_MEMBERS).map(item => ({ ...item, status: statusOf(item.id), isSelf: item.id === state.user.id }))
-      const memberNames = memberAvatars.map(item => item.name).join('、')
-      const lastEvent = events.filter(item => item.id !== current.id && item.endAt <= Date.now() && item.memberIds.some(id => id !== state.user.id && current.memberIds.includes(id))).sort((left, right) => right.endAt - left.endAt)[0]
-      const lastSeenLabel = lastEvent ? `上次相聚 · ${Math.max(0, Math.floor((Date.now() - lastEvent.endAt) / 86400000))}天前` : '新的故事，从这次开始'
-      const prepItems = current.prepItems || []
-      const prepCompleted = prepItems.filter(item => item.completed).length
-      const ownStatus = statusOf(state.user.id)
-      const buddyStatus = statusOf(upcomingBuddy?.id)
-      const countdownProgress = Math.round(progress * 100)
-      this.setData({
-        event: { ...current, moments: [] }, hasEvent: true, countdown, eventPhase, approachOffset, userName: state.user.name, memberAvatars, memberNames, groupPosition: `${groupIndex + 1} / ${events.length}`,
-        eventDate: date.formatDate(current.startAt, { year: true }), eventPlace: current.stops?.[0]?.name || '地点待定',
-        eventRange: `${date.formatDate(current.startAt, { year: true })} — ${date.formatDate(current.endAt, { year: true })}`, eventRoute: (current.stops || []).map(stop => stop.name).join(' · '),
-        eventBuddy: memberAvatars.slice(1).map(item => item.name).join('、') || '大家', lastSeenLabel, monthLabel: date.businessDateLabel().split('月')[0] + '月', prepItems,
-        prepCompleted, prepTotal: prepItems.length, countdownProgress, dateStamp: date.businessTime(Date.now()),
-        heroImage: current.coverImage || destinationImage(current), ownStatus, buddyStatus, currentUserId: state.user.id,
-        anticipationHearts: anticipationHearts(current.anticipationCount, memberAvatars), heartOffset: this.data.heartOffset || 0
-      })
-      this.showMemberAvatars()
+    const { event: current, phase: eventPhase } = selected
+    const groupIndex = groups.indexOf(selected)
+    if (store.getActiveEventId() !== current.id) {
+      try { store.setActiveEventId(current.id) } catch (_) { /* 当前页仍可使用事件 ID 打开详情 */ }
     }
-    tick()
-    invitation.prepare(this, event.id)
-    this.stopTimer()
-    this.timer = setInterval(tick, 60000)
+    this.lastHomeActiveId = current.id
+    const sameEvent = current.id === previousId
+    const coverVersion = current.customCoverVersion || ''
+    if (!sameEvent) this.coverDraftPath = ''
+    const cover = this.homeCover
+    const defaultSrc = current.coverImage || destinationImage(current)
+    const sameCover = sameEvent && cover?.version === coverVersion && cover.defaultSrc === defaultSrc
+    this.homeCover = sameCover ? cover : { version: coverVersion, defaultSrc, src: defaultSrc, style: '' }
+    const currentCover = this.homeCover
+    const countdown = date.countdown(current.startAt, now)
+    const upcomingBuddy = (state.companions || []).find(item => current.memberIds.includes(item.id))
+    const duration = Math.max(1, current.startAt - (current.createdAt || current.startAt))
+    const progress = Math.max(0, Math.min(1, (Date.now() - (current.createdAt || current.startAt)) / duration))
+    const approachOffset = Math.round(progress * 250)
+    const memberStatuses = current.memberStatuses || []
+    const statusOf = userId => memberStatuses.find(item => item.userId === userId)?.status?.trim() || ''
+    const today = date.businessDay()
+    const dailyMoods = current.dailyMoods || []
+    const ownMood = store.getDailyMood(current.id, today)?.mood || ''
+    const memberAvatars = store.getEventMembers(current).slice(0, store.MAX_EVENT_MEMBERS).map(item => ({
+      ...item, status: statusOf(item.id), isSelf: item.id === state.user.id,
+      dailyMood: item.id === state.user.id ? ownMood : dailyMoods.find(mood => mood.userId === item.id && mood.date === today)?.mood || ''
+    }))
+    const memberNames = memberAvatars.map(item => item.name).join('、')
+    const lastEvent = events.filter(item => item.id !== current.id && item.endAt <= Date.now() && item.memberIds.some(id => id !== state.user.id && current.memberIds.includes(id))).sort((left, right) => right.endAt - left.endAt)[0]
+    const lastSeenLabel = lastEvent ? `上次相聚 · ${Math.max(0, Math.floor((Date.now() - lastEvent.endAt) / 86400000))}天前` : '新的故事，从这次开始'
+    const prepItems = current.prepItems || []
+    const prepCompleted = prepItems.filter(item => item.completed).length
+    const ownStatus = statusOf(state.user.id)
+    const buddyStatus = statusOf(upcomingBuddy?.id)
+    const countdownProgress = Math.round(progress * 100)
+    const inviteKey = JSON.stringify([userId, current.id, current.inviteVersion, current.creatorId, current.memberIds, eventPhase])
+    const inviteChanged = this.homeInviteKey !== inviteKey
+    if (inviteChanged) this.invitationRequest = null
+    this.setData({
+      ...(inviteChanged ? { canInvite: false, shareCode: '', shareFailed: false } : {}),
+      ...(!sameEvent ? { coverEditorOpen: false, statusEditorOpen: false, statusKeyboardHeight: 0 } : {}),
+      groupMotion: motion, hasPreviousGroup: groupIndex > 0, hasNextGroup: groupIndex < groups.length - 1,
+      phaseCopy: PHASE_COPY[eventPhase],
+      event: { ...current, moments: [] }, hasEvent: true, countdown, eventPhase, approachOffset, userName: state.user.name, memberAvatars, memberNames, groupPosition: `${groupIndex + 1} / ${events.length}`,
+      eventDate: date.formatDate(current.startAt, { year: true }), eventPlace: current.stops?.[0]?.name || '地点待定',
+      eventRange: `${date.formatDate(current.startAt, { year: true })} — ${date.formatDate(current.endAt, { year: true })}`, eventRoute: (current.stops || []).map(stop => stop.name).join(' · '),
+      eventBuddy: memberAvatars.slice(1).map(item => item.name).join('、') || '大家', lastSeenLabel, monthLabel: date.businessDateLabel().split('月')[0] + '月', prepItems,
+      prepCompleted, prepTotal: prepItems.length, countdownProgress, dateStamp: date.businessTime(Date.now()),
+      heroImage: currentCover.src, hasOwnDailyMood: Boolean(ownMood), ownStatus, buddyStatus, currentUserId: state.user.id,
+      anticipationHearts: anticipationHearts(current.anticipationCount, memberAvatars), heartOffset: this.data.heartOffset || 0,
+      canEditCover: current.creatorId === state.user.id,
+      customCoverVersion: current.customCoverVersion || '',
+      heroCoverStyle: currentCover.style
+    })
+    if (coverVersion && !currentCover.failed) store.showEventCover?.(this, current, image => {
+      if (this.homeCover !== currentCover || currentCover.failed || this.data.event.id !== current.id ||
+          store.getState()?.user?.id !== userId || !store.getMemberEvent(current.id)) return
+      currentCover.src = image.src || currentCover.defaultSrc
+      currentCover.style = image.src ? this.coverStyle(image.crop) : ''
+      this.setData({ heroImage: currentCover.src, heroCoverStyle: currentCover.style })
+    })
+    this.showMemberAvatars()
+    if (inviteChanged) {
+      this.homeInviteKey = inviteKey
+      invitation.prepare(this, current.id)
+    }
+    this.syncTabBarCover()
+    const nextBoundary = events.reduce((next, event) => {
+      const boundary = event.startAt > now ? event.startAt : event.endAt
+      return boundary > now ? Math.min(next, boundary) : next
+    }, now + 60000)
+    this.timer = setTimeout(() => {
+      if (!this.data.groupRefreshing) this.load(undefined, this.data.groupMotion)
+    }, nextBoundary - now)
   },
-  loadEntryMood(today = date.businessDay()) {
-    const event = this.data.event
-    const selectedEntryMood = event?.id ? store.getDailyMood(event.id, today)?.mood || '' : ''
-    if (!event?.id || this.data.eventPhase !== 'before') {
-      this.setData({ selectedEntryMood, entryApproachOffset: 0 })
-      return
-    }
-    const createdAt = event.createdAt || event.startAt
-    const duration = Math.max(1, event.startAt - createdAt)
-    const progress = Math.max(0, Math.min(1, (Date.now() - createdAt) / duration))
-    const targetOffset = Math.round(progress * 72)
-    const animationKey = `shiguang:entry-seen:${event.id}:${today}`
-    const hasPlayed = wx.getStorageSync(animationKey) === true
-    this.setData({ selectedEntryMood, entryApproachOffset: hasPlayed ? targetOffset : 0 })
-    if (!hasPlayed) {
-      wx.setStorageSync(animationKey, true)
-      setTimeout(() => this.setData({ entryApproachOffset: targetOffset }), 80)
-    }
+  onHeroImageError(event) {
+    const cover = this.homeCover
+    if (!cover || event.currentTarget.dataset.src !== cover.src || cover.src === FALLBACK_COVER) return
+    const next = cover.src === cover.defaultSrc ? FALLBACK_COVER : cover.defaultSrc
+    cover.failed = true
+    cover.src = next
+    cover.style = ''
+    this.setData({ heroImage: next, heroCoverStyle: '' })
   },
-  localDateKey() { return date.businessDay() },
-  openTodayMood() {
-    const todayLabel = date.businessDateLabel()
-    this.setData({ entryVisible: true, todayLabel })
-    this.loadEntryMood()
+  editTodayMood() {
+    if (this.data.eventPhase === 'before' && !this.data.groupRefreshing) this.openTodayMood(false)
+  },
+  openTodayMood(automatic, now = Date.now()) {
+    const eventId = this.data.event?.id
+    if (!eventId || this.data.entrySaving || this.data.groupChanging) return
+    const day = date.businessDay(now)
+    this.moodEntry = { eventId, day, userId: store.getState()?.user?.id, automatic: automatic === true }
+    this.setData({
+      entryVisible: true, entryError: '',
+      selectedEntryMood: store.getDailyMood(eventId, day)?.mood || ''
+    })
     this.syncTabBarCover()
   },
-  async removeEntryMood() {
-    if (!await store.removeDailyMood(this.data.event.id, date.businessDay(), true)) {
-      wx.showToast({ title: '心情移除失败', icon: 'none' })
-      return
-    }
-    this.setData({ selectedEntryMood: '' })
-  },
-  async selectEntryMood(event) {
-    const mood = event.currentTarget.dataset.mood
-    if (!this.data.event?.id || !await store.saveDailyMood(this.data.event.id, this.localDateKey(), mood, true)) {
-      wx.showToast({ title: '心情暂时没能保存，请再试一次', icon: 'none' })
-      return
-    }
-    this.setData({ selectedEntryMood: mood })
-    this.skipEntry()
-    this.load()
-  },
-  skipEntry() {
-    this.setData({ entryVisible: false })
+  closeTodayMood() {
+    this.moodEntry = null
+    this.setData({ entryVisible: false, entrySaving: false, entryError: '', selectedEntryMood: '' })
     this.syncTabBarCover()
+  },
+  removeEntryMood() { return this.submitEntryMood('remove') },
+  selectEntryMood(event) { return this.submitEntryMood('save', event.currentTarget.dataset.mood) },
+  skipEntry() { return this.submitEntryMood('skip') },
+  async submitEntryMood(action, mood) {
+    const entry = this.moodEntry
+    if (!entry || this.data.entrySaving) return
+    if (entry.day !== date.businessDay()) {
+      this.closeTodayMood()
+      this.resolveEntry()
+      return
+    }
+    if (action !== 'skip' && this.data.eventPhase !== 'before') return
+    this.setData({ entrySaving: true, entryError: '' })
+    let saved
+    try {
+      if (action === 'skip') saved = await store.completeDailyMoodPrompt(entry.day)
+      else if (action === 'remove') saved = await store.removeDailyMood(entry.eventId, entry.day, 'entry')
+      else saved = await store.saveDailyMood(entry.eventId, entry.day, mood, 'entry')
+    } catch (_) { /* 可以在当前提示内重试 */ }
+    if (this.moodEntry !== entry) return
+    if (entry.userId !== store.getState()?.user?.id) {
+      this.closeTodayMood()
+      if (getCurrentPages().slice(-1)[0] === this) await this.onShow()
+      return
+    }
+    if (!saved) {
+      this.setData({ entrySaving: false, entryError: '暂时无法保存，请重试。' })
+      return
+    }
+    if (action === 'remove') this.setData({ entrySaving: false, selectedEntryMood: '' })
+    else this.closeTodayMood()
+    if (action !== 'skip' && getCurrentPages().slice(-1)[0] === this && this.data.event.id === entry.eventId) this.load()
   },
   handleAddAction(action) {
     if (action.type !== 'event') return
-    this.setData({ entryVisible: false, inviteModalOpen: false })
+    this.closeTodayMood()
+    this.setData({ inviteModalOpen: false })
     this.createEvent(action.returnTab)
   },
   createEvent(returnTab) {
@@ -225,6 +345,7 @@ Page({
     this.setData({ createModalOpen: false, createKeyboardHeight: 0 })
     this.syncTabBarCover()
     if (returnTab) wx.switchTab({ url: returnTab })
+    else if (this.data.loadState === 'ready' && this.data.hasEvent) this.resolveEntry()
   },
   onCreateKeyboardChange(event) {
     if (this.data.createModalOpen) this.setData({ createKeyboardHeight: event.detail.height || 0 })
@@ -276,7 +397,7 @@ Page({
       return
     }
     store.setActiveEventId(event.id)
-    this.load()
+    this.load(event.id)
     this.openInviteOverlay(event.id, this.createReturnTab)
     this.syncTabBarCover()
     this.createReturnTab = ''
@@ -309,6 +430,7 @@ Page({
     const returnTab = this.data.inviteReturnTab
     this.hideInviteOverlay()
     if (returnTab) wx.switchTab({ url: returnTab })
+    else if (this.data.loadState === 'ready' && this.data.hasEvent) this.resolveEntry()
   },
   copyInvite() {
     if (this.data.inviteFull || !this.data.shareCode || this.data.inviteEvent.endAt <= Date.now()) return
@@ -396,7 +518,7 @@ Page({
     this.load()
   },
   openStatusEditor() {
-    if (this.data.statusSaving || this.data.statusEditorOpen || !this.data.event?.id) return
+    if (this.data.groupChanging || this.data.statusSaving || this.data.statusEditorOpen || !this.data.event?.id) return
     this.setData({ statusEditorOpen: true, statusEditMode: false, statusDraft: this.data.ownStatus || '', statusLength: Array.from(this.data.ownStatus || '').length, statusKeyboardHeight: 0, statusError: '' })
     this.syncTabBarCover()
   },
@@ -461,23 +583,160 @@ Page({
     this.syncTabBarCover()
     this.load()
   },
+  coverStyle(crop) {
+    const value = crop || { zoom: 1, x: 50, y: 50 }
+    return 'object-position:' + value.x + '% ' + value.y + '%;transform:scale(' + value.zoom + ')'
+  },
+  openCoverEditor() {
+    if (this.data.groupChanging || !this.data.canEditCover || !this.data.event.id || this.data.coverSaving) return
+    this.coverDraftPath = ''
+    this.setData({
+      coverEditorOpen: true, coverDraftSrc: this.data.heroImage,
+      coverDraftMode: this.data.customCoverVersion ? 'crop' : 'image',
+      coverZoom: this.data.event.customCoverCrop?.zoom || 1,
+      coverX: this.data.event.customCoverCrop?.x ?? 50,
+      coverY: this.data.event.customCoverCrop?.y ?? 50, coverError: ''
+    })
+    this.syncTabBarCover()
+  },
+  closeCoverEditor() {
+    if (this.data.coverSaving) return
+    this.coverDraftPath = ''
+    this.setData({ coverEditorOpen: false, coverError: '' })
+    this.syncTabBarCover()
+  },
+  chooseCover() {
+    const success = result => {
+      const path = result.tempFiles?.[0]?.tempFilePath || result.tempFilePaths?.[0]
+      if (!path) return
+      this.coverDraftPath = path
+      this.setData({ coverDraftSrc: path, coverDraftMode: 'image', coverZoom: 1, coverX: 50, coverY: 50, coverError: '' })
+    }
+    if (wx.chooseMedia) wx.chooseMedia({ count: 1, mediaType: ['image'], sourceType: ['album'], success,
+      fail: () => {} })
+    else wx.chooseImage({ count: 1, sourceType: ['album'], sizeType: ['compressed'], success: result => success({ tempFilePaths: result.tempFilePaths }) })
+  },
+  onCoverZoom(event) { this.setData({ coverZoom: Number(event.detail.value) }) },
+  onCoverX(event) { this.setData({ coverX: Number(event.detail.value) }) },
+  onCoverY(event) { this.setData({ coverY: Number(event.detail.value) }) },
+  async saveCover() {
+    if (this.data.coverSaving) return
+    if (this.data.coverDraftMode === 'image' && !this.coverDraftPath) {
+      this.setData({ coverError: '请先从相册选择一张照片' })
+      return
+    }
+    const crop = { zoom: this.data.coverZoom, x: this.data.coverX, y: this.data.coverY }
+    this.setData({ coverSaving: true, coverError: '' })
+    let saved
+    try {
+      saved = await store.saveEventCover(
+        this.data.event.id, this.data.coverDraftMode, this.coverDraftPath, crop, this.data.customCoverVersion
+      )
+    } catch (error) {
+      this.setData({ coverSaving: false, coverError: error.publicMessage || error.message || '封面保存失败，请重试' })
+      return
+    }
+    this.setData({ coverSaving: false })
+    if (!saved) {
+      this.setData({ coverError: '封面保存失败，请检查网络后重试' })
+      return
+    }
+    this.coverDraftPath = ''
+    this.setData({ coverEditorOpen: false })
+    this.syncTabBarCover()
+    this.load()
+    wx.showToast({ title: '封面已保存', icon: 'none' })
+  },
+  async restoreCover() {
+    if (this.data.coverSaving || !this.data.customCoverVersion) return
+    this.setData({ coverSaving: true, coverError: '' })
+    let saved
+    try {
+      saved = await store.saveEventCover(this.data.event.id, 'restore', '', null, this.data.customCoverVersion)
+    } catch (error) {
+      this.setData({ coverSaving: false, coverError: error.publicMessage || error.message || '恢复失败，请重试' })
+      return
+    }
+    this.setData({ coverSaving: false })
+    if (!saved) {
+      this.setData({ coverError: '恢复失败，请检查网络后重试' })
+      return
+    }
+    this.setData({ coverEditorOpen: false })
+    this.syncTabBarCover()
+    this.load()
+    wx.showToast({ title: '已恢复系统封面', icon: 'none' })
+  },
   stopTimer() {
-    if (this.timer) clearInterval(this.timer)
+    if (this.timer) clearTimeout(this.timer)
     this.timer = null
   },
   openEvent() {
-    if (this.data.event.id) navigation.openPage(navigation.eventUrl('event', this.data.event.id))
+    if (this.suppressCardTap) {
+      this.suppressCardTap = false
+      return
+    }
+    if (this.data.groupChanging || this.data.groupRefreshing) return
+    const eventId = this.data.event.id
+    if (store.getMemberEvent(eventId)) navigation.openPage(navigation.eventUrl('event', eventId))
   },
   openSettings() { navigation.openPage('/pages/settings/index') },
   openEventList() { navigation.openPage('/pages/event-list/index') },
   moveGroup(event) {
-    this.closeStatusEditor()
-    const events = store.getMemberEvents()
-    if (events.length < 2) return
-    const currentIndex = events.findIndex(item => item.id === this.data.event.id)
-    const direction = Number(event.currentTarget.dataset.direction)
-    const nextIndex = (currentIndex + direction + events.length) % events.length
-    store.setActiveEventId(events[nextIndex].id)
-    this.load()
-  }
+    this.changeGroup(Number(event.currentTarget.dataset.direction))
+  },
+  canChangeGroup() {
+    const data = this.data
+    return data.loadState === 'ready' && !data.groupChanging && !data.groupRefreshing &&
+      !data.entryVisible && !data.statusEditorOpen && !data.coverEditorOpen && !data.inviteModalOpen && !data.createModalOpen
+  },
+  changeGroup(direction) {
+    if (!this.canChangeGroup() || (direction !== -1 && direction !== 1)) return
+    const groups = orderedEvents(Date.now())
+    const userId = store.getState()?.user?.id
+    const eventId = this.data.event.id
+    const index = groups.findIndex(group => group.event.id === eventId)
+    const nextId = groups[index + direction]?.event.id
+    if (index < 0 || !nextId || !userId) return
+    this.stopTimer()
+    this.setData({ groupChanging: true, groupMotion: direction > 0 ? 'out-left' : 'out-right' })
+    this.groupTimer = setTimeout(() => {
+      const latest = orderedEvents(Date.now())
+      const currentIndex = latest.findIndex(group => group.event.id === eventId)
+      if (store.getState()?.user?.id !== userId || currentIndex < 0 || latest[currentIndex + direction]?.event.id !== nextId) {
+        this.cancelGroupChange()
+        this.load()
+        return
+      }
+      this.load(nextId, direction > 0 ? 'in-right' : 'in-left')
+      this.groupTimer = setTimeout(() => this.cancelGroupChange(), PAGE_ENTER_MS)
+    }, PAGE_EXIT_MS)
+  },
+  cancelGroupChange(patch = {}) {
+    clearTimeout(this.groupTimer)
+    this.groupTimer = null
+    this.cardTouch = null
+    this.suppressCardTap = false
+    this.setData({ groupChanging: false, groupMotion: '', ...patch })
+  },
+  onCardTouchStart(event) {
+    this.suppressCardTap = false
+    const touch = event.touches?.length === 1 && event.touches[0]
+    this.cardTouch = touch && this.canChangeGroup() ? { x: touch.pageX, y: touch.pageY } : null
+  },
+  onCardTouchMove(event) {
+    if (event.touches?.length !== 1) this.cardTouch = null
+  },
+  onCardTouchEnd(event) {
+    const start = this.cardTouch
+    this.cardTouch = null
+    const end = event.changedTouches?.[0]
+    if (!start || !end) return
+    const dx = end.pageX - start.x
+    const dy = end.pageY - start.y
+    if (Math.abs(dx) < 45 || Math.abs(dx) <= Math.abs(dy)) return
+    this.suppressCardTap = true
+    this.changeGroup(dx < 0 ? 1 : -1)
+  },
+  onCardTouchCancel() { this.cardTouch = null }
 })

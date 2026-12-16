@@ -67,13 +67,21 @@ function chooseEventPlace(previous, onSelect, onClose) {
 }
 
 function destinationImage(event) {
-  const place = [event.title, event.location?.name, event.location?.address, event.stops?.[0]?.name].filter(Boolean).join(' ')
-  if (/迪士尼|Disney/i.test(place)) return '/assets/destinations/disney-castle.jpg'
-  if (/上海|外滩|上海站/i.test(place)) return '/assets/destinations/shanghai-bund.jpg'
-  if (/西湖|杭州/i.test(place)) return '/assets/destinations/west-lake.jpg'
-  if (/灵隐/i.test(place)) return '/assets/destinations/lingyin.jpg'
-  if (/鼓浪屿/i.test(place)) return '/assets/destinations/gulangyu.jpg'
-  if (/厦门/i.test(place)) return '/assets/destinations/xiamen-ring.jpg'
+  const title = String(event.title || '')
+  const stops = (event.stops || []).slice().sort((left, right) => (left.order || 0) - (right.order || 0))
+  const locations = [...stops.map(stop => stop.name), event.location?.name, event.location?.address]
+    .filter(Boolean).join(' ')
+  const detail = title + ' ' + locations
+  if (/迪士尼|Disney/i.test(detail)) return '/assets/destinations/disney-castle.jpg'
+  if (/外滩/i.test(detail)) return '/assets/destinations/shanghai-bund.jpg'
+  if (/灵隐/i.test(detail)) return '/assets/destinations/lingyin.jpg'
+  if (/西湖/i.test(detail)) return '/assets/destinations/west-lake.jpg'
+  if (/鼓浪屿/i.test(detail)) return '/assets/destinations/gulangyu.jpg'
+  if (/厦门/i.test(detail)) return '/assets/destinations/xiamen-ring.jpg'
+  if (/上海/i.test(detail)) return '/assets/destinations/shanghai-bund.jpg'
+  if (/杭州/i.test(detail)) return '/assets/destinations/west-lake.jpg'
+  if (/海边|看海|海岛/.test(title)) return '/assets/travel/ocean-memory.jpg'
+  if (/徒步|登山|爬山|山顶/.test(title)) return '/assets/travel/mountain-memory.jpg'
   return '/assets/travel/travel-hero.jpg'
 }
 

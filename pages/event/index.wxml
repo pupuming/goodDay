@@ -6,7 +6,7 @@
   <block wx:if="{{event.id}}">
   <view class="event-topbar"><view><text class="eyebrow">{{phaseCaption}} · {{countdownText}}</text><text class="page-heading">{{event.title || '共同时间线'}}</text></view><view class="top-actions"><button class="more-button" bindtap="openInvite">成员</button><button class="more-button" wx:if="{{isCreator}}" bindtap="editEvent">编辑</button></view></view>
   <view class="event-cover" bindtap="openDuring">
-    <image src="{{event.coverImage || '/assets/travel/travel-hero.jpg'}}" mode="aspectFill"/>
+    <image src="{{eventCoverSrc || event.coverImage || '/assets/travel/travel-hero.jpg'}}" style="{{eventCoverStyle}}" mode="aspectFill"/>
     <view class="cover-scrim"></view>
     <view class="cover-caption"><text class="cover-title">{{event.subtitle || event.title}}</text><text>{{memberNames}}　·　{{eventRange}}</text><text class="cover-route">{{routeLabel || place.name || '地点待添加'}}<text wx:if="{{event.stops.length < 2 && place.address && place.name !== place.address}}"> · {{place.address}}</text></text></view>
     <text class="cover-action" aria-role="button" catchtap="openDuring">{{actualPhase === 'before' ? '一起期待' : actualPhase === 'during' ? '见面中' : '回味这次相聚'}}　↗</text>

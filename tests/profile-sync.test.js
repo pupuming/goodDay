@@ -111,6 +111,45 @@ test('云端确认写入后补读超时，客户端保留已提交回执和旧�
   assert.match(notices[0], /已保存.*待同步/)
 })
 
+test('今日心情写入成功后补读超时，按回执更新心情并保留同伴、状态与头像', async () => {
+  const cloudPath = require.resolve('../utils/cloud-data')
+  delete require.cache[cloudPath]
+  const cloud = require(cloudPath)
+  const date = '2026-12-16'
+  const user = { id: 'alice', avatarVersion: 'current-avatar' }
+  const memberStatuses = [{ userId: 'alice', status: '准备出发' }]
+  const peerMood = { userId: 'bob', date, mood: '忙碌' }
+  const trip = { id: 'trip', moments: [], memberStatuses, dailyMoods: [peerMood] }
+  const other = { id: 'other', moments: [], dailyMoods: [] }
+  let first = true
+  global.getApp = () => ({ loginToCloud: async () => 'alice' })
+  global.wx = {
+    showToast() {},
+    cloud: { callFunction: async ({ data: { action } }) => {
+      if (action === 'snapshot') {
+        if (!first) throw new Error('补读超时')
+        first = false
+        return { result: { ok: true, state: { user, moods: [], events: [trip, other] } } }
+      }
+      return { result: {
+        ok: true, actorId: 'alice', refreshRequired: true, dailyMoodPromptDate: date,
+        dailyMoodChange: { eventId: 'trip', date, mood: action === 'saveDailyMood' ? '期待' : '' }
+      } }
+    } }
+  }
+  assert.equal(await cloud.refresh(), true)
+  assert.equal((await cloud.write('saveDailyMood', 'trip', date, '期待', 'entry')).refreshRequired, false)
+  assert.deepEqual(trip.dailyMoods, [peerMood, { userId: 'alice', date, mood: '期待' }])
+  assert.equal(cloud.getState().dailyMoodPromptDate, date)
+  assert.equal(cloud.getState().user.avatarVersion, 'current-avatar')
+  assert.deepEqual(trip.memberStatuses, [{ userId: 'alice', status: '准备出发' }])
+  assert.deepEqual(other.dailyMoods, [])
+  assert.equal((await cloud.write('removeDailyMood', 'trip', date, 'entry')).refreshRequired, false)
+  assert.deepEqual(trip.dailyMoods, [peerMood])
+  assert.deepEqual(cloud.getState().moods, [])
+  assert.equal(cloud.getState().dailyMoodPromptDate, date)
+})
+
 test('评论提交后整场快照不可用时，仅合并云端确认的单条评论列表', async () => {
   const cloudPath = require.resolve('../utils/cloud-data')
   delete require.cache[cloudPath]
@@ -141,4 +180,35 @@ test('评论提交后整场快照不可用时，仅合并云端确认的单条�
   assert.equal(event.moments[0].comments[0].id, 'new')
   assert.equal(event.moments[1].comments[0].id, 'old')
   assert.deepEqual(calls, ['snapshot', 'addMomentComment', 'commentThread'])
+})
+
+test('自定义相聚封面按版本缓存，并忽略退出页面后的迟到图片', async t => {
+  const cloudPath = require.resolve('../utils/cloud-data')
+  delete require.cache[cloudPath]
+  const data = require(cloudPath)
+  let finish
+  const event = { id: 'group', customCoverVersion: 'v1', moments: [] }
+  global.getApp = () => ({ loginToCloud: async () => 'alice' })
+  global.wx = { showToast() {}, cloud: { callFunction: ({ data: request }) => {
+    if (request.action === 'snapshot') return Promise.resolve({ result: { ok: true, state: { user: { id: 'alice' }, events: [event] } } })
+    return new Promise(resolve => { finish = () => resolve({ result: { ok: true, actorId: 'alice', version: 'v1', content: 'jpeg', crop: { zoom: 1.5, x: 42, y: 61 } } }) })
+  } } }
+  await data.refresh()
+  let visible = true
+  const page = {}
+  const updates = []
+  global.getCurrentPages = () => visible ? [page] : []
+  const pending = data.showEventCover(page, event, 'heroImage', result => updates.push(result))
+  visible = false
+  finish()
+  await pending
+  assert.equal(updates.length, 0)
+
+  visible = true
+  const currentPending = data.showEventCover(page, event, result => updates.push(result))
+  finish()
+  await currentPending
+  assert.equal(updates.length, 1)
+  assert.equal(updates[0].src, 'data:image/jpeg;base64,jpeg')
+  assert.deepEqual(updates[0].crop, { zoom: 1.5, x: 42, y: 61 })
 })

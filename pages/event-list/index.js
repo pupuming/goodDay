@@ -37,6 +37,14 @@ Page({
     }).sort((left, right) => left.startAt - right.startAt)
     this.setData({ events })
     this.filterEvents()
+    events.forEach(event => store.showEventCover?.(this, event, image => {
+      if (!image.src) return
+      const nextEvents = this.data.events.map(item => item.id === event.id
+        ? { ...item, coverSrc: image.src, coverStyle: 'object-position:' + image.crop.x + '% ' + image.crop.y + '%;transform:scale(' + image.crop.zoom + ')' }
+        : item)
+      this.setData({ events: nextEvents })
+      this.filterEvents()
+    }))
   },
   setFilter(event) { this.setData({ filter: event.currentTarget.dataset.filter }); this.filterEvents() },
   filterEvents() {

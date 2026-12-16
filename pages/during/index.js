@@ -5,7 +5,7 @@ const navigation = require('../../utils/navigation')
 const momentActions = require('../../utils/moment-actions')
 
 Page({
-  data: { loading: true, event: {}, moments: [], members: [], dayNumber: 1, dateLabel: '', activeStopName: '相聚中', distanceLabel: '2100 km', topInset: 32, themeClass: '', actualPhase: 'during', phaseLabel: '见面中' },
+  data: { loading: true, event: {}, eventCoverSrc: '', eventCoverStyle: '', moments: [], members: [], dayNumber: 1, dateLabel: '', activeStopName: '相聚中', distanceLabel: '2100 km', topInset: 32, themeClass: '', actualPhase: 'during', phaseLabel: '见面中' },
   onLoad(options) { this.eventId = options.id || store.getActiveEventId() || store.getMemberEvents()[0]?.id; this.setData({ topInset: system.contentTopInset() }) },
   async onPullDownRefresh() {
     try { await this.onShow() } finally { wx.stopPullDownRefresh() }
@@ -38,6 +38,11 @@ Page({
     const previousImages = new Map(this.data.moments.map(item => [item.id, item.imageIndex]))
     const moments = (event.moments || []).filter(item => item.phaseAtCreation === actualPhase && !item.deletedAt).sort((a, b) => b.createdAt - a.createdAt).map(item => ({ ...item, images: item.images || [], liked: (item.likedBy || []).includes(state.user.id), likeCount: (item.likedBy || []).length, commentCount: (item.comments || []).filter(comment => !comment.deletedAt).length, timeLabel: date.businessTime(item.createdAt), imageIndex: previousImages.get(item.id) || 0, lastComment: (item.comments || []).filter(comment => !comment.deletedAt).slice(-1)[0] || null }))
     this.setData({ event: { ...event, moments: [] }, members, dayNumber, moments, dateLabel: date.formatDate(Date.now(), { year: true }), activeStopName: (event.stops || []).slice(-1)[0]?.name || '相聚中', actualPhase, phaseLabel })
+    store.showEventCover?.(this, event, image => this.setData({
+      eventCoverSrc: image.src, eventCoverStyle: image.src
+        ? 'object-position:' + image.crop.x + '% ' + image.crop.y + '%;transform:scale(' + image.crop.zoom + ')'
+        : ''
+    }))
     store.showAvatars?.(this, members.map(member => member.id).concat(moments.filter(moment => !moment.authorRemoved).map(moment => moment.authorId)))
     store.loadPhotos(this, moments, () => this.load())
   },

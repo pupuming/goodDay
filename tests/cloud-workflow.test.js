@@ -123,6 +123,59 @@ test('不同微信身份的邀请、个人心情、内容归属、移除与旧�
   assert.equal((await call('乙', 'snapshot')).state.events.length, 0)
   assert.equal((await call('乙', 'join', invite.code)).ok, false)
 })
+test('今日心情按成员、相聚和业务日期展示，跳过与清除保留账号当天完成状态', async () => {
+  const call = setup()
+  const { businessDay } = require('../utils/date')
+  const now = Date.now()
+  const today = businessDay(now)
+  const trip = { ...event, startAt: now + 3 * 86400000, endAt: now + 4 * 86400000 }
+  const another = { ...trip, id: 'another-trip' }
+  const owner = (await call('甲', 'upsertEvent', trip)).state.user
+  await call('甲', 'upsertEvent', another)
+  const { code } = await call('甲', 'invite', trip.id)
+  const guest = (await call('乙', 'join', code)).state.user
+
+  await call('甲', 'setMemberStatus', trip.id, '准备出发')
+  const first = await call('甲', 'saveDailyMood', trip.id, today, '期待', 'entry')
+  assert.equal(first.state.dailyMoodPromptDate, today)
+  const retry = await call('甲', 'saveDailyMood', trip.id, today, '期待', 'entry')
+  const firstTrip = first.state.events.find(item => item.id === trip.id)
+  assert.equal(retry.state.events.find(item => item.id === trip.id).anticipationCount, firstTrip.anticipationCount)
+  assert.equal((await call('丙', 'saveDailyMood', trip.id, today, '开心', 'entry')).ok, false)
+
+  let read = (await call('乙', 'snapshot')).state
+  assert.equal(read.dailyMoodPromptDate, '')
+  assert.equal(read.moods.length, 0)
+  assert.equal(read.events[0].dailyMoods.find(item => item.userId === owner.id).mood, '期待')
+  assert.equal(read.events[0].memberStatuses.find(item => item.userId === owner.id).status, '准备出发')
+  assert.equal((await call('丙', 'snapshot')).state.events.length, 0)
+  assert.equal(first.state.events.find(item => item.id === another.id).dailyMoods.length, 0)
+
+  const skipped = await call('乙', 'completeDailyMoodPrompt', today)
+  assert.equal(skipped.state.dailyMoodPromptDate, today)
+  assert.equal(skipped.state.moods.length, 0)
+  const chosen = await call('乙', 'saveDailyMood', trip.id, today, '开心', 'entry')
+  assert.equal(chosen.state.events[0].dailyMoods.length, 2)
+  const cleared = await call('甲', 'removeDailyMood', trip.id, today, 'entry')
+  assert.equal(cleared.state.dailyMoodPromptDate, today)
+  assert.equal(cleared.state.events.find(item => item.id === trip.id).dailyMoods[0].userId, guest.id)
+  assert.equal((await call('甲', 'removeDailyMood', trip.id, today, 'entry')).ok, true)
+  await call('甲', 'removeEventMember', trip.id, guest.id)
+  read = (await call('甲', 'snapshot')).state
+  assert.equal(read.events.find(item => item.id === trip.id).dailyMoods.length, 0)
+  assert.equal((await call('乙', 'snapshot')).state.events.length, 0)
+
+  call.advance(86400000)
+  assert.equal((await call('乙', 'completeDailyMoodPrompt', today)).ok, false)
+  assert.equal((await call('甲', 'saveDailyMood', trip.id, today, '忙碌', 'entry')).ok, false)
+  const tomorrow = businessDay(now + 86400000)
+  assert.equal((await call('乙', 'completeDailyMoodPrompt', tomorrow)).state.dailyMoodPromptDate, tomorrow)
+
+  call.advance(4 * 86400000)
+  const afterTrip = businessDay(now + 5 * 86400000)
+  assert.equal((await call('甲', 'saveDailyMood', trip.id, afterTrip, '开心', 'entry')).ok, false)
+})
+
 test('最多八名成员，重复加入不占名额', async () => {
   const call = setup()
   await call('甲', 'upsertEvent', event)
@@ -490,4 +543,79 @@ test('统一评论组件通过客户端和云函数完成发布、回复、点�
   assert.equal(panel.data.visibleCommentCount, 1)
   assert.equal(store.getMemberEvent(event.id).moments[0].comments.length, 1)
   assert.equal(changes.filter(name => name === 'change').length, 3)
+})
+
+test('详情页确认删除后返回首页，创建者重试不改写删除时间', async () => {
+  const call = setup()
+  const created = await call('甲', 'upsertEvent', event)
+  const { code } = await call('甲', 'invite', event.id)
+  assert.equal((await call('乙', 'join', code)).ok, true)
+  assert.equal((await call('乙', 'deleteEvent', event.id)).ok, false)
+
+  const store = require('../utils/store')
+  store.useCloud()
+  let definition
+  global.Page = value => { definition = value }
+  require('../pages/event/index')
+  const page = {
+    ...definition, eventId: event.id, data: { ...definition.data },
+    setData(patch) { Object.assign(this.data, patch) }
+  }
+  let dialog
+  let destination
+  global.getApp = () => ({ loginToCloud: async () => created.state.user.id })
+  global.wx = {
+    showModal(options) { dialog = options },
+    switchTab({ url, success }) { destination = url; success() },
+    showToast() {},
+    cloud: { callFunction: async ({ data }) => ({ result: await call('甲', data.action, ...data.args) }) }
+  }
+
+  assert.equal(await store.refresh(), true)
+  page.deleteEvent()
+  await dialog.success({ confirm: false })
+  assert.ok(store.getMemberEvent(event.id))
+  page.deleteEvent()
+  await dialog.success({ confirm: true })
+  assert.equal(destination, '/pages/home/index')
+  assert.equal(store.getMemberEvent(event.id), null)
+  assert.equal((await call('乙', 'snapshot')).state.events.length, 0)
+
+  const deletedAt = call.tables.get('events').get(event.id).deletedAt
+  assert.ok(deletedAt)
+  call.advance(1000)
+  assert.equal((await call('甲', 'deleteEvent', event.id)).ok, true)
+  assert.equal(call.tables.get('events').get(event.id).deletedAt, deletedAt)
+  assert.equal((await call('乙', 'deleteEvent', event.id)).ok, false)
+})
+
+test('相聚创建者可上传封面和调整构图，成员只读，恢复默认会移除图片', async () => {
+  const call = setup()
+  const created = await call('甲', 'upsertEvent', event)
+  const image = Buffer.from('ffd8ffc0000b080200020001011100ffda0008010100003f0011ffd9', 'hex').toString('base64')
+  const crop = { zoom: 1.6, x: 35, y: 62 }
+  const uploaded = await call('甲', 'saveEventCover', event.id, 'image', image, crop)
+  assert.ok(uploaded.coverVersion)
+  assert.equal(uploaded.state.events[0].customCoverVersion, uploaded.coverVersion)
+  assert.equal(uploaded.state.events[0].customCoverCrop.zoom, 1.6)
+  assert.equal(uploaded.state.events[0].customCoverContent, undefined)
+  assert.equal((await call('甲', 'eventCover', event.id, uploaded.coverVersion)).content, image)
+
+  const { code } = await call('甲', 'invite', event.id)
+  const joined = await call('乙', 'join', code)
+  assert.equal((await call('乙', 'eventCover', event.id, uploaded.coverVersion)).content, image)
+  assert.equal((await call('乙', 'saveEventCover', event.id, 'restore')).ok, false)
+
+  const adjusted = await call('甲', 'saveEventCover', event.id, 'crop', '', { zoom: 2.2, x: 70, y: 25 }, uploaded.coverVersion)
+  assert.equal(adjusted.coverVersion, uploaded.coverVersion)
+  assert.equal(adjusted.state.events[0].customCoverCrop.zoom, 2.2)
+  assert.equal((await call('甲', 'eventCover', event.id, uploaded.coverVersion)).crop.y, 25)
+  assert.equal((await call('甲', 'saveEventCover', event.id, 'crop', '', crop, 'stale-version')).ok, false)
+  assert.equal((await call('甲', 'saveEventCover', event.id, 'crop', '', { zoom: 9, x: 50, y: 50 }, uploaded.coverVersion)).ok, false)
+
+  const restored = await call('甲', 'saveEventCover', event.id, 'restore', '', null, uploaded.coverVersion)
+  assert.equal(restored.state.events[0].customCoverVersion, '')
+  assert.equal(restored.state.events[0].customCoverContent, undefined)
+  assert.equal((await call('甲', 'eventCover', event.id, uploaded.coverVersion)).ok, false)
+  assert.notEqual(created.state.user.id, joined.state.user.id)
 })

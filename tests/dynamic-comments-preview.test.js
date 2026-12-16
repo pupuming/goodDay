@@ -64,6 +64,15 @@ test('评论和所属相聚保持独立的可访问控件与动态路由', () =>
   assert.match(html, /<main class="event-page" id="event-page"[^>]*hidden>/)
 })
 
+test('动态页面的评论数字独立布局，零条评论也完整显示', () => {
+  const template = fs.readFileSync(require.resolve('../pages/dynamic/index.wxml'), 'utf8')
+  const styles = fs.readFileSync(require.resolve('../pages/dynamic/index.wxss'), 'utf8')
+  assert.match(template, /class="post-action comment-action"[^>]*><text class="comment-action-label">评论<\/text><text class="comment-action-count">\{\{item\.commentCount\}\}<\/text>/)
+  assert.match(template, /aria-label="回应动态，\{\{item\.commentCount\}\} 条评论"/)
+  assert.match(styles, /\.comment-action\s*\{[^}]*flex:\s*none;[^}]*white-space:\s*nowrap;/)
+  assert.match(styles, /\.comment-action-label,\s*\.comment-action-count\s*\{[^}]*flex:\s*none;[^}]*white-space:\s*nowrap;/)
+})
+
 test('所属相聚路由到与截图相符的详情页组件和内容', () => {
   const page = extract(/(<main class="event-page"[\s\S]*?<\/main>)/, '相聚详情页面存在')
   assert.match(page, /‹ 返回/)

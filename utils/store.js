@@ -1,6 +1,7 @@
 const { characters } = require('./nickname')
 const STORAGE_KEY = 'shiguang-local-state-v1'
 const DAILY_MOOD_KEY = 'shiguang-daily-moods-v1'
+const DAILY_MOOD_PROMPT_KEY = 'shiguang-daily-mood-prompts-v1'
 const ACTIVE_EVENT_KEY = 'shiguang-active-event-v1'
 const SETTINGS_KEY = 'shiguang-settings-v1'
 const MAX_EVENT_MEMBERS = 8
@@ -490,7 +491,27 @@ function saveDailyMood(eventId, date, mood) {
   moods[`${eventId}:${date}`] = { eventId, date, mood, updatedAt: Date.now() }
   try {
     wx.setStorageSync(DAILY_MOOD_KEY, moods)
+    completeDailyMoodPrompt(date)
     if (isFirstToday) mutateEvent(eventId, event => { recordAnticipation(event, 'mood', date) })
+    return true
+  } catch (error) {
+    return false
+  }
+}
+
+function isDailyMoodPromptComplete(date) {
+  const userId = getState()?.user?.id
+  if (!date || !userId) return false
+  const prompts = wx.getStorageSync(DAILY_MOOD_PROMPT_KEY) || {}
+  return prompts[userId] === date || getMemberEvents().some(event => getDailyMood(event.id, date))
+}
+
+function completeDailyMoodPrompt(date) {
+  const userId = getState()?.user?.id
+  if (!date || !userId) return false
+  try {
+    const prompts = wx.getStorageSync(DAILY_MOOD_PROMPT_KEY) || {}
+    wx.setStorageSync(DAILY_MOOD_PROMPT_KEY, { ...prompts, [userId]: date })
     return true
   } catch (error) {
     return false
@@ -506,7 +527,7 @@ function localDateKey(value = new Date()) {
 module.exports = {
   ensureSeedData, getState, saveState, getEvents, getEvent, getMemberEvents, getMemberEvent, upsertEvent, deleteEvent,
   addMoment, updateMoment, deleteMoment, getCompanions, getMemories, saveCompanion, removeCompanion,
-  getDailyMood, saveDailyMood, removeDailyMood, getActiveEventId, setActiveEventId, togglePreparation, savePreparation, deletePreparation,
+  getDailyMood, saveDailyMood, removeDailyMood, isDailyMoodPromptComplete, completeDailyMoodPrompt, getActiveEventId, setActiveEventId, togglePreparation, savePreparation, deletePreparation,
   increaseAnticipation, joinEvent, removeEventMember, ensureInviteCode, getEventMembers, MAX_EVENT_MEMBERS,
   setMemberStatus, toggleMomentLike, setMomentLike, setCommentLike, addMomentComment, updateMomentComment, deleteMomentComment, getSettings, saveSettings
 }
@@ -515,10 +536,10 @@ module.exports = {
 function useCloud() {
   cloudData = require('./cloud-data')
   const actions = [
-    'upsertEvent', 'deleteEvent', 'saveCompanion', 'removeCompanion', 'removeEventMember',
+    'upsertEvent', 'saveEventCover', 'deleteEvent', 'saveCompanion', 'removeCompanion', 'removeEventMember',
     'addMoment', 'updateMoment', 'deleteMoment', 'toggleMomentLike', 'setMomentLike', 'setMemberStatus',
     'setCommentLike', 'addMomentComment', 'updateMomentComment', 'deleteMomentComment', 'increaseAnticipation',
-    'saveDailyMood', 'removeDailyMood', 'togglePreparation', 'savePreparation', 'deletePreparation'
+    'saveDailyMood', 'removeDailyMood', 'completeDailyMoodPrompt', 'togglePreparation', 'savePreparation', 'deletePreparation'
   ]
   for (const action of actions) {
     module.exports[action] = (...args) => cloudData.write(action, ...args)
@@ -528,12 +549,18 @@ function useCloud() {
     return cloudData.write('upsertEvent', { id, title, subtitle, startAt, endAt, coverImage, stops }, creatingOnly === true)
   }
   module.exports.showAvatar = cloudData.showAvatar
+  module.exports.showEventCover = cloudData.showEventCover
+  module.exports.saveEventCover = cloudData.saveEventCover
   module.exports.showAvatars = cloudData.showAvatars
   module.exports.saveProfile = cloudData.saveProfile
   module.exports.loadPhotos = cloudData.loadPhotos
   module.exports.refresh = cloudData.refresh
   module.exports.invite = id => cloudData.write('invite', id)
   module.exports.joinByCode = cloudData.joinByCode
-  module.exports.getDailyMood = (eventId, date) => getState()?.moods.find(m => m.eventId === eventId && m.date === date)
+  module.exports.getDailyMood = (eventId, date) => getState()?.moods?.find(m => m.eventId === eventId && m.date === date)
+  module.exports.isDailyMoodPromptComplete = date => {
+    const state = getState()
+    return state?.dailyMoodPromptDate === date || Boolean(state?.moods?.some(mood => mood.date === date))
+  }
 }
 module.exports.useCloud = useCloud

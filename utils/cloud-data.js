@@ -2,6 +2,8 @@ let state = null
 let loading = null
 let serial = Promise.resolve()
 const photoIds = new Map()
+const coverCache = new Map()
+const coverPending = new Map()
 const files = new Map()
 const pending = new Map()
 
@@ -168,7 +170,14 @@ function accept(next) {
       }
     } catch (_) { /* 文件系统可能不可用 */ }
   }
-  if (state?.user?.id !== next.user?.id) avatarCache.clear()
+  if (state?.user?.id !== next.user?.id) {
+    avatarCache.clear()
+    coverCache.clear()
+    coverPending.clear()
+  }
+  const visibleCovers = new Set((next.events || []).filter(event => event.customCoverVersion)
+    .map(event => String(next.user?.id) + ':' + event.id + ':' + event.customCoverVersion))
+  for (const key of coverCache.keys()) if (!visibleCovers.has(key)) coverCache.delete(key)
   for (const [id, { key }] of avatarCache) {
     const user = next.user?.id === id ? next.user : memberAvatars.get(id)?.user
     if (avatarKey(user) !== key) avatarCache.delete(id)
@@ -209,6 +218,45 @@ async function loadPhotos(page, visible, render) {
   if (failed) wx.showToast({ title: '部分照片未加载，请下拉重试', icon: 'none' })
 }
 
+async function showEventCover(page, event, field, onLoad) {
+  if (typeof field === 'function') onLoad = field
+  if (typeof onLoad !== 'function') onLoad = () => {}
+  const userId = state?.user?.id
+  const visible = () => !page.detached && getCurrentPages().slice(-1)[0] === page &&
+    state?.user?.id === userId && (!event?.id || storeEventVersion(event.id) === (event.customCoverVersion || ''))
+  if (!userId || !event?.customCoverVersion) {
+    if (visible()) onLoad({ src: '', crop: { zoom: 1, x: 50, y: 50 } })
+    return
+  }
+  const version = event.customCoverVersion
+  const key = String(userId) + ':' + event.id + ':' + version
+  try {
+    let image = coverCache.get(key)
+    if (!image) {
+      let request = coverPending.get(key)
+      if (!request) {
+        request = call('eventCover', event.id, version)
+          .then(result => {
+            if (result.actorId !== userId || result.version !== version) throw new Error('封面已更新')
+            return {
+              src: 'data:image/jpeg;base64,' + result.content,
+              crop: result.crop || { zoom: 1, x: 50, y: 50 }
+            }
+          })
+          .finally(() => coverPending.delete(key))
+        coverPending.set(key, request)
+      }
+      image = await request
+      coverCache.set(key, image)
+    }
+    if (visible()) onLoad(image)
+  } catch (_) { /* 保留系统匹配封面 */ }
+}
+
+function storeEventVersion(eventId) {
+  return state?.events.find(event => event.id === eventId)?.customCoverVersion || ''
+}
+
 function queue(task) {
   const result = serial.then(task)
   serial = result.catch(() => {})
@@ -247,6 +295,50 @@ async function recoverCommentThread(eventId, momentId) {
   return true
 }
 
+async function saveEventCover(eventId, mode, path, crop, version) {
+  let content = ''
+  if (mode === 'image') {
+    const fs = wx.getFileSystemManager()
+    const readImage = filePath => new Promise((resolve, reject) => {
+      fs.readFile({ filePath, encoding: 'base64', success: result => resolve(result.data), fail: reject })
+    })
+    content = await readImage(path)
+    for (const quality of [70, 40, 20]) {
+      if (content.length < 850000 && /^\/9j\//.test(content)) break
+      const compressed = await new Promise((resolve, reject) => {
+        wx.compressImage({ src: path, quality, compressedWidth: 1440, success: resolve, fail: reject })
+      })
+      content = await readImage(compressed.tempFilePath)
+    }
+    if (content.length >= 850000 || !/^\/9j\//.test(content)) {
+      wx.showToast({ title: '请选择较小的 JPG 或 PNG 照片', icon: 'none' })
+      return false
+    }
+  }
+  return write('saveEventCover', eventId, mode, content, crop, version)
+}
+
+function applyDailyMoodWrite(result) {
+  if (!state?.user?.id || state.user.id !== result.actorId) return false
+  const { dailyMoodChange: change, dailyMoodPromptDate } = result
+  if (!change && !dailyMoodPromptDate) return false
+  if (change) {
+    const event = state.events.find(item => item.id === change.eventId)
+    if (!event) return false
+    const userId = state.user.id
+    const { eventId, date, mood } = change
+    state.moods = (state.moods || []).filter(item => item.eventId !== eventId || item.date !== date)
+    event.dailyMoods = (event.dailyMoods || []).filter(item => item.userId !== userId || item.date !== date)
+    if (mood) {
+      state.moods.push({ ...change, userId })
+      event.dailyMoods.push({ userId, date, mood })
+    }
+    if (Number.isFinite(result.anticipationCount)) event.anticipationCount = result.anticipationCount
+  }
+  if (dailyMoodPromptDate) state.dailyMoodPromptDate = dailyMoodPromptDate
+  return true
+}
+
 function write(action, ...args) {
   return queue(async () => {
     let result
@@ -275,7 +367,17 @@ function write(action, ...args) {
         if (!validActor(next.user.id)) throw new Error('账号已变更，请重启')
         result.state = next
       } catch (error) {
-        wx.showToast({ title: '已保存，列表待同步，请下拉刷新', icon: 'none' })
+        if (applyDailyMoodWrite(result)) return { ...result, refreshRequired: false }
+        if (action === 'saveEventCover' && result.coverVersion !== undefined) {
+          const event = state?.events.find(item => item.id === args[0])
+          if (event) {
+            event.customCoverVersion = result.coverVersion
+            event.customCoverCrop = result.coverVersion ? result.crop : null
+            accept(state)
+            result.refreshRequired = false
+          }
+        }
+        if (result.refreshRequired) wx.showToast({ title: '已保存，列表待同步，请下拉刷新', icon: 'none' })
         return result
       }
     }
@@ -316,4 +418,4 @@ function joinByCode(code) {
   })
 }
 
-module.exports = { showAvatar, showAvatars, saveProfile, joinByCode, refresh, write, upload, loadPhotos, getState: () => state }
+module.exports = { showAvatar, showAvatars, showEventCover, saveEventCover, saveProfile, joinByCode, refresh, write, upload, loadPhotos, getState: () => state }

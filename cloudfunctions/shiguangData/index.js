@@ -74,10 +74,10 @@ async function rows(table, filter) {
     if (data.length < 100) return result
   }
 }
-async function byEvents(table, ids, field = 'eventId') {
+async function byEvents(table, ids, field = 'eventId', filter = {}) {
   const result = []
   for (let i = 0; i < ids.length; i += 20) {
-    result.push(...await rows(table, { [field]: db.command.in(ids.slice(i, i + 20)) }))
+    result.push(...await rows(table, { ...filter, [field]: db.command.in(ids.slice(i, i + 20)) }))
   }
   return result
 }
@@ -108,6 +108,7 @@ function publicComments(thread, displayAuthor) {
 }
 
 async function snapshot(uid) {
+  const today = dateKey(Date.now())
   const [mine, links] = await Promise.all([
     rows('event_members', { userId: uid, status: 'active' }),
     rows('companion_links', { ownerId: uid })
@@ -116,9 +117,10 @@ async function snapshot(uid) {
   const events = entries.filter(e => !e.deletedAt && e.memberIds.includes(uid)).map(asItem)
   const ids = events.map(e => e.id)
   const memberIds = [...new Set([uid, ...events.flatMap(event => event.memberIds)])]
-  const [members, stops, prep, moments, comments, likes, moods, profiles] = await Promise.all([
+  const [members, stops, prep, moments, comments, likes, moods, todaysMoods, profiles] = await Promise.all([
     ...['event_members','event_stops','preparations','moments','moment_comments','moment_likes'].map(t => byEvents(t, ids)),
     rows('daily_moods', { userId: uid }),
+    byEvents('daily_moods', ids, 'eventId', { date: today }),
     memberProfiles(memberIds)
   ])
   const user = publicProfile(uid, profiles.get(uid), label)
@@ -143,12 +145,14 @@ async function snapshot(uid) {
     return id => groups.get(id) || []
   }
   const statusFor = grouped(members.filter(m => m.status === 'active' && m.statusText?.trim()), 'eventId')
+  const moodsFor = grouped(todaysMoods, 'eventId')
   const stopsFor = grouped(stops.sort((a,b) => a.order - b.order), 'eventId')
   const prepFor = grouped(prep.sort((a,b) => a.order - b.order), 'eventId')
   const commentsFor = grouped(comments.sort((a,b) => a.createdAt - b.createdAt), 'momentId')
   const likesFor = grouped(likes, 'momentId')
   const momentsFor = grouped(moments.filter(m => !m.deletedAt).sort((a,b) => b.createdAt - a.createdAt), 'eventId')
   for (const event of events) {
+    delete event.customCoverContent
     const eventRows = members.filter(member => member.eventId === event.id && member.status === 'active')
     const assignedColors = new Set()
     const colorByUser = {}
@@ -171,6 +175,9 @@ async function snapshot(uid) {
     event.location = event.stops[0] || null
     event.prepItems = prepFor(event.id).map(asItem)
     event.memberStatuses = statusFor(event.id).map(m => ({ userId: m.userId, status: m.statusText.trim(), memberColor: colorByUser[m.userId] }))
+    event.dailyMoods = moodsFor(event.id)
+      .filter(m => event.memberIds.includes(m.userId) && eventRows.some(member => member.userId === m.userId))
+      .map(m => ({ userId: m.userId, date: m.date, mood: m.mood }))
     const displayAuthor = authorFor(event, members.filter(member => member.eventId === event.id), nameOf)
     event.moments = momentsFor(event.id).map(row => ({
       ...asItem(row), ...displayAuthor(row),
@@ -179,14 +186,14 @@ async function snapshot(uid) {
     }))
   }
   return { user, companions: [...companions.values()], events: events.sort((a,b) => b.createdAt - a.createdAt),
-    moods: moods.filter(m => ids.includes(m.eventId)) }
+    moods: moods.filter(m => ids.includes(m.eventId)), dailyMoodPromptDate: profiles.get(uid)?.dailyMoodPromptDate || '' }
 }
 
 async function memberProfiles(ids) {
   const batches = []
   for (let i = 0; i < ids.length; i += 20) {
     batches.push(db.collection('users').where({ _id: db.command.in(ids.slice(i, i + 20)) })
-      .field({ _id: true, displayName: true, avatarVersion: true }).limit(20).get())
+      .field({ _id: true, displayName: true, avatarVersion: true, dailyMoodPromptDate: true }).limit(20).get())
   }
   const results = await Promise.all(batches)
   return new Map(results.flatMap(({ data }) => data.map(row => [row._id, row])))
@@ -197,6 +204,43 @@ async function memberEvent(tx, eventId, uid) {
   check(event && !event.deletedAt && event.memberIds.includes(uid))
   return event
 }
+function validCoverCrop(crop) {
+  return crop && Number.isFinite(crop.zoom) && crop.zoom >= 1 && crop.zoom <= 2.5 &&
+    Number.isFinite(crop.x) && crop.x >= 0 && crop.x <= 100 &&
+    Number.isFinite(crop.y) && crop.y >= 0 && crop.y <= 100
+}
+
+async function saveEventCover(tx, uid, args, now) {
+  const [eventId, mode, content, crop, version] = args
+  const event = await memberEvent(tx, validId(eventId), uid)
+  check(event.creatorId === uid, '只有创建者可以更换相聚封面')
+  if (mode === 'restore') {
+    await change(tx, 'events', eventId, {
+      customCoverContent: '', customCoverVersion: '', customCoverCrop: null, updatedAt: now
+    })
+    return { coverVersion: '' }
+  }
+  check(mode === 'image' || mode === 'crop', '封面操作无效')
+  check(validCoverCrop(crop), '封面构图参数无效')
+  if (mode === 'crop') check(event.customCoverContent && event.customCoverVersion === version, '封面已更新，请重新加载')
+  else check(typeof content === 'string' && content.length > 0, '请先选择封面照片')
+  await change(tx, 'events', eventId, {
+    ...(mode === 'image' ? { customCoverContent: content, customCoverVersion: randomId() } : {}),
+    customCoverCrop: crop, updatedAt: now
+  })
+  const saved = await read(tx, 'events', eventId)
+  return { coverVersion: saved.customCoverVersion, crop }
+}
+
+async function readEventCover(uid, eventId, version) {
+  const event = await memberEvent(db, validId(eventId), uid)
+  check(event.customCoverContent && event.customCoverVersion === version, '相聚封面已更新')
+  return {
+    actorId: uid, eventId, version, crop: event.customCoverCrop || { zoom: 1, x: 50, y: 50 },
+    content: event.customCoverContent
+  }
+}
+
 async function readCommentThread(uid, eventId, momentId) {
   const event = await memberEvent(db, eventId, uid)
   const moment = await read(db, 'moments', momentId)
@@ -284,11 +328,18 @@ async function join(tx, uid, code, now) {
   await change(tx, 'invites', invite._id, { usesRemaining: invite.usesRemaining - 1 })
   return { eventId }
 }
+async function markDailyMoodPrompt(tx, uid, day) {
+  const profile = await read(tx, 'users', uid)
+  check(profile, '账号尚未就绪，请重试')
+  if (profile.dailyMoodPromptDate !== day) await change(tx, 'users', uid, { dailyMoodPromptDate: day })
+}
+
 async function mutate(tx, uid, request, legacyPhotos) {
   const { action, args } = request
   const [eventId, id, third, fourth, fifth] = args
   const now = Date.now()
   if (action === 'upsertEvent') return saveEvent(tx, uid, eventId, now, id === true)
+  if (action === 'saveEventCover') return saveEventCover(tx, uid, args, now)
   if (action === 'join') return join(tx, uid, eventId, now)
   if (action === 'saveCompanion' || action === 'removeCompanion') {
     const peerId = eventId ? validId(eventId) : 'contact-' + randomId()
@@ -297,6 +348,23 @@ async function mutate(tx, uid, request, legacyPhotos) {
     const nickname = action === 'saveCompanion' ? text(id, 24) : previous?.nickname || label(peerId)
     await put(tx, 'companion_links', linkId, { ownerId: uid, peerId, nickname, updatedAt: now,
       removedAt: action === 'removeCompanion' ? now : 0 })
+    return {}
+  }
+  if (action === 'completeDailyMoodPrompt') {
+    const today = dateKey(now)
+    check(eventId === today, '日期已更新，请重新选择')
+    await markDailyMoodPrompt(tx, uid, today)
+    return { dailyMoodPromptDate: today }
+  }
+  if (action === 'deleteEvent') {
+    const event = await read(tx, 'events', eventId)
+    check(event?.creatorId === uid)
+    if (event.deletedAt) return {}
+    check(event.memberIds.includes(uid))
+    await change(tx, 'events', eventId, { deletedAt: now })
+    for (const user of event.memberIds) {
+      await change(tx, 'event_members', key(eventId, user), { status: 'removed' })
+    }
     return {}
   }
   const event = await memberEvent(tx, eventId, uid)
@@ -315,10 +383,6 @@ async function mutate(tx, uid, request, legacyPhotos) {
     await change(tx, 'events', eventId, { memberIds: event.memberIds.filter(user => user !== id), inviteVersion: event.inviteVersion + 1 })
     const profile = await read(tx, 'users', id)
     await change(tx, 'event_members', key(eventId, id), { status: 'removed', historyName: profile?.displayName || label(id) })
-  } else if (action === 'deleteEvent') {
-    check(owner)
-    await change(tx, 'events', eventId, { deletedAt: now })
-    for (const user of event.memberIds) await change(tx, 'event_members', key(eventId, user), { status: 'removed' })
   } else if (action === 'setMemberStatus') {
     // 旧客户端传入 eventId, userId, status；新参数只需 eventId, status。
     const status = unicodeText(typeof third === 'string' ? third : id, 8, true, '状态最多 8 个字符')
@@ -332,16 +396,27 @@ async function mutate(tx, uid, request, legacyPhotos) {
     await change(tx, 'events', eventId, { anticipationCount: Math.min(100, event.anticipationCount + 1) })
   } else if (action === 'saveDailyMood' || action === 'removeDailyMood') {
     check(typeof id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(id))
-    const useBusinessDate = action === 'saveDailyMood' ? fourth === true : third === true
-    const day = useBusinessDate ? dateKey(now) : id
-    const moodId = key(uid, eventId, day)
-    if (action === 'removeDailyMood') await tx.collection('daily_moods').doc(moodId).remove()
-    else {
-      check(['开心','期待','着急','忙碌'].includes(third))
-      const previous = await read(tx, 'daily_moods', moodId)
-      await put(tx, 'daily_moods', moodId, { eventId, userId: uid, date: day, mood: third, updatedAt: now })
-      if (!previous) await awardAnticipation(tx, event, uid, 'mood', day, now)
+    const mode = action === 'saveDailyMood' ? fourth : third
+    const today = dateKey(now)
+    if (mode === 'entry') {
+      check(id === today, '日期已更新，请重新选择')
+      if (action === 'saveDailyMood') check(now < event.startAt, '相聚已开始，无法记录新的心情')
     }
+    const day = mode === true ? today : id
+    const moodId = key(uid, eventId, day)
+    const previous = await read(tx, 'daily_moods', moodId)
+    if (action === 'removeDailyMood') {
+      if (previous) await tx.collection('daily_moods').doc(moodId).remove()
+      const dailyMoodPromptDate = previous && day === today ? today : ''
+      if (dailyMoodPromptDate) await markDailyMoodPrompt(tx, uid, dailyMoodPromptDate)
+      return { dailyMoodChange: { eventId, date: day, mood: '', updatedAt: now }, dailyMoodPromptDate }
+    }
+    check(['开心', '期待', '着急', '忙碌'].includes(third))
+    const dailyMoodChange = { eventId, date: day, mood: third, updatedAt: now }
+    if (previous?.mood !== third) await put(tx, 'daily_moods', moodId, { ...dailyMoodChange, userId: uid })
+    if (!previous) await awardAnticipation(tx, event, uid, 'mood', day, now)
+    if (day === today) await markDailyMoodPrompt(tx, uid, day)
+    return { dailyMoodChange, dailyMoodPromptDate: day === today ? today : '', anticipationCount: event.anticipationCount }
   } else if (['savePreparation','deletePreparation','togglePreparation'].includes(action)) {
     if (id) {
       const prep = await read(tx, 'preparations', id)
@@ -527,10 +602,15 @@ async function moderate(request, uid, openid) {
       await memberEvent(db, args[0], uid)
       unicodeText(typeof args[2] === 'string' ? args[2] : args[1], 8, true, '状态最多 8 个字符')
       return legacyPhotos
-    case 'saveDailyMood':
     case 'savePreparation': fields = [args[2]]; break
     case 'addMomentComment': fields = [args[3]]; scene = 2; break
     case 'updateMomentComment': fields = [args[4]]; scene = 2; break
+    case 'saveEventCover': {
+      const event = await memberEvent(db, args[0], uid)
+      check(event.creatorId === uid, '只有创建者可以更换相聚封面')
+      if (args[1] === 'image') await checkImage(args[2])
+      return legacyPhotos
+    }
     case 'invite': {
       const event = await memberEvent(db, args[0], uid)
       check(event.creatorId === uid)
@@ -603,6 +683,10 @@ exports.main = async request => {
       const user = await read(db, 'users', userId)
       check(user?.avatarContent && user.avatarVersion === version, '头像已更新，请刷新')
       return { ok: true, content: user.avatarContent, version: user.avatarVersion, id: userId }
+    }
+    if (request.action === 'eventCover') {
+      const [eventId, version] = request.args
+      return { ok: true, ...(await readEventCover(uid, eventId, version)) }
     }
     if (request.action === 'commentThread') {
       const [eventId, momentId] = request.args
