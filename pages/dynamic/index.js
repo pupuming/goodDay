@@ -8,14 +8,16 @@ const momentActions = require('../../utils/moment-actions')
 const PHASE_LABELS = { before: '期待中', during: '见面中', after: '回味中' }
 const BOOKMARKS_KEY = 'shiguang-bookmarked-moments'
 
+function bookmarkStorageKey(userId) {
+  return BOOKMARKS_KEY + ':' + userId
+}
+
 function formatTime(timestamp) {
-  const value = new Date(timestamp)
-  const now = new Date()
-  const minutes = Math.floor((now.getTime() - value.getTime()) / 60000)
+  const minutes = Math.floor((Date.now() - timestamp) / 60000)
   if (!Number.isFinite(minutes)) return ''
   if (minutes >= 0 && minutes < 60) return minutes < 1 ? '刚刚' : `${minutes}分钟前`
   if (minutes >= 60 && minutes < 1440) return `${Math.floor(minutes / 60)}小时前`
-  return `${value.getMonth() + 1}月${value.getDate()}日 ${String(value.getHours()).padStart(2, '0')}:${String(value.getMinutes()).padStart(2, '0')}`
+  return date.formatDate(timestamp, { time: true })
 }
 
 function summarizeText(text) {
@@ -26,14 +28,13 @@ function summarizeText(text) {
 }
 
 Page({
-  ...require('../../utils/comment-panel'),
   data: {
     groups: [], selectedGroupId: '', onlyBookmarks: false, moments: [],
     topInset: 32, menuHeight: 32, menuLeft: 0, themeClass: '',
     composerOpen: false, composerKeyboardHeight: 0, editingMomentId: '', draftText: '', draftImages: [],
     selectedMood: '', moods: ['期待', '开心', '平静', '感动'], submitting: false,
     targetEventId: '', targetEventIndex: 0, targetTitle: '选择一场相聚', targetPhaseLabel: '',
-    targetOptions: [], stopOptions: [], selectedStopIndex: 0
+    targetOptions: [], stopOptions: [], selectedStopIndex: 0, selectedStopId: '', historicalStop: null
   },
   onLoad() { this.updateHeaderLayout() },
   onResize() { this.updateHeaderLayout() },
@@ -55,6 +56,7 @@ Page({
     const stack = getCurrentPages()
     if (stack[stack.length - 1] !== this) return
     this.setData({ syncFailed: !synced })
+    this.selectComponent?.('#moment-comments')?.sync(synced)
     if (!synced) {
       if (this.stopTimer) this.stopTimer()
       return
@@ -77,7 +79,7 @@ Page({
       this.handleAddAction(action)
     }
   },
-  syncTabBarCover() { this.getTabBar()?.setCovered(Boolean(this.data.composerOpen || this.data.commentMomentId)) },
+  syncTabBarCover() { this.getTabBar()?.setCovered(Boolean(this.data.composerOpen || this.data.commentsVisible)) },
   load() {
     const state = store.getState() || { user: {}, companions: [] }
     const events = store.getMemberEvents(state.user.id)
@@ -90,7 +92,7 @@ Page({
     const resolvedTargetId = flow.resolveComposerTarget(events, this.data.targetEventId, '')
     const target = targetOptions.find(event => event.id === resolvedTargetId)
     const displayState = new Map(this.data.moments.map(moment => [moment.key, moment]))
-    const bookmarks = new Set(wx.getStorageSync(BOOKMARKS_KEY) || [])
+    const bookmarks = new Set(state.user.id ? wx.getStorageSync(bookmarkStorageKey(state.user.id)) || [] : [])
     const moments = events
       .filter(event => !selectedGroupId || event.id === selectedGroupId)
       .flatMap(event => (event.moments || []).filter(moment => !moment.deletedAt).map(moment => {
@@ -105,7 +107,7 @@ Page({
           avatarLabel: Array.from(moment.authorName || '搭子').pop(),
           images,
           liked: (moment.likedBy || []).includes(state.user.id),
-          commentCount: (moment.comments || []).length,
+          commentCount: (moment.comments || []).filter(comment => !comment.deletedAt).length,
           timeLabel: formatTime(moment.createdAt),
           ...summarizeText(moment.text),
           imageIndex: Math.min(previous?.imageIndex || 0, Math.max(0, images.length - 1)),
@@ -117,16 +119,18 @@ Page({
       .sort((left, right) => right.createdAt - left.createdAt)
     const stops = events.find(event => event.id === resolvedTargetId)?.stops || []
     const stopOptions = [{ id: '', name: '不关联地点' }, ...stops]
+    const historicalStop = this.data.historicalStop
+    if (historicalStop && !stops.some(stop => stop.id === historicalStop.id)) stopOptions.push(historicalStop)
+    const stopIndex = stopOptions.findIndex(stop => stop.id === this.data.selectedStopId)
     this.setData({
       groups, selectedGroupId, moments, targetOptions, stopOptions,
       targetEventId: resolvedTargetId,
       targetEventIndex: targetOptions.findIndex(event => event.id === resolvedTargetId),
       targetTitle: target.title,
       targetPhaseLabel: target.phaseLabel || '',
-      selectedStopIndex: Math.min(this.data.selectedStopIndex, stopOptions.length - 1)
+      selectedStopIndex: Math.max(0, stopIndex)
     })
-    if (this.data.commentMomentId) this.refreshComments()
-    else store.showAvatars?.(this, moments.map(moment => moment.authorId))
+    store.showAvatars?.(this, moments.filter(moment => !moment.authorRemoved).map(moment => moment.authorId))
     store.loadPhotos(this, moments, () => this.load())
   },
   toggleBookmarkFilter() {
@@ -142,19 +146,22 @@ Page({
   },
   selectTarget(event) {
     const targetEventId = this.data.targetOptions[Number(event.detail.value)]?.id || ''
-    this.setData({ targetEventId, selectedStopIndex: 0 })
+    this.setData({ targetEventId, selectedStopIndex: 0, selectedStopId: '' })
     this.load()
   },
-  selectStop(event) { this.setData({ selectedStopIndex: Number(event.detail.value) }) },
+  selectStop(event) {
+    const selectedStopIndex = Number(event.detail.value)
+    this.setData({ selectedStopIndex, selectedStopId: this.data.stopOptions[selectedStopIndex]?.id || '' })
+  },
   openEvent(event) { this.openEventFor(event.currentTarget.dataset.eventId) },
   openEventFor(eventId) {
-    store.setActiveEventId(eventId)
     navigation.openPage(navigation.eventUrl('event', eventId))
   },
   handleAddAction(action) {
     if (action.type !== 'moment') return
     this.composerReturnTab = action.returnTab || ''
-    this.setData({ composerOpen: true, targetEventId: action.eventId || '', selectedStopIndex: 0 })
+    this.momentRequestId = momentActions.newRequestId()
+    this.setData({ composerOpen: true, targetEventId: action.eventId || '', selectedStopIndex: 0, selectedStopId: '', historicalStop: null })
     this.syncTabBarCover()
     this.load()
   },
@@ -166,7 +173,7 @@ Page({
   },
   resetComposer() {
     this.composerReturnTab = ''
-    this.setData({ composerOpen: false, composerKeyboardHeight: 0, editingMomentId: '', draftText: '', draftImages: [], selectedMood: '', targetEventId: '', selectedStopIndex: 0 })
+    this.setData({ composerOpen: false, composerKeyboardHeight: 0, editingMomentId: '', draftText: '', draftImages: [], selectedMood: '', targetEventId: '', selectedStopIndex: 0, selectedStopId: '', historicalStop: null })
     this.syncTabBarCover()
   },
   onComposerKeyboardChange(event) {
@@ -198,24 +205,28 @@ Page({
     const editingId = this.data.editingMomentId
     const existing = event.moments?.find(item => item.id === editingId && !item.deletedAt && item.authorId === user.id)
     if (editingId && !existing) { wx.showToast({ title: '这条动态已不可编辑', icon: 'none' }); return }
-    const selectedStopId = this.data.stopOptions[this.data.selectedStopIndex]?.id
-    const stop = (event.stops || []).find(item => item.id === selectedStopId)
+    const stopId = this.data.selectedStopId || ''
+    if (stopId && stopId !== existing?.stopId && !event.stops?.some(stop => stop.id === stopId)) {
+      wx.showToast({ title: '地点已变更，请重新选择', icon: 'none' })
+      return
+    }
+    const requestId = this.momentRequestId ||= momentActions.newRequestId()
     const mood = this.data.selectedMood
     this.setData({ submitting: true })
     let images
     try {
-      images = await momentActions.saveImages(event.id, this.data.draftImages, existing?.images)
+      images = await momentActions.saveImages(event.id, this.data.draftImages, requestId)
     } catch (error) {
       this.setData({ submitting: false })
       wx.showToast({ title: error.publicMessage || '照片保存失败，请重试', icon: 'none' })
       return
     }
     const createdAt = Date.now()
-    const content = { text, mood, stopId: stop?.id || '', locationName: stop?.name || '', images }
+    const content = { text, mood, stopId, locationName: this.data.stopOptions.find(stop => stop.id === stopId)?.name || '', images }
     const saved = editingId
       ? await store.updateMoment(event.id, editingId, content, user.id)
       : await store.addMoment(event.id, {
-        ...content, id: 'moment-' + createdAt + '-' + Math.random().toString(36).slice(2, 7),
+        ...content, id: requestId,
         authorId: user.id, authorName: user.name, phaseAtCreation: date.phaseFor(event, createdAt), createdAt, likedBy: [], comments: []
       }, user.id)
     this.setData({ submitting: false })
@@ -225,7 +236,7 @@ Page({
     if (this.data.selectedGroupId) this.setData({ selectedGroupId: event.id })
     this.load()
     if (!editingId) wx.pageScrollTo({ scrollTop: 0, duration: 0 })
-    wx.showToast({ title: editingId ? '修改已保存' : '已发布动态', icon: 'success' })
+    if (!saved.refreshRequired || saved.state) wx.showToast({ title: editingId ? '修改已保存' : '已发布动态', icon: 'none' })
   },
   changePhoto(event) {
     const index = this.data.moments.findIndex(moment => moment.key === event.currentTarget.dataset.key)
@@ -246,12 +257,15 @@ Page({
     const key = event.currentTarget.dataset.key
     const index = this.data.moments.findIndex(moment => moment.key === key)
     if (index < 0) return
-    const bookmarks = new Set(wx.getStorageSync(BOOKMARKS_KEY) || [])
+    const userId = store.getState()?.user?.id
+    if (!userId) return
+    const storageKey = bookmarkStorageKey(userId)
+    const bookmarks = new Set(wx.getStorageSync(storageKey) || [])
     const saved = !bookmarks.has(key)
     if (saved) bookmarks.add(key)
     else bookmarks.delete(key)
     try {
-      wx.setStorageSync(BOOKMARKS_KEY, [...bookmarks])
+      wx.setStorageSync(storageKey, [...bookmarks])
       this.load()
       wx.showToast({ title: saved ? '已收藏到本机' : '已取消收藏', icon: 'none' })
     } catch {
@@ -263,7 +277,7 @@ Page({
     if (!moment) return
     const actions = [
       { label: '查看所属事件', run: () => this.openEventFor(moment.eventId) },
-      { label: '查看回应', run: () => momentActions.openComments(moment.eventId, moment.id) }
+      { label: '查看回应', run: () => this.openComments(moment.eventId, moment.id) }
     ]
     if (moment.authorId === store.getState()?.user?.id) {
       actions.push(
@@ -276,30 +290,32 @@ Page({
   editMoment(moment) {
     if (moment.imagesPending || moment.imageLoadFailed) return wx.showToast({ title: '请等照片加载完成后再编辑', icon: 'none' })
     this.composerReturnTab = ''
+    this.momentRequestId = momentActions.newRequestId()
     this.setData({
       composerOpen: true, targetEventId: moment.eventId, editingMomentId: moment.id,
-      draftText: moment.text || '', draftImages: moment.images || [], selectedMood: moment.mood || '', selectedStopIndex: 0
+      draftText: moment.text || '', draftImages: moment.images || [], selectedMood: moment.mood || '',
+      selectedStopId: moment.stopId || '', historicalStop: moment.stopId ? { id: moment.stopId, name: moment.locationName || '原地点' } : null, selectedStopId: '', historicalStop: null
     })
     this.load()
-    const index = this.data.stopOptions.findIndex(stop => stop.id === moment.stopId)
-    this.setData({ selectedStopIndex: Math.max(0, index) })
     this.syncTabBarCover()
   },
   async toggleLike(event) {
     const { eventId, id } = event.currentTarget.dataset
-    if (await store.toggleMomentLike(eventId, id, store.getState().user.id)) this.load()
+    const moment = this.data.moments.find(item => item.id === id && item.eventId === eventId)
+    await momentActions.setMomentLike(this, eventId, moment, () => this.load())
   },
   addComment(event) {
     const { eventId, id } = event.currentTarget.dataset
-    this.resetCommentInput()
-    this.setData({ commentEventId: eventId, commentMomentId: id })
-    this.refreshComments()
+    this.openComments(eventId, id)
+  },
+  openComments(eventId, id) { this.selectComponent('#moment-comments')?.open(eventId, id) },
+  onCommentVisibility(event) {
+    this.setData({ commentsVisible: event.detail.visible })
     this.syncTabBarCover()
   },
-  closeComments() {
-    if (this.data.commentBusy) return
-    this.setData({ commentEventId: '', commentMomentId: '' })
-    this.syncTabBarCover()
+  onCommentsChanged(event) {
+    if (event.detail?.resynced) this.setData({ syncFailed: false })
+    this.load()
   },
   noop() {}
 })

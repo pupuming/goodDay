@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>拾光 · 红框评论弹层预览</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#FAFAFA;color:#171717;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}
+button,input{font:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default}
+.layout{max-width:970px;margin:auto;padding:32px 22px;display:grid;grid-template-columns:minmax(240px,1fr) min(390px,100%);gap:44px;align-items:start}
+aside{padding:18px 0}
+h1{font-size:30px;margin:6px 0 10px;letter-spacing:-.03em}
+aside p{color:#737373;font-size:14px;line-height:1.75;margin:0 0 20px}
+.kicker{font-size:12px;letter-spacing:.18em;color:#B72D57}
+.scenarios{display:grid;gap:7px}
+.scenarios button,.tools button{background:#FFFFFF;color:#171717;border:1px solid #E8E8E8;border-radius:10px;padding:10px 12px;text-align:left;font-size:14px}
+.scenarios [aria-pressed=true]{border-color:#D83B68;background:#FFF6F9;color:#B72D57}
+.tools{display:flex;flex-wrap:wrap;gap:7px;margin-top:18px}
+#note{margin-top:13px;font-size:13px}
+.phone{height:auto;aspect-ratio:532/891;position:relative;overflow:hidden;border:5px solid #171717;border-radius:36px;background:var(--color-page);color:var(--color-text);isolation:isolate;container-type:inline-size}
+.phone:not(.dark-theme){background:#FAFAFA}
+.screen{position:absolute;inset:0;overflow:auto;scrollbar-width:none;padding-bottom:72px}
+.status{position:relative;z-index:1;display:flex;justify-content:space-between;padding:15px 15px 0;height:41px;font-size:12px;font-weight:650;pointer-events:none}
+.status::after{content:"";position:absolute;left:34%;right:34%;top:0;height:24px;border-radius:0 0 17px 17px;background:#171717}
+.home-line{position:absolute;bottom:8px;left:35%;width:30%;height:4px;background:var(--color-text);border-radius:8px;z-index:90;pointer-events:none}
+.header{padding:18px 15px 12px;position:relative}
+.header .kicker{color:var(--color-brand);font-size:10px}
+.capsule{position:absolute;right:13px;top:11px;background:var(--color-card);border:1px solid var(--color-border);border-radius:50px;padding:4px 11px;font-size:14px;color:var(--color-text)}
+.chips{display:flex;gap:6px;flex-wrap:nowrap;overflow:hidden;margin:17px 0 12px}
+.chips span{white-space:nowrap;border:1px solid var(--color-border);border-radius:22px;padding:6px 9px;color:var(--color-secondary);font-size:11px}
+.chips .on{background:var(--color-text);color:var(--color-card);border-color:transparent}
+.filter{font-size:12px;color:var(--color-brand)}
+.page-heading{font-size:25px;margin:7px 0}.back{color:var(--color-brand);font-size:13px}.phase{font-size:12px;color:var(--color-secondary)}
+.cover{margin:0 14px 12px;height:106px;border-radius:14px;background:#F5F5F5 url("../assets/destinations/xiamen-ring.jpg") center 48%/cover}
+.section-title{padding:7px 15px;font-size:13px;font-weight:700}
+.post{padding:13px 15px 15px;background:var(--color-card);border-top:1px solid var(--color-divider);border-bottom:7px solid var(--color-surface);position:relative}
+.post-head{display:flex;align-items:center;gap:8px}.post-avatar{width:35px;height:35px;object-fit:cover;border-radius:50%}
+.post-name{font-size:13px;font-weight:700}.post-group,.post-time{font-size:11px;color:var(--color-secondary)}
+.post-copy{margin:12px 0 6px;font-size:12px}
+.post button,.more-menu button{border:0;background:transparent;color:inherit;padding:0}
+.post .more{margin-left:auto;font-size:20px;line-height:1;padding:5px}
+.post-actions{margin-top:14px;display:flex;gap:9px;align-items:center;font-size:12px}
+.post-actions .like{color:var(--color-brand)}.post-actions .save{margin-left:auto}
+.post .snippet{margin-top:11px;display:block;font-size:12px;color:var(--color-secondary)}
+.more-menu{position:absolute;right:12px;top:48px;z-index:2;background:var(--color-card);border:1px solid var(--color-border);padding:10px 14px;border-radius:10px;box-shadow:0 4px 13px #1717171a}
+#overlay{position:absolute;inset:0;z-index:5;pointer-events:none}
+#overlay:has(.discussion){pointer-events:auto}
+.phone .discussion-backdrop{position:absolute}
+.phone .discussion{height:49.6%;min-height:0;padding-bottom:11.2cqi}
+.phone .discussion-list{overflow:auto;overscroll-behavior:contain}
+.phone .discussion-target button{border:0;background:transparent;color:var(--color-brand);margin-left:8px}
+.phone .discussion-meta button,.phone .discussion-like{border:0;background:transparent;color:inherit;padding:0;text-align:left}
+.phone .discussion-like{color:var(--color-secondary)}.phone .discussion-like.active{color:var(--color-brand)}
+.phone .discussion-scrim{width:100%;border:0}
+.confirm{max-width:280px;width:82%;background:var(--color-card);color:var(--color-text);border:1px solid var(--color-border);border-radius:14px;text-align:center;padding:20px}
+.confirm::backdrop{background:#0006}
+.confirm button{border:0;background:var(--color-surface);color:var(--color-text);padding:7px 14px;border-radius:8px;margin:12px 4px 0}
+.confirm [value=delete]{color:var(--color-danger)}
+@media(max-width:720px){.layout{max-width:440px;grid-template-columns:1fr;gap:12px;padding:16px}.phone{grid-row:1}aside{padding:0 0 24px}h1{font-size:23px}.scenarios{grid-template-columns:1fr 1fr}.scenarios button{font-size:12px}}
+/* 唯一色板来源：根目录《色彩规范.md》。页面与独立组件共享语义变量。 */
+.phone {
+  --color-page: #FAFAFA;
+  --color-card: #FFFFFF;
+  --color-surface: #F5F5F5;
+  --color-text: #171717;
+  --color-secondary: #737373;
+  --color-muted: #A0A0A0;
+  --color-disabled: #C7C7C7;
+  --color-border: #E8E8E8;
+  --color-divider: #EFEFEF;
+  --color-inverse: #FFFFFF;
+  --color-brand: #D83B68;
+  --color-brand-pressed: #B72D57;
+  --color-brand-soft: #F9E6EC;
+  --color-brand-subtle: #FFF6F9;
+  --color-success: #5B6CFF;
+  --color-success-soft: #EEF0FF;
+  --color-danger: #ED4956;
+  --color-danger-soft: #FFF0F1;
+}
+
+.dark-theme {
+  --color-page: #111111;
+  --color-card: #1C1C1C;
+  --color-surface: #252525;
+  --color-text: #F5F5F5;
+  --color-secondary: #A8A8A8;
+  --color-muted: #737373;
+  --color-disabled: #737373;
+  --color-border: #333333;
+  --color-divider: #333333;
+  --color-brand: #E34A75;
+  --color-brand-soft: #252525;
+  --color-brand-subtle: #1C1C1C;
+  --color-success: #8A96FF;
+  --color-success-soft: #252525;
+  --color-danger: #FF6672;
+  --color-danger-soft: #252525;
+}
+
+
+.discussion { display: flex; flex-direction: column; width: 100%; color: var(--color-text); background: var(--color-card); border-radius: 14.56px 14.56px 0 0; overflow: hidden; }
+.discussion-head, .discussion-compose { display: flex; align-items: center; gap: 8.32px; padding: 11.44px 14.56px; }
+.discussion-head { justify-content: space-between; border-bottom: 0.52px solid var(--color-divider); }
+.discussion-title, .discussion-context { display: block; }
+.discussion-title { font-size: 15.08px; font-weight: 700; }
+.discussion-context, .discussion-meta, .discussion-target, .discussion-empty { color: var(--color-secondary); font-size: 11.44px; }
+.discussion-head button, .discussion-compose button { margin: 0; padding: 0 8.32px; color: var(--color-text); background: transparent; font-size: 14.04px; }
+.discussion button::after { border: 0; }
+.discussion-row { display: flex; gap: 7.28px; padding: 11.44px 13.52px; align-items: flex-start; }
+.discussion-reply { margin-left: 28.08px; }
+.discussion-avatar { flex: none; width: 28.08px; height: 28.08px; border-radius: 50%; text-align: center; line-height: 28.08px; background: var(--color-surface); overflow: hidden; font-size: 11.44px; }
+.discussion-avatar img { width: 100%; height: 100%; }
+.discussion-body { flex: 1; min-width: 0; }
+.discussion-name { font-size: 11.44px; color: var(--color-secondary); }
+.discussion-author { color: var(--color-brand); background: var(--color-brand-soft); padding: 1.04px 4.16px; }
+.discussion-text { margin: 3.12px 0; font-size: 14.04px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.discussion-meta { display: flex; flex-wrap: wrap; gap: 7.28px; }
+.discussion-like { padding: 5.2px; color: var(--color-secondary); }
+.discussion-like.active { color: var(--color-brand); }
+.discussion-compose { border-top: 0.52px solid var(--color-divider); }
+.discussion-compose input { flex: 1; min-width: 0;  border-radius: 20.8px; background: var(--color-surface); font-size: 13.52px; }
+.discussion-target, .discussion-empty { padding: 7.28px 14.56px; }
+
+.discussion-backdrop { position: fixed; z-index: 80; inset: 0; display: flex; align-items: flex-end; box-sizing: border-box; }
+.discussion-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.4); }
+.discussion { position: relative; height: 50vh; min-height: 223.6px; max-height: 100%; box-sizing: border-box; padding-bottom: max(18.72px, env(safe-area-inset-bottom)); }
+.keyboard-open .discussion { min-height: 0; padding-bottom: 0; }
+.discussion-list { height: 0; flex: 1 1 0; min-height: 0; }
+.discussion-head, .discussion-compose { flex: none; }
+.discussion-title { font-size: 15.6px; }
+.discussion-head button { width: 37.44px; height: 35.36px; line-height: 35.36px; font-size: 17.68px; padding: 0; }
+.discussion-compose input { height: 34.32px; line-height: 34.32px; padding: 0 10.4px; }
+.discussion-compose button { flex: 1; min-width: 0; line-height: 21.84px; color: var(--color-inverse); background: var(--color-brand); font-weight: 650; }
+.discussion-compose button:disabled { background: var(--color-surface); color: var(--color-disabled); }
+
+
+/* 评论区尺寸按截图内可见屏幕宽度缩放。 */
+.phone .discussion { border-radius: 3.75cqi 3.75cqi 0 0; }
+.phone .discussion-head {
+  position: relative; height: 15cqi; padding: 0 3.75cqi;
+  justify-content: flex-start; border-bottom-width: 1px;
+}
+.phone .discussion-title { font-size: 4cqi; line-height: 1.26; }
+.phone .discussion-context { font-size: 2.85cqi; line-height: 1.4; }
+.phone .discussion-head button {
+  position: absolute; left: 72.8%; top: 50%; transform: translate(-50%, -50%);
+  width: 9cqi; height: 9cqi; padding: 0; border: 0;
+  background: transparent; line-height: 1; font-size: 3.9cqi; font-weight: 750;
+}
+.phone .discussion-empty { padding: 1.75cqi 3.75cqi; font-size: 2.85cqi; }
+.phone .discussion-compose {
+  display: grid; grid-template-columns: 48fr 52fr; gap: 2cqi;
+  padding: 2.8cqi 3.75cqi 0; border-top-width: 1px;
+}
+.phone .discussion-compose input {
+  width: 100%; height: 8.8cqi; border: 0; min-height: 0; margin: 0;
+  padding: 0 2.6cqi; font-size: 3.4cqi; line-height: normal;
+}
+.phone .discussion-compose input::placeholder { color: var(--color-muted); }
+.phone .discussion-compose button {
+  width: 100%; height: 5cqi; padding: 0; border: 0; border-radius: 0.9cqi;
+  line-height: 1; font-size: 3.45cqi; font-weight: 700;
+}
+.phone .discussion-compose button:disabled {
+  background: var(--color-page); color: var(--color-disabled);
+}
+.phone .home-line { bottom: 1.9cqi; height: 1.4cqi; }
+</style>
+</head>
+<body>
+<main class="layout">
+<aside>
+  <div class="kicker">拾光 · 交互验收</div>
+  <h1>评论弹层预览</h1>
+  <p>切换入口查看同一个评论弹层。评论内容使用演示数据。</p>
+  <div class="scenarios" id="scenarios" aria-label="评论入口"></div>
+  <div class="tools" aria-label="验收状态">
+    <button id="empty">0 条评论</button><button id="sample">有评论和回复</button>
+    <button id="unavailable">动态无法查看</button><button id="theme" aria-pressed="false">深色模式</button>
+  </div>
+  <p id="note">点「×」或遮罩关闭，再点原页面上的评论入口重新打开。</p>
+</aside>
+<section class="phone" aria-label="手机预览">
+  <div class="status"><span>9:03</span><span>◔ ▰</span></div>
+  <div class="screen" id="screen"></div>
+  <div id="overlay"></div>
+  <div class="home-line"></div>
+  <dialog class="confirm" id="confirm"><form method="dialog">删除这条评论？<br><button value="cancel">取消</button><button value="delete">删除</button></form></dialog>
+</section>
+</main>
+<script>
+const places = [
+  { id: 'feed', name: '动态流 · 评论按钮', page: 'feed', entry: 'count' },
+  { id: 'menu', name: '动态流 · 查看回应', page: 'feed', entry: 'menu' },
+  { id: 'event-count', name: '相聚详情 · 评论按钮', page: 'event', entry: 'count' },
+  { id: 'event-preview', name: '相聚详情 · 最近评论', page: 'event', entry: 'preview' },
+  { id: 'during-count', name: '阶段聚合页 · 评论按钮', page: 'during', entry: 'count' },
+  { id: 'during-preview', name: '阶段聚合页 · 最近评论', page: 'during', entry: 'preview' },
+  { id: 'legacy', name: '旧评论链接 · 相聚详情', page: 'event', entry: 'legacy' }
+];
+const $ = selector => document.querySelector(selector);
+const escapeText = text => String(text).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+const sampleComments = () => [
+  { id: 'first', name: '小满', text: '见面的时候也拍一张合照吧！', mine: true, likes: 1 },
+  { id: 'reply', name: '铭铭公主', text: '好呀，我带相机。', parentId: 'first', author: true, likes: 0 }
+];
+let scenario = places[0];
+let comments = [];
+let visible = false;
+let unavailable = false;
+let menuOpen = false;
+let draft = '';
+let mode = '';
+let target = '';
+let deleting = '';
+let nextId = 0;
+const count = () => comments.filter(item => !item.deleted).length;
+function renderScenarioButtons() {
+  $('#scenarios').innerHTML = places.map(item => '<button data-scenario="'+item.id+'" aria-pressed="'+(item === scenario)+'">'+item.name+'</button>').join('');
+}
+function renderScreen() {
+  const priorScroll = $('#screen').scrollTop;
+  const recent = comments.filter(item => !item.deleted).at(-1);
+  const isFeed = scenario.page === 'feed';
+  const heading = isFeed
+    ? '<div class="header"><span class="kicker">TOGETHER, EVERY DAY</span><span class="capsule">•••　◎</span><div class="chips"><span class="on">全部分组</span><span>可爱宝贝</span><span>今天也向你</span><span>开心的哈尔滨</span></div><div class="filter">查看我的收藏</div></div>'
+    : '<div class="header"><span class="back">‹ 返回</span><span class="capsule">•••　◎</span><h2 class="page-heading">'+(scenario.page === 'event' ? '可爱宝贝' : '我们见面啦')+'</h2><span class="phase">'+(scenario.page === 'event' ? '事前准备　　见面中　　事后回味' : '可爱宝贝 · 见面中')+'</span></div><div class="cover"></div><div class="section-title">'+(scenario.page === 'event' ? '现场足迹' : '共同相册')+'</div>';
+  const badge = scenario.entry === 'legacy' ? '<button data-open>打开旧评论链接</button>' : '';
+  const menu = menuOpen ? '<div class="more-menu"><button data-open>查看回应</button></div>' : '';
+  const snippet = recent && !isFeed ? '<button class="snippet" data-open>'+escapeText(recent.name)+'：'+escapeText(recent.text)+'</button>' : '';
+  $('#screen').innerHTML = '<div style="height:42px"></div>'+heading+'<article class="post"><div class="post-head"><img class="post-avatar" src="../assets/destinations/xiamen-ring.jpg" alt=""><div><div class="post-name">铭铭公主</div><div class="post-group">可爱宝贝</div></div>'+(isFeed ? '<button class="more" data-menu aria-label="打开动态菜单">⋯</button>' : '')+'</div><p class="post-copy"><strong>铭铭公主</strong>　哈哈哈</p><div class="post-time">3分钟前</div><div class="post-actions"><span class="like">♡ 喜欢</span><button data-open>评论 '+count()+'</button>'+(isFeed ? '<span>所属相聚</span><span class="save">▯ 收藏</span>' : '')+badge+'</div>'+snippet+menu+'</article><article class="post" aria-hidden="true"><div class="post-head"><img class="post-avatar" src="../assets/destinations/west-lake.jpg" alt=""><span class="post-name">铭铭公主</span></div><p class="post-copy">记录今天</p></article>';
+  $('#screen').scrollTop = priorScroll;
+}
+function renderRows() {
+  if (unavailable) return '<div class="discussion-empty">这条动态已无法查看</div>';
+  if (!comments.length) return '<div class="discussion-empty">还没有评论</div>';
+  return comments.map(item => {
+    const rowClass = 'discussion-row'+(item.parentId ? ' discussion-reply' : '');
+    if (item.deleted) return '<div class="'+rowClass+'"><span class="discussion-meta">已删除的评论</span></div>';
+    const person = escapeText(item.name);
+    const ownerActions = item.mine ? '<button data-edit="'+item.id+'">编辑</button><button data-delete="'+item.id+'">删除</button>' : '';
+    return '<div class="'+rowClass+'"><span class="discussion-avatar">'+person[0]+'</span><div class="discussion-body"><div class="discussion-name">'+person+(item.author ? ' <span class="discussion-author">作者</span>' : '')+'</div><div class="discussion-text">'+escapeText(item.text)+'</div><div class="discussion-meta"><span>12月16日 09:03</span><button data-reply="'+item.id+'">回复</button>'+ownerActions+'</div></div><button class="discussion-like '+(item.liked ? 'active' : '')+'" aria-label="'+(item.liked ? '取消点赞' : '点赞评论')+'" data-like="'+item.id+'">'+(item.liked ? '♥' : '♡')+' '+(item.likes || '')+'</button></div>';
+  }).join('');
+}
+function renderPanel(focusInput = false) {
+  const priorListScroll = $('.discussion-list')?.scrollTop || 0;
+  if (!visible) { $('#overlay').innerHTML = ''; return; }
+  const author = comments.find(item => item.id === target)?.name || '';
+  const editing = mode === 'edit';
+  const targetRow = target ? '<div class="discussion-target">'+(editing ? '编辑评论' : '回复 '+escapeText(author))+' <button data-cancel>取消</button></div>' : '';
+  const form = unavailable ? '' : targetRow+'<form class="discussion-compose"><input aria-label="说点什么" maxlength="500" placeholder="说点什么…" value="'+escapeText(draft)+'"><button type="submit" '+(draft.trim() ? '' : 'disabled')+'>'+(editing ? '保存' : '发送')+'</button></form>';
+  $('#overlay').innerHTML = '<div class="discussion-backdrop"><button class="discussion-scrim" data-close aria-label="关闭遮罩" tabindex="-1"></button><section class="discussion" role="dialog" aria-modal="true" aria-label="动态评论"><header class="discussion-head"><div><strong class="discussion-title">'+(unavailable ? 0 : count())+' 条评论</strong><span class="discussion-context">'+(unavailable ? '' : '可爱宝贝')+'</span></div><button data-close aria-label="关闭评论">×</button></header><div class="discussion-list">'+renderRows()+'</div>'+form+'</section></div>';
+  $('.discussion-list').scrollTop = priorListScroll;
+  if (focusInput) $('.discussion-compose input')?.focus();
+}
+function openPanel() { visible = true; menuOpen = false; renderScreen(); renderPanel(); $('.discussion-head button').focus({preventScroll:true}); }
+function resetDraft() { draft = ''; target = ''; mode = ''; }
+function closePanel() { visible = false; resetDraft(); renderPanel(); $('#screen [data-open]')?.focus({preventScroll:true}); }
+function loadScenario(item) {
+  scenario = item; unavailable = false; comments = item.entry === 'preview' ? sampleComments() : [];
+  resetDraft(); renderScenarioButtons(); openPanel();
+}
+$('#scenarios').onclick = event => {
+  const item = places.find(place => place.id === event.target.dataset.scenario);
+  if (item) loadScenario(item);
+};
+$('#screen').onclick = event => {
+  if (event.target.closest('[data-menu]')) { menuOpen = !menuOpen; renderScreen(); }
+  if (event.target.closest('[data-open]')) openPanel();
+};
+function setState(rows, lost = false) {
+  comments = rows; unavailable = lost; resetDraft(); openPanel();
+}
+$('#empty').onclick = () => setState([]);
+$('#sample').onclick = () => setState(sampleComments());
+$('#unavailable').onclick = () => setState([], true);
+$('#theme').onclick = event => {
+  const dark = $('.phone').classList.toggle('dark-theme');
+  event.target.setAttribute('aria-pressed', dark);
+  event.target.textContent = dark ? '浅色模式' : '深色模式';
+};
+$('#overlay').addEventListener('input', event => {
+  if (!event.target.matches('input')) return;
+  draft = event.target.value;
+  $('.discussion-compose button').disabled = !draft.trim();
+});
+$('#overlay').addEventListener('submit', event => {
+  event.preventDefault();
+  const text = draft.trim();
+  if (!text || unavailable) return;
+  if (mode === 'edit') comments.find(item => item.id === target).text = text;
+  else {
+    const entry = comments.find(item => item.id === target);
+    const item = { id: 'new-' + (++nextId), name: '小满', text, mine: true, likes: 0 };
+    if (entry) {
+      item.parentId = entry.parentId || entry.id;
+      let index = comments.findIndex(row => row.id === item.parentId) + 1;
+      while (comments[index]?.parentId === item.parentId) index++;
+      comments.splice(index, 0, item);
+    } else comments.push(item);
+  }
+  resetDraft(); renderPanel(); renderScreen();
+});
+$('#overlay').onclick = event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const data = button.dataset;
+  if ('close' in data) return closePanel();
+  if ('cancel' in data) { resetDraft(); return renderPanel(); }
+  if (data.like) {
+    const row = comments.find(item => item.id === data.like);
+    row.liked = !row.liked; row.likes += row.liked ? 1 : -1;
+    return renderPanel();
+  }
+  if (data.delete) { deleting = data.delete; $('#confirm').showModal(); return; }
+  if (data.reply || data.edit) {
+    target = data.reply || data.edit; mode = data.edit ? 'edit' : 'reply';
+    draft = data.edit ? comments.find(item => item.id === target).text : '';
+    return renderPanel(true);
+  }
+};
+$('#confirm').onclose = () => {
+  if ($('#confirm').returnValue !== 'delete') return;
+  const item = comments.find(row => row.id === deleting);
+  if (!item) return;
+  if (comments.some(row => row.parentId === item.id && !row.deleted)) {
+    item.deleted = true; item.text = '';
+  } else comments = comments.filter(row => row.id !== item.id);
+  if (target === item.id) resetDraft();
+  renderPanel(); renderScreen();
+};
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && visible && !$('#confirm').open) closePanel();
+});
+loadScenario(scenario);
+</script>
+</body>
+</html>

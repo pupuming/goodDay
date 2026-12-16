@@ -6,25 +6,6 @@ const navigation = require('../../utils/navigation')
 const { chooseEventPlace, destinationImage } = require('../../utils/places')
 
 const PENDING_INVITE_KEY = 'shiguang-pending-invite-event'
-function dateInputValue(timestamp) {
-  const value = new Date(timestamp)
-  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
-}
-
-function combineDateInput(value, endOfDay = false) {
-  return new Date(`${value}T${endOfDay ? '23:59:59' : '00:00:00'}`).getTime()
-}
-
-function localDateKey(value = new Date()) {
-  const month = String(value.getMonth() + 1).padStart(2, '0')
-  const day = String(value.getDate()).padStart(2, '0')
-  return `${value.getFullYear()}-${month}-${day}`
-}
-
-function timeLabel(timestamp) {
-  const value = new Date(timestamp)
-  return `${String(value.getHours()).padStart(2, '0')}:${String(value.getMinutes()).padStart(2, '0')}`
-}
 const HEART_POINTS = [
   [17, 84, .82], [32, 88, .9], [49, 86, .78], [66, 89, .88], [82, 84, .8],
   [23, 70, .76], [40, 73, .9], [58, 71, .8], [75, 70, .86],
@@ -99,15 +80,19 @@ Page({
     const pendingInviteEventId = wx.getStorageSync(PENDING_INVITE_KEY)
     if (pendingInviteEventId) {
       wx.removeStorageSync(PENDING_INVITE_KEY)
-      wx.setStorageSync('shiguang-entry-shown-date', localDateKey())
+      wx.setStorageSync('shiguang-entry-shown-date', date.businessDay())
       this.setData({ entryVisible: false })
-      this.openInviteOverlay(pendingInviteEventId)
+      if (store.getMemberEvent(pendingInviteEventId)) {
+        store.setActiveEventId(pendingInviteEventId)
+        if (this.data.event.id !== pendingInviteEventId) this.load()
+        this.openInviteOverlay(pendingInviteEventId, this.createReturnTab)
+        this.createReturnTab = ''
+      }
     }
-    const today = localDateKey()
+    const today = date.businessDay()
     if (this.data.hasEvent && !this.data.createModalOpen && !pendingInviteEventId && wx.getStorageSync('shiguang-entry-shown-date') !== today) {
       wx.setStorageSync('shiguang-entry-shown-date', today)
-      const now = new Date()
-      const todayLabel = `${now.getMonth() + 1}月${now.getDate()}日 · 星期${'日一二三四五六'[now.getDay()]}`
+      const todayLabel = date.businessDateLabel()
       this.setData({ entryVisible: true, todayLabel })
       this.syncTabBarCover()
       this.loadEntryMood(today)
@@ -131,7 +116,7 @@ Page({
     const event = events.find(item => item.id === store.getActiveEventId()) || events.filter(item => item.endAt > now).sort((left, right) => left.startAt - right.startAt)[0] || events.slice().sort((left, right) => right.endAt - left.endAt)[0]
     if (!event) {
       const state = store.getState()
-      this.setData({ hasEvent: false, entryVisible: false, statusEditorOpen: false, statusKeyboardHeight: 0, event: {}, userName: state?.user?.name || '朋友', monthLabel: `${new Date().getMonth() + 1}月` })
+      this.setData({ hasEvent: false, entryVisible: false, statusEditorOpen: false, statusKeyboardHeight: 0, event: {}, userName: state?.user?.name || '朋友', monthLabel: date.businessDateLabel().split('月')[0] + '月' })
       store.showAvatars?.(this, [])
       return
     }
@@ -150,7 +135,7 @@ Page({
       const statusOf = userId => memberStatuses.find(item => item.userId === userId)?.status?.trim() || ''
       const memberAvatars = store.getEventMembers(current).slice(0, store.MAX_EVENT_MEMBERS).map(item => ({ ...item, status: statusOf(item.id), isSelf: item.id === state.user.id }))
       const memberNames = memberAvatars.map(item => item.name).join('、')
-      const lastEvent = events.filter(item => item.id !== current.id && item.endAt <= Date.now() && item.memberIds.some(id => current.memberIds.includes(id))).sort((left, right) => right.endAt - left.endAt)[0]
+      const lastEvent = events.filter(item => item.id !== current.id && item.endAt <= Date.now() && item.memberIds.some(id => id !== state.user.id && current.memberIds.includes(id))).sort((left, right) => right.endAt - left.endAt)[0]
       const lastSeenLabel = lastEvent ? `上次相聚 · ${Math.max(0, Math.floor((Date.now() - lastEvent.endAt) / 86400000))}天前` : '新的故事，从这次开始'
       const prepItems = current.prepItems || []
       const prepCompleted = prepItems.filter(item => item.completed).length
@@ -161,8 +146,8 @@ Page({
         event: { ...current, moments: [] }, hasEvent: true, countdown, eventPhase, approachOffset, userName: state.user.name, memberAvatars, memberNames, groupPosition: `${groupIndex + 1} / ${events.length}`,
         eventDate: date.formatDate(current.startAt, { year: true }), eventPlace: current.stops?.[0]?.name || '地点待定',
         eventRange: `${date.formatDate(current.startAt, { year: true })} — ${date.formatDate(current.endAt, { year: true })}`, eventRoute: (current.stops || []).map(stop => stop.name).join(' · '),
-        eventBuddy: memberAvatars.slice(1).map(item => item.name).join('、') || '大家', lastSeenLabel, monthLabel: `${new Date().getMonth() + 1}月`, prepItems,
-        prepCompleted, prepTotal: prepItems.length, countdownProgress, dateStamp: timeLabel(Date.now()),
+        eventBuddy: memberAvatars.slice(1).map(item => item.name).join('、') || '大家', lastSeenLabel, monthLabel: date.businessDateLabel().split('月')[0] + '月', prepItems,
+        prepCompleted, prepTotal: prepItems.length, countdownProgress, dateStamp: date.businessTime(Date.now()),
         heroImage: current.coverImage || destinationImage(current), ownStatus, buddyStatus, currentUserId: state.user.id,
         anticipationHearts: anticipationHearts(current.anticipationCount, memberAvatars), heartOffset: this.data.heartOffset || 0
       })
@@ -173,7 +158,7 @@ Page({
     this.stopTimer()
     this.timer = setInterval(tick, 60000)
   },
-  loadEntryMood(today = localDateKey()) {
+  loadEntryMood(today = date.businessDay()) {
     const event = this.data.event
     const selectedEntryMood = event?.id ? store.getDailyMood(event.id, today)?.mood || '' : ''
     if (!event?.id || this.data.eventPhase !== 'before') {
@@ -192,16 +177,15 @@ Page({
       setTimeout(() => this.setData({ entryApproachOffset: targetOffset }), 80)
     }
   },
-  localDateKey() { return localDateKey() },
+  localDateKey() { return date.businessDay() },
   openTodayMood() {
-    const now = new Date()
-    const todayLabel = (now.getMonth() + 1) + '月' + now.getDate() + '日 · 星期' + '日一二三四五六'[now.getDay()]
+    const todayLabel = date.businessDateLabel()
     this.setData({ entryVisible: true, todayLabel })
     this.loadEntryMood()
     this.syncTabBarCover()
   },
   async removeEntryMood() {
-    if (!await store.removeDailyMood(this.data.event.id, localDateKey())) {
+    if (!await store.removeDailyMood(this.data.event.id, date.businessDay(), true)) {
       wx.showToast({ title: '心情移除失败', icon: 'none' })
       return
     }
@@ -209,12 +193,13 @@ Page({
   },
   async selectEntryMood(event) {
     const mood = event.currentTarget.dataset.mood
-    if (!this.data.event?.id || !await store.saveDailyMood(this.data.event.id, this.localDateKey(), mood)) {
+    if (!this.data.event?.id || !await store.saveDailyMood(this.data.event.id, this.localDateKey(), mood, true)) {
       wx.showToast({ title: '心情暂时没能保存，请再试一次', icon: 'none' })
       return
     }
     this.setData({ selectedEntryMood: mood })
     this.skipEntry()
+    this.load()
   },
   skipEntry() {
     this.setData({ entryVisible: false })
@@ -226,10 +211,11 @@ Page({
     this.createEvent(action.returnTab)
   },
   createEvent(returnTab) {
+    this.createEventId = ''
     this.createReturnTab = returnTab || ''
     const start = new Date(Date.now() + 86400000)
     const end = new Date(start.getTime() + 86400000)
-    this.setData({ createModalOpen: true, createKeyboardHeight: 0, createTitle: '', createStartDate: dateInputValue(start), createEndDate: dateInputValue(end), createDateError: '', createPlace: null })
+    this.setData({ createModalOpen: true, createKeyboardHeight: 0, createTitle: '', createStartDate: date.businessDay(start), createEndDate: date.businessDay(end), createDateError: '', createPlace: null })
     this.syncTabBarCover()
   },
   closeCreateModal() {
@@ -267,13 +253,13 @@ Page({
     if (!title) { wx.showToast({ title: '先给这场相聚起个名字', icon: 'none' }); return }
     if (!this.data.createStartDate || !this.data.createEndDate) { wx.showToast({ title: '请选择开始和结束日期', icon: 'none' }); return }
     if (this.data.createEndDate < this.data.createStartDate) { this.setData({ createDateError: '结束日期不能早于开始日期' }); return }
-    const startAt = combineDateInput(this.data.createStartDate)
-    const endAt = combineDateInput(this.data.createEndDate, true)
+    const startAt = date.businessDateTime(this.data.createStartDate, '00:00:00')
+    const endAt = date.businessDateTime(this.data.createEndDate, '23:59:59')
     if (!Number.isFinite(startAt) || !Number.isFinite(endAt) || endAt < startAt) { this.setData({ createDateError: '结束日期不能早于开始日期' }); return }
     this.setData({ creating: true })
     if (!store.getState() && !await store.refresh()) { this.setData({ creating: false }); return }
     const state = store.getState()
-    const eventId = `event-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+    const eventId = this.createEventId ||= `event-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
     const place = this.data.createPlace
     const stops = place ? [{ ...place, order: 0 }] : []
     const event = {
@@ -281,12 +267,18 @@ Page({
       stops, location: place,
       coverImage: destinationImage({ title, stops }), anticipationCount: 0, prepItems: [], memberStatuses: [{ userId: state.user.id, status: '今天也在期待', updatedAt: Date.now() }], createdAt: Date.now(), moments: []
     }
-    const saved = await store.upsertEvent(event, state.user.id)
+    const saved = await store.upsertEvent(event, state.user.id, true)
     if (!saved) { this.setData({ creating: false }); wx.showToast({ title: '事件保存失败，请重试', icon: 'none' }); return }
-    store.setActiveEventId(event.id)
     this.setData({ creating: false, createModalOpen: false, createKeyboardHeight: 0 })
+    if (saved.refreshRequired && !saved.state) {
+      wx.setStorageSync(PENDING_INVITE_KEY, event.id)
+      this.syncTabBarCover()
+      return
+    }
+    store.setActiveEventId(event.id)
     this.load()
     this.openInviteOverlay(event.id, this.createReturnTab)
+    this.syncTabBarCover()
     this.createReturnTab = ''
   },
   async openInviteOverlay(eventId, returnTab = '') {
@@ -319,7 +311,7 @@ Page({
     if (returnTab) wx.switchTab({ url: returnTab })
   },
   copyInvite() {
-    if (this.data.inviteFull || !this.data.shareCode) return
+    if (this.data.inviteFull || !this.data.shareCode || this.data.inviteEvent.endAt <= Date.now()) return
     wx.setClipboardData({ data: this.data.shareCode, success: () => wx.showToast({ title: '邀请码已复制', icon: 'success' }) })
   },
   enterInvite() {

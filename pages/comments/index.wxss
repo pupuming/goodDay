@@ -1,4 +1,0 @@
-@import "../../utils/comment-panel.wxss";
-.comments-page { min-height: 100vh; box-sizing: border-box; background: var(--color-card); }
-.comments-page .discussion { max-height: none; }
-.comments-page .discussion-list { height: 62vh; }

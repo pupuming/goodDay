@@ -1,5 +1,5 @@
 {
   "navigationBarTitleText": "时间线",
-  "usingComponents": {},
+  "usingComponents": { "moment-comments": "/components/moment-comments/index" },
   "enablePullDownRefresh": true
 }

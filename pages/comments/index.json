@@ -1,5 +1,4 @@
 {
-  "navigationBarTitleText": "动态回应",
-  "usingComponents": {},
-  "enablePullDownRefresh": true
+  "navigationBarTitleText": "动态评论",
+  "usingComponents": {}
 }

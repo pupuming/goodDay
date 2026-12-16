@@ -1,6 +1,7 @@
 const cloud = require('wx-server-sdk')
 const crypto = require('crypto')
 const { publicProfile, profileAction } = require('./profile')
+const { cleanup } = require('./cleanup')
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const db = cloud.database()
 const hash = value => crypto.createHash('sha256').update(value).digest('hex')
@@ -84,6 +85,28 @@ function asItem(row) {
   const { _id, ...fields } = row
   return { ...fields, id: _id }
 }
+function authorFor(event, members, nameOf) {
+  const removedNames = new Map(members.filter(member => member.status === 'removed')
+    .map(member => [member.userId, member.historyName]))
+  return row => {
+    const authorRemoved = !event.memberIds.includes(row.authorId)
+    return {
+      authorRemoved,
+      authorName: authorRemoved
+        ? row.authorNameAtCreation || removedNames.get(row.authorId) || label(row.authorId)
+        : nameOf(row.authorId)
+    }
+  }
+}
+
+function publicComments(thread, displayAuthor) {
+  const referenced = new Set(thread.filter(comment => !comment.deletedAt)
+    .flatMap(comment => [comment.parentId, comment.replyToId]).filter(Boolean))
+  return thread.filter(comment => !comment.deletedAt || referenced.has(comment._id)).map(comment => comment.deletedAt
+    ? { id: comment._id, deletedAt: comment.deletedAt, createdAt: comment.createdAt, parentId: comment.parentId || '', text: '', authorName: '已删除的评论' }
+    : { ...asItem(comment), ...displayAuthor(comment) })
+}
+
 async function snapshot(uid) {
   const [mine, links] = await Promise.all([
     rows('event_members', { userId: uid, status: 'active' }),
@@ -148,10 +171,11 @@ async function snapshot(uid) {
     event.location = event.stops[0] || null
     event.prepItems = prepFor(event.id).map(asItem)
     event.memberStatuses = statusFor(event.id).map(m => ({ userId: m.userId, status: m.statusText.trim(), memberColor: colorByUser[m.userId] }))
+    const displayAuthor = authorFor(event, members.filter(member => member.eventId === event.id), nameOf)
     event.moments = momentsFor(event.id).map(row => ({
-      ...asItem(row), authorName: nameOf(row.authorId),
+      ...asItem(row), ...displayAuthor(row),
       likedBy: likesFor(row._id).map(like => like.userId),
-      comments: commentsFor(row._id).map(c => ({ ...asItem(c), authorName: nameOf(c.authorId) }))
+      comments: publicComments(commentsFor(row._id), displayAuthor)
     }))
   }
   return { user, companions: [...companions.values()], events: events.sort((a,b) => b.createdAt - a.createdAt),
@@ -173,10 +197,37 @@ async function memberEvent(tx, eventId, uid) {
   check(event && !event.deletedAt && event.memberIds.includes(uid))
   return event
 }
-async function saveEvent(tx, uid, input, now) {
+async function readCommentThread(uid, eventId, momentId) {
+  const event = await memberEvent(db, eventId, uid)
+  const moment = await read(db, 'moments', momentId)
+  check(moment && !moment.deletedAt && moment.eventId === eventId, '这条动态已无法查看')
+  const [thread, members, profiles] = await Promise.all([
+    rows('moment_comments', { eventId, momentId }),
+    rows('event_members', { eventId }),
+    memberProfiles(event.memberIds)
+  ])
+  const missingNames = event.memberIds.filter(id => id !== uid && !profiles.get(id)?.displayName)
+  const aliases = await Promise.all(missingNames.map(id => read(db, 'companion_links', key(uid, id))))
+  const aliasNames = new Map(missingNames.map((id, index) => [id, aliases[index]?.nickname]))
+  // A member can be removed or the moment deleted while the thread is being read.
+  const currentEvent = await memberEvent(db, eventId, uid)
+  const currentMoment = await read(db, 'moments', momentId)
+  check(currentMoment && !currentMoment.deletedAt, '这条动态已无法查看')
+  check(currentEvent.memberIds.length === event.memberIds.length &&
+    currentEvent.memberIds.every(id => event.memberIds.includes(id)), '相聚成员已变化，请重试')
+  const displayAuthor = authorFor(currentEvent, members, id => profiles.get(id)?.displayName || aliasNames.get(id) || label(id))
+  return {
+    eventId, momentId,
+    anticipationCount: Math.max(0, Math.min(100, Number(currentEvent.anticipationCount) || 0)),
+    comments: publicComments(thread.sort((left, right) => left.createdAt - right.createdAt), displayAuthor)
+  }
+}
+
+async function saveEvent(tx, uid, input, now, creatingOnly) {
   const id = validId(input.id)
   const current = await read(tx, 'events', id)
-  check(!current || (current.creatorId === uid && !current.deletedAt))
+  check(!current || (current.creatorId === uid && (creatingOnly || !current.deletedAt)))
+  if (current && creatingOnly) return { eventId: id }
   const { startAt, endAt, stops = [] } = input
   check(Number.isSafeInteger(startAt) && Number.isSafeInteger(endAt) && startAt <= endAt && Math.abs(startAt) < 8640000000000000 && Math.abs(endAt) < 8640000000000000)
   check(Array.isArray(stops) && stops.length <= 30, '最多保存 30 个地点')
@@ -215,6 +266,7 @@ async function join(tx, uid, code, now) {
   const event = await read(tx, 'events', eventId)
   check(event && !event.deletedAt, '活动已结束或移除')
   if (event.memberIds.includes(uid)) return { eventId }
+  check(now < event.endAt, '相聚已结束，无法加入')
   if (invite.version !== event.inviteVersion) {
     const member = await read(tx, 'event_members', key(eventId, uid))
     check(false, member?.status === 'removed' ? '你已被移除，请联系创建者重新邀请' : '邀请已失效，请向创建者索取新邀请')
@@ -236,7 +288,7 @@ async function mutate(tx, uid, request, legacyPhotos) {
   const { action, args } = request
   const [eventId, id, third, fourth, fifth] = args
   const now = Date.now()
-  if (action === 'upsertEvent') return saveEvent(tx, uid, eventId, now)
+  if (action === 'upsertEvent') return saveEvent(tx, uid, eventId, now, id === true)
   if (action === 'join') return join(tx, uid, eventId, now)
   if (action === 'saveCompanion' || action === 'removeCompanion') {
     const peerId = eventId ? validId(eventId) : 'contact-' + randomId()
@@ -251,15 +303,18 @@ async function mutate(tx, uid, request, legacyPhotos) {
   const owner = event.creatorId === uid
   if (action === 'invite') {
     check(owner && event.memberIds.length < 8)
+    check(now < event.endAt, '相聚已结束，无法邀请新成员')
     const code = randomId()
+    const expiresAt = Math.min(now + 86400000, event.endAt)
     await put(tx, 'invites', hash(code), { eventId, tokenHash: hash(code), creatorId: uid,
-      expiresAt: now + 86400000, usesRemaining: 8 - event.memberIds.length, version: event.inviteVersion, createdAt: now })
-    return { code, version: event.inviteVersion, expiresAt: now + 86400000 }
+      expiresAt, usesRemaining: 8 - event.memberIds.length, version: event.inviteVersion, createdAt: now })
+    return { code, version: event.inviteVersion, expiresAt }
   }
   if (action === 'removeEventMember') {
     check(owner && id !== uid && event.memberIds.includes(id))
     await change(tx, 'events', eventId, { memberIds: event.memberIds.filter(user => user !== id), inviteVersion: event.inviteVersion + 1 })
-    await change(tx, 'event_members', key(eventId, id), { status: 'removed' })
+    const profile = await read(tx, 'users', id)
+    await change(tx, 'event_members', key(eventId, id), { status: 'removed', historyName: profile?.displayName || label(id) })
   } else if (action === 'deleteEvent') {
     check(owner)
     await change(tx, 'events', eventId, { deletedAt: now })
@@ -277,13 +332,15 @@ async function mutate(tx, uid, request, legacyPhotos) {
     await change(tx, 'events', eventId, { anticipationCount: Math.min(100, event.anticipationCount + 1) })
   } else if (action === 'saveDailyMood' || action === 'removeDailyMood') {
     check(typeof id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(id))
-    const moodId = key(uid, eventId, id)
+    const useBusinessDate = action === 'saveDailyMood' ? fourth === true : third === true
+    const day = useBusinessDate ? dateKey(now) : id
+    const moodId = key(uid, eventId, day)
     if (action === 'removeDailyMood') await tx.collection('daily_moods').doc(moodId).remove()
     else {
       check(['开心','期待','着急','忙碌'].includes(third))
       const previous = await read(tx, 'daily_moods', moodId)
-      await put(tx, 'daily_moods', moodId, { eventId, userId: uid, date: id, mood: third, updatedAt: now })
-      if (!previous) await awardAnticipation(tx, event, uid, 'mood', id, now)
+      await put(tx, 'daily_moods', moodId, { eventId, userId: uid, date: day, mood: third, updatedAt: now })
+      if (!previous) await awardAnticipation(tx, event, uid, 'mood', day, now)
     }
   } else if (['savePreparation','deletePreparation','togglePreparation'].includes(action)) {
     if (id) {
@@ -297,8 +354,13 @@ async function mutate(tx, uid, request, legacyPhotos) {
     }
   } else if (action === 'upload') {
     check(typeof id === 'string' && id.length < 850000 && /^(\/9j\/|iVBORw0KGgo)[A-Za-z0-9+/=]+$/.test(id), '请选择较小的 JPG 或 PNG 照片')
-    const file = randomId()
-    await put(tx, 'moment_media', file, { eventId, ownerId: uid, createdAt: now, securityVersion: 1, content: id })
+    const file = third ? key(uid, eventId, validId(third), hash(id)) : randomId()
+    const previous = await read(tx, 'moment_media', file)
+    if (!previous) {
+      await put(tx, 'moment_media', file, { eventId, ownerId: uid, createdAt: now, securityVersion: 1, content: id })
+    } else {
+      check(previous.content === id, '照片已变更，请重新选择')
+    }
     return { file }
   } else if (action === 'photo') {
     const photo = await read(tx, 'moment_media', id)
@@ -308,17 +370,21 @@ async function mutate(tx, uid, request, legacyPhotos) {
     return { content: photo.content }
   } else {
     const creating = action === 'addMoment'
-    const momentId = creating ? randomId() : validId(id)
-    const moment = creating ? null : await read(tx, 'moments', momentId)
-    check(creating || (moment && !moment.deletedAt && moment.eventId === eventId))
+    const momentId = creating ? (id.id ? key(eventId, uid, validId(id.id)) : randomId()) : validId(id)
+    const moment = await read(tx, 'moments', momentId)
+    if (creating && moment) return { momentId, phaseAtCreation: moment.phaseAtCreation }
+    check(creating || (moment && moment.eventId === eventId && (!moment.deletedAt || (action === 'deleteMoment' && moment.authorId === uid))))
     if (creating || action === 'updateMoment') {
       check(creating || moment.authorId === uid)
       const input = creating ? id : third
-      const { images = [], stopId = '' } = input
+      const { images = [] } = input
+      const keepLocation = !creating && (input.stopId === undefined || input.stopId === moment.stopId)
+      const stopId = keepLocation ? moment.stopId || '' : input.stopId || ''
+      const stop = !keepLocation && stopId ? await read(tx, 'event_stops', stopId) : null
+      check(keepLocation || !stopId || (stop?.eventId === eventId && event.stopIds.includes(stopId)), '地点已变更，请重新选择')
       check(Array.isArray(images) && images.length <= 9 && new Set(images).size === images.length)
       const content = text(input.text, 500, true)
       check(content || images.length)
-      check(!stopId || event.stopIds.includes(stopId) || moment?.stopId === stopId)
       for (const [sortOrder, file] of images.entries()) {
         const media = await read(tx, 'moment_media', file)
         check(media && media.ownerId === uid && media.eventId === eventId && (!media.momentId || media.momentId === momentId))
@@ -326,46 +392,67 @@ async function mutate(tx, uid, request, legacyPhotos) {
         await change(tx, 'moment_media', file, { momentId, sortOrder, securityVersion: 1 })
       }
       const fields = { eventId, authorId: uid, text: content, images, stopId,
-        locationName: text(input.locationName || '', 200, true), mood: text(input.mood || '', 32, true), updatedAt: now }
+        locationName: keepLocation ? moment.locationName || '' : stop?.name || '', mood: text(input.mood || '', 32, true), updatedAt: now }
       if (creating) {
         const phaseAtCreation = now < event.startAt ? 'before' : now < event.endAt ? 'during' : 'after'
-        await put(tx, 'moments', momentId, { ...fields, createdAt: now, phaseAtCreation })
+        const profile = await read(tx, 'users', uid)
+        await put(tx, 'moments', momentId, { ...fields, authorNameAtCreation: profile?.displayName || label(uid), createdAt: now, phaseAtCreation })
         await awardAnticipation(tx, event, uid, 'moment', momentId, now)
-      } else await change(tx, 'moments', momentId, fields)
+        return { momentId, phaseAtCreation }
+      }
+      await change(tx, 'moments', momentId, fields)
+      for (const file of moment.images || []) {
+        if (!images.includes(file)) {
+          const media = await read(tx, 'moment_media', file)
+          if (media?.momentId === momentId) await tx.collection('moment_media').doc(file).remove()
+        }
+      }
+      return { momentId, phaseAtCreation: moment.phaseAtCreation }
     } else if (action === 'deleteMoment') {
       check(moment.authorId === uid)
-      await change(tx, 'moments', momentId, { deletedAt: now })
-    } else if (action === 'toggleMomentLike') {
+      if (!moment.deletedAt) await change(tx, 'moments', momentId, { deletedAt: now })
+    } else if (action === 'toggleMomentLike' || action === 'setMomentLike') {
       const likeId = key(momentId, uid)
-      if (await read(tx, 'moment_likes', likeId)) await tx.collection('moment_likes').doc(likeId).remove()
-      else {
+      const previous = await read(tx, 'moment_likes', likeId)
+      check(action === 'toggleMomentLike' || typeof third === 'boolean')
+      const liked = action === 'toggleMomentLike' ? !previous : third
+      if (!liked && previous) await tx.collection('moment_likes').doc(likeId).remove()
+      if (liked && !previous) {
         await put(tx, 'moment_likes', likeId, { eventId, momentId, userId: uid, createdAt: now })
         await awardAnticipation(tx, event, uid, 'like', momentId, now)
       }
     } else if (action === 'setCommentLike') {
       const comment = await read(tx, 'moment_comments', third)
-      check(comment && comment.eventId === eventId && comment.momentId === momentId && typeof fourth === 'boolean')
+      check(comment && !comment.deletedAt && comment.eventId === eventId && comment.momentId === momentId && typeof fourth === 'boolean')
       const likedBy = new Set(comment.likedBy || [])
       if (fourth) likedBy.add(uid)
       else likedBy.delete(uid)
       await change(tx, 'moment_comments', third, { likedBy: [...likedBy] })
     } else if (action === 'addMomentComment') {
-      const commentId = randomId()
-      const fields = { eventId, momentId, authorId: uid, text: text(fourth, 500), createdAt: now }
+      const token = args[5]
+      const commentId = token ? key(eventId, momentId, uid, validId(token)) : randomId()
+      if (token && await read(tx, 'moment_comments', commentId)) return { commentId }
+      const profile = await read(tx, 'users', uid)
+      const fields = { eventId, momentId, authorId: uid, authorNameAtCreation: profile?.displayName || label(uid), text: text(fourth, 500), createdAt: now }
       if (fifth) {
         const target = await read(tx, 'moment_comments', fifth)
-        check(target && target.eventId === eventId && target.momentId === momentId, '原评论已无法回复')
+        check(target && !target.deletedAt && target.eventId === eventId && target.momentId === momentId, '原评论已无法回复')
         fields.parentId = target.parentId || target._id
         fields.replyToId = target._id
       }
       await put(tx, 'moment_comments', commentId, fields)
       await awardAnticipation(tx, event, uid, 'comment', commentId, now)
+      return { commentId }
     } else {
       check(action === 'updateMomentComment' || action === 'deleteMomentComment')
       const comment = await read(tx, 'moment_comments', third)
-      check(comment && comment.momentId === momentId && comment.authorId === uid)
-      if (action === 'deleteMomentComment') await tx.collection('moment_comments').doc(third).remove()
-      else await change(tx, 'moment_comments', third, { text: text(fifth, 500), updatedAt: now })
+      check(comment && comment.eventId === eventId && comment.momentId === momentId && comment.authorId === uid)
+      if (action === 'deleteMomentComment') {
+        if (!comment.deletedAt) await change(tx, 'moment_comments', third, { deletedAt: now, text: '', likedBy: [], authorNameAtCreation: '' })
+      } else {
+        check(!comment.deletedAt)
+        await change(tx, 'moment_comments', third, { text: text(fifth, 500), updatedAt: now })
+      }
     }
   }
   return {}
@@ -468,9 +555,39 @@ async function moderate(request, uid, openid) {
   return legacyPhotos
 }
 
+async function existingCreation(request, uid) {
+  const { action, args } = request
+  if (action === 'upsertEvent' && args[1] === true) {
+    const event = await read(db, 'events', args[0].id)
+    if (event?.creatorId === uid) return { eventId: event._id }
+  }
+  if (action === 'upload' && args[2]) {
+    const eventId = args[0]
+    await memberEvent(db, eventId, uid)
+    if (typeof args[1] !== 'string' || args[1].length >= 850000) return null
+    const file = key(uid, eventId, validId(args[2]), hash(args[1]))
+    if (await read(db, 'moment_media', file)) return { file }
+  }
+  if (action === 'addMoment' && args[1]?.id) {
+    await memberEvent(db, args[0], uid)
+    const moment = await read(db, 'moments', key(args[0], uid, validId(args[1].id)))
+    if (moment) return { momentId: moment._id, phaseAtCreation: moment.phaseAtCreation }
+  }
+  if (action === 'addMomentComment' && args[5]) {
+    await memberEvent(db, args[0], uid)
+    const comment = await read(db, 'moment_comments', key(args[0], args[1], uid, validId(args[5])))
+    if (comment) return { commentId: comment._id }
+  }
+  return null
+}
+
 exports.main = async request => {
   const { APPID, OPENID } = cloud.getWXContext()
   try {
+    if (!OPENID && request.Type === 'Timer' && request.TriggerName === 'shiguangCleanup') {
+      await cleanup(db, Date.now(), read)
+      return { ok: true }
+    }
     check(APPID === 'wx3010a5fbe5e2a213' && OPENID, '请重新登录微信')
     const uid = hash(APPID + ':' + OPENID)
     check(Array.isArray(request.args))
@@ -487,20 +604,27 @@ exports.main = async request => {
       check(user?.avatarContent && user.avatarVersion === version, '头像已更新，请刷新')
       return { ok: true, content: user.avatarContent, version: user.avatarVersion, id: userId }
     }
+    if (request.action === 'commentThread') {
+      const [eventId, momentId] = request.args
+      return { ok: true, actorId: uid, thread: await readCommentThread(uid, eventId, momentId) }
+    }
     if (request.action === 'saveProfile') {
       const result = await profileAction({ db, uid, openid: OPENID, args: request.args,
         check, securityCheck, checkImage, randomId })
       return { ok: true, ...result }
     }
-    const legacyPhotos = await moderate(request, uid, OPENID)
-    const result = request.action === 'snapshot' ? {} : await db.runTransaction(tx => mutate(tx, uid, request, legacyPhotos))
+    let result = await existingCreation(request, uid)
+    if (!result) {
+      const legacyPhotos = await moderate(request, uid, OPENID)
+      result = request.action === 'snapshot' ? {} : await db.runTransaction(tx => mutate(tx, uid, request, legacyPhotos))
+    }
     if (['invite', 'upload', 'photo'].includes(request.action)) return { ok: true, ...result }
     try {
-      return { ok: true, ...result, state: await snapshot(uid) }
+      return { ok: true, ...result, actorId: uid, state: await snapshot(uid) }
     } catch (error) {
       if (request.action === 'snapshot') throw error
       console.error('refresh', error.message)
-      return { ok: true, ...result, refreshRequired: true }
+      return { ok: true, ...result, actorId: uid, refreshRequired: true }
     }
   } catch (error) {
     if (!error.publicMessage) console.error(request.action, error.message)

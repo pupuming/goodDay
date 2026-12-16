@@ -1,5 +1,5 @@
 {
   "navigationBarTitleText": "动态",
-  "usingComponents": {},
+  "usingComponents": { "moment-comments": "/components/moment-comments/index" },
   "enablePullDownRefresh": true
 }

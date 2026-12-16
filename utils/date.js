@@ -1,3 +1,24 @@
+const BUSINESS_OFFSET = 8 * 60 * 60 * 1000
+
+function businessDay(timestamp = Date.now()) {
+  const value = new Date(Number(timestamp) + BUSINESS_OFFSET)
+  return Number.isFinite(value.getTime()) ? value.toISOString().slice(0, 10) : ''
+}
+
+function businessDateLabel(timestamp = Date.now()) {
+  const value = new Date(Number(timestamp) + BUSINESS_OFFSET)
+  return (value.getUTCMonth() + 1) + '月' + value.getUTCDate() + '日 · 星期' + '日一二三四五六'[value.getUTCDay()]
+}
+
+function businessDateTime(day, time) {
+  return Date.parse(day + 'T' + time + '+08:00')
+}
+
+function businessTime(timestamp) {
+  const value = new Date(Number(timestamp) + BUSINESS_OFFSET)
+  return Number.isFinite(value.getTime()) ? value.toISOString().slice(11, 16) : ''
+}
+
 function phaseFor(event, now = Date.now()) {
   if (now < event.startAt) return 'before'
   if (now < event.endAt) return 'during'
@@ -17,13 +38,13 @@ function countdown(timestamp, now = Date.now()) {
 }
 
 function formatDate(timestamp, options = {}) {
-  const date = new Date(timestamp)
-  const month = date.getMonth() + 1
-  const day = date.getDate()
-  const hour = String(date.getHours()).padStart(2, '0')
-  const minute = String(date.getMinutes()).padStart(2, '0')
+  const date = new Date(timestamp + BUSINESS_OFFSET)
+  const month = date.getUTCMonth() + 1
+  const day = date.getUTCDate()
+  const hour = String(date.getUTCHours()).padStart(2, '0')
+  const minute = String(date.getUTCMinutes()).padStart(2, '0')
   if (options.time) return `${month}月${day}日 ${hour}:${minute}`
-  if (options.year) return `${date.getFullYear()}年${month}月${day}日`
+  if (options.year) return `${date.getUTCFullYear()}年${month}月${day}日`
   return `${month}月${day}日`
 }
 
@@ -31,4 +52,4 @@ function durationLabel(startAt, endAt) {
   return `${formatDate(startAt)} — ${formatDate(endAt)}`
 }
 
-module.exports = { phaseFor, countdown, formatDate, durationLabel }
+module.exports = { businessDay, businessDateLabel, businessDateTime, businessTime, phaseFor, countdown, formatDate, durationLabel }

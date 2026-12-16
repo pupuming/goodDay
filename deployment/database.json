@@ -58,7 +58,8 @@
         "inviteVersion",
         "createdAt",
         "updatedAt",
-        "deletedAt"
+        "deletedAt",
+        "purgedAt"
       ],
       "indexes": [
         {
@@ -82,7 +83,8 @@
         "statusText",
         "memberColor",
         "joinedAt",
-        "updatedAt"
+        "updatedAt",
+        "historyName"
       ],
       "indexes": [
         {
@@ -163,7 +165,9 @@
         "locationName",
         "createdAt",
         "updatedAt",
-        "deletedAt"
+        "deletedAt",
+        "authorNameAtCreation",
+        "purgedAt"
       ],
       "indexes": [
         {
@@ -210,7 +214,9 @@
         "replyToId",
         "likedBy",
         "createdAt",
-        "updatedAt"
+        "updatedAt",
+        "authorNameAtCreation",
+        "deletedAt"
       ],
       "indexes": [
         {

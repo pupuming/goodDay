@@ -69,7 +69,7 @@ function memberAvatar(id) {
   return state?.user && id === state.user.id ? { user: state.user } : memberAvatars.get(id)
 }
 
-async function showAvatars(page, ids) {
+async function showAvatars(page, ids, isVisible = () => getCurrentPages().slice(-1)[0] === page) {
   const viewerId = state?.user?.id
   const keys = new Map()
   const jobs = []
@@ -94,7 +94,7 @@ async function showAvatars(page, ids) {
       const src = await requestAvatar(user, eventId)
       const key = keys.get(id)
       if (state?.user?.id === viewerId && avatarKey(memberAvatar(id)?.user) === key &&
-          page.profileAvatarKeys.get(id) === key && getCurrentPages().slice(-1)[0] === page &&
+          page.profileAvatarKeys.get(id) === key && isVisible() &&
           page.data.profileAvatars?.['u' + id] !== src) {
         page.setData({ ['profileAvatars.u' + id]: src })
       }
@@ -133,6 +133,7 @@ let active = new Set()
 let galleries = []
 
 function accept(next) {
+  const firstSnapshot = !state?.user && Boolean(next.user)
   active = new Set()
   galleries = []
   memberAvatars = new Map()
@@ -155,6 +156,17 @@ function accept(next) {
     files.delete(id)
     photoIds.delete(path)
     try { wx.getFileSystemManager().unlinkSync(path) } catch (error) { /* 已由微信清理 */ }
+  }
+  if (firstSnapshot) {
+    try {
+      const fs = wx.getFileSystemManager()
+      for (const name of fs.readdirSync(wx.env.USER_DATA_PATH)) {
+        const match = /^sg-([a-f0-9]{32})\.(jpg|png)$/.exec(name)
+        if (!match) continue
+        // New sessions reauthorize every photo before reading it from the server.
+        try { fs.unlinkSync(wx.env.USER_DATA_PATH + '/' + name) } catch (_) {}
+      }
+    } catch (_) { /* 文件系统可能不可用 */ }
   }
   if (state?.user?.id !== next.user?.id) avatarCache.clear()
   for (const [id, { key }] of avatarCache) {
@@ -221,21 +233,58 @@ function refresh() {
   return loading
 }
 
+const commentWrites = new Set(['addMomentComment', 'updateMomentComment', 'deleteMomentComment', 'setCommentLike'])
+
+async function recoverCommentThread(eventId, momentId) {
+  const viewerId = state?.user?.id
+  const event = state?.events.find(item => item.id === eventId)
+  const moment = event?.moments.find(item => item.id === momentId)
+  if (!viewerId || !moment) return false
+  const { actorId, thread } = await call('commentThread', eventId, momentId)
+  if (actorId !== viewerId || thread?.eventId !== eventId || thread.momentId !== momentId) return false
+  moment.comments = thread.comments
+  event.anticipationCount = thread.anticipationCount
+  return true
+}
+
 function write(action, ...args) {
   return queue(async () => {
+    let result
+    const actor = state?.user?.id
+    const validActor = id => !actor || !id || actor === id
     try {
-      const result = await call(action, ...args)
-      if (result.refreshRequired) result.state = (await call('snapshot')).state
-      if (result.state) accept(result.state)
-      return result
+      result = await call(action, ...args)
+      if (!validActor(result.actorId || result.state?.user?.id)) {
+        accept({ events: [] })
+        state = null
+        throw new Error('账号已变更，请重启')
+      }
     } catch (error) {
       if (action !== 'deleteEvent') wx.showToast({ title: error.message || '云端保存失败，请重试', icon: 'none' })
       return false
     }
+
+    if (result.refreshRequired) {
+      if (commentWrites.has(action)) {
+        try {
+          if (await recoverCommentThread(args[0], args[1])) return { ...result, refreshRequired: false }
+        } catch (_) { /* 再尝试同步相聚快照 */ }
+      }
+      try {
+        const next = (await call('snapshot')).state
+        if (!validActor(next.user.id)) throw new Error('账号已变更，请重启')
+        result.state = next
+      } catch (error) {
+        wx.showToast({ title: '已保存，列表待同步，请下拉刷新', icon: 'none' })
+        return result
+      }
+    }
+    if (result.state) accept(result.state)
+    return result
   })
 }
 
-async function upload(eventId, path) {
+async function upload(eventId, path, requestId) {
   if (photoIds.has(path)) return photoIds.get(path)
   const fs = wx.getFileSystemManager()
   const readImage = filePath => new Promise((resolve, reject) => {
@@ -250,7 +299,7 @@ async function upload(eventId, path) {
     content = await readImage(compressed.tempFilePath)
   }
   if (content.length >= 850000 || !/^(\/9j\/|iVBORw0KGgo)/.test(content)) throw new Error('请选择较小的 JPG 或 PNG 照片')
-  return (await call('upload', eventId, content)).file
+  return (await call('upload', eventId, content, requestId)).file
 }
 
 // 卡片冷启动时先完成微信账号建档，加入与状态回读在一次云函数调用中完成。

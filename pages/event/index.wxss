@@ -11,7 +11,7 @@
 .tabbar-spacer { height: 100rpx; }
 .dark-theme { background: var(--color-page); color: var(--color-text); }.dark-theme .more-button,.dark-theme .composer { border-color: var(--color-border); background: var(--color-card); color: var(--color-text); }.dark-theme .phase-tabs { border-color: var(--color-border); }.dark-theme .phase-tab.active { color: var(--color-text); }.dark-theme .timeline-title,.dark-theme .post-copy,.dark-theme .heart-action,.dark-theme .copy-author { color: var(--color-text); }.dark-theme .feed-post { border-color: var(--color-border); }.dark-theme .post-avatar { border-color: var(--color-border); }.dark-theme .mood-tag,.dark-theme .mood-option { background: var(--color-surface); color: var(--color-secondary); }.dark-theme .mood-option.chosen { background: var(--color-brand-soft); color: var(--color-brand); }.dark-theme .comment-action,.dark-theme .comment-preview,.dark-theme .time,.dark-theme .post-location,.dark-theme .privacy-label,.dark-theme .list-link,.dark-theme .empty-copy { color: var(--color-secondary); }.dark-theme .record-button { background: var(--color-surface); color: var(--color-secondary); }
 
-.event-fab { position: fixed; z-index: 7; right: 36rpx; bottom: calc(40rpx + env(safe-area-inset-bottom)); width: 100rpx; height: 100rpx; margin: 0; padding: 0; border-radius: 50%; background: linear-gradient(140deg, #833AB4, #D83B68, #F77737, #FCAF45); color: var(--color-inverse); font-size: 58rpx; line-height: 96rpx; }
+.event-fab { position: fixed; z-index: 7; right: 36rpx; bottom: calc(40rpx + env(safe-area-inset-bottom)); display: flex; width: 100rpx !important; min-width: 100rpx !important; max-width: 100rpx !important; height: 100rpx !important; flex: 0 0 100rpx; align-items: center; justify-content: center; margin: 0; padding: 0; box-sizing: border-box; overflow: hidden; border-radius: 50%; background: linear-gradient(140deg, #833AB4, #D83B68, #F77737, #FCAF45); color: var(--color-inverse); font-size: 58rpx; line-height: 1; }
 .event-fab::after { border: 0; }
 .timeline-delete { padding: 12rpx 4rpx; color: var(--color-danger); font-size: 23rpx; }
 .dark-theme .timeline-delete { color: var(--color-danger); }
@@ -33,3 +33,35 @@
 .dark-theme .heart-action.liked { color: var(--color-brand); }
 .prep-check.is-completed { color: var(--color-success); }
 .dark-theme .prep-completed { color: var(--color-success); }
+
+/* 动态卡片在总览、所属相聚和见面页保持同一结构。 */
+.event-page .post-header,
+.during-page .post-header { padding: 24rpx 0 20rpx; }
+.event-page .post-avatar,
+.during-page .post-avatar { width: 68rpx; height: 68rpx; flex: none; }
+.event-page .post-author,
+.during-page .post-author { min-width: 0; flex: 1; font-size: 21rpx; }
+.event-page .author-name,
+.during-page .author-name { display: block; font-size: 23rpx; font-weight: 700; }
+.event-page .post-meta,
+.during-page .post-meta { display: block; overflow: hidden; margin-top: 6rpx; color: var(--color-secondary); font-size: 18rpx; text-overflow: ellipsis; white-space: nowrap; }
+.event-page .post-menu,
+.during-page .post-menu { min-width: 48rpx; color: var(--color-text); font-size: 36rpx; line-height: 60rpx; letter-spacing: 2rpx; text-align: right; }
+.event-page .post-gallery,
+.during-page .post-gallery { position: relative; width: 100%; height: 522rpx; background: var(--color-surface); }
+.event-page .post-swiper,
+.during-page .post-swiper,
+.event-page .post-photo,
+.during-page .post-photo { display: block; width: 100%; height: 100%; }
+.event-page .carousel-dots,
+.during-page .carousel-dots { position: absolute; right: 0; bottom: 16rpx; left: 0; display: flex; justify-content: center; gap: 8rpx; pointer-events: none; }
+.event-page .carousel-dot,
+.during-page .carousel-dot { width: 10rpx; height: 10rpx; border-radius: 50%; background: rgba(255,255,255,.62); }
+.event-page .carousel-dot.current,
+.during-page .carousel-dot.current { background: var(--color-card); }
+.event-page .post-caption,
+.during-page .post-caption { padding: 5rpx 0 0; color: var(--color-text); font-size: 21rpx; line-height: 1.65; overflow-wrap: anywhere; }
+.event-page .caption-author,
+.during-page .caption-author { margin-right: 18rpx; font-weight: 700; }
+.event-page .caption-text,
+.during-page .caption-text { white-space: pre-wrap; }

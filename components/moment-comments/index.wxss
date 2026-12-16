@@ -1,4 +1,6 @@
-.discussion { display: flex; flex-direction: column; width: 100%; max-height: 85vh; color: var(--color-text); background: var(--color-card); border-radius: 28rpx 28rpx 0 0; padding-bottom: env(safe-area-inset-bottom); overflow: hidden; }
+@import "../../utils/theme.wxss";
+
+.discussion { display: flex; flex-direction: column; width: 100%; color: var(--color-text); background: var(--color-card); border-radius: 28rpx 28rpx 0 0; overflow: hidden; }
 .discussion-head, .discussion-compose { display: flex; align-items: center; gap: 16rpx; padding: 22rpx 28rpx; }
 .discussion-head { justify-content: space-between; border-bottom: 1rpx solid var(--color-divider); }
 .discussion-title, .discussion-context { display: block; }
@@ -6,7 +8,6 @@
 .discussion-context, .discussion-meta, .discussion-target, .discussion-empty { color: var(--color-secondary); font-size: 22rpx; }
 .discussion-head button, .discussion-compose button { margin: 0; padding: 0 16rpx; color: var(--color-text); background: transparent; font-size: 27rpx; }
 .discussion button::after { border: 0; }
-.discussion-list { height: 43vh; }
 .discussion-row { display: flex; gap: 14rpx; padding: 22rpx 26rpx; align-items: flex-start; }
 .discussion-reply { margin-left: 54rpx; }
 .discussion-avatar { flex: none; width: 54rpx; height: 54rpx; border-radius: 50%; text-align: center; line-height: 54rpx; background: var(--color-surface); overflow: hidden; font-size: 22rpx; }
@@ -19,6 +20,18 @@
 .discussion-like { padding: 10rpx; color: var(--color-secondary); }
 .discussion-like.active { color: var(--color-brand); }
 .discussion-compose { border-top: 1rpx solid var(--color-divider); }
-.discussion-compose input { flex: 1; min-width: 0; padding: 12rpx 20rpx; border-radius: 40rpx; background: var(--color-surface); font-size: 26rpx; }
-.discussion-compose button[disabled] { color: var(--color-disabled); }
+.discussion-compose input { flex: 1 1 0; min-width: 0; border-radius: 40rpx; background: var(--color-surface); font-size: 26rpx; }
 .discussion-target, .discussion-empty { padding: 14rpx 28rpx; }
+
+.discussion-backdrop { position: fixed; z-index: 80; inset: 0; display: flex; align-items: flex-end; box-sizing: border-box; }
+.discussion-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.4); }
+.discussion { position: relative; height: 50vh; min-height: 430rpx; max-height: 100%; box-sizing: border-box; padding-bottom: max(54rpx, env(safe-area-inset-bottom)); }
+.keyboard-open .discussion { min-height: 0; padding-bottom: 0; }
+.discussion-list { height: 0; flex: 1 1 0; min-height: 0; }
+.discussion-head, .discussion-compose { flex: none; }
+.discussion-title { font-size: 30rpx; }
+.discussion-head button { width: 72rpx; height: 68rpx; line-height: 68rpx; font-size: 34rpx; padding: 0; }
+.discussion-compose input { height: 66rpx; line-height: 66rpx; padding: 0 20rpx; }
+.discussion-compose button { flex: 1 1 0; min-width: 0; line-height: 42rpx; color: var(--color-inverse); background: var(--color-brand); font-weight: 650; }
+.discussion-compose button[disabled] { background: var(--color-surface); color: var(--color-disabled); }
+.discussion-compose button { border-radius: 8rpx; }

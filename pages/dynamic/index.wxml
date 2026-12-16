@@ -21,7 +21,7 @@
     <view wx:for="{{moments}}" wx:key="key" class="dynamic-post">
       <view class="post-header">
         <view class="post-avatar">
-          <image wx:if="{{profileAvatars['u' + item.authorId]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.authorId]}}" mode="aspectFill" />
+          <image wx:if="{{!item.authorRemoved && profileAvatars['u' + item.authorId]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.authorId]}}" mode="aspectFill" />
           <text wx:else>{{item.avatarLabel}}</text>
         </view>
         <view class="post-author">
@@ -91,8 +91,5 @@
     </view>
   </view>
 </view>
-
-<view wx:if="{{commentMomentId}}" class="composer-backdrop {{themeClass}}" bindtap="closeComments">
-  <view class="discussion-wrap" catchtap="noop"><include src="../../utils/comment-panel.wxml"/></view>
-</view>
 </block>
+<moment-comments id="moment-comments" theme-class="{{themeClass}}" bind:change="onCommentsChanged" bind:visibilitychange="onCommentVisibility" />

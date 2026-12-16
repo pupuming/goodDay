@@ -18,8 +18,8 @@
         <text wx:if="{{item.isCreator}}" class="creator-tag">创建者</text><text wx:elif="{{canManage}}" class="member-remove" aria-role="button" data-id="{{item.id}}" bindtap="removeMember">移除</text>
       </view>
     </view>
-    <text class="invite-caption">{{full ? '人数已满' : canManage ? '邀请码 24 小时内有效' : '由创建者邀请新成员'}}</text>
-    <block wx:if="{{canManage && !full}}">
+    <text class="invite-caption">{{invitationEnded ? '相聚已结束，无法邀请新成员' : full ? '人数已满' : canManage ? '邀请码最长有效 24 小时' : '由创建者邀请新成员'}}</text>
+    <block wx:if="{{canInvite}}">
       <button wx:if="{{shareFailed}}" class="primary-button" bindtap="retryInvite">重新生成邀请</button>
       <button wx:else class="primary-button" disabled="{{!shareCode}}" open-type="share">微信邀请好友</button>
       <button class="secondary-button" disabled="{{!shareCode}}" bindtap="copyCode">复制邀请码</button>

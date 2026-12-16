@@ -1,5 +1,15 @@
 {
   "permissions": {
-    "openapi": ["security.msgSecCheck", "security.imgSecCheck"]
-  }
+    "openapi": [
+      "security.msgSecCheck",
+      "security.imgSecCheck"
+    ]
+  },
+  "triggers": [
+    {
+      "name": "shiguangCleanup",
+      "type": "timer",
+      "config": "0 */15 * * * * *"
+    }
+  ]
 }

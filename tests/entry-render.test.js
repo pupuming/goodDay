@@ -54,3 +54,35 @@ for (const name of ['home', 'event']) {
     assert.equal(page.data.event.id, undefined)
   })
 }
+
+for (const name of ['during']) {
+  let definition
+  global.Page = page => { definition = page }
+  require('../pages/' + name + '/index')
+
+  test(name + ' 首次查询期间保持加载，回前台后重新校验成员可见性', async t => {
+    let finish
+    let visible = true
+    t.mock.method(store, 'refresh', () => new Promise(resolve => { finish = resolve }))
+    t.mock.method(store, 'getSettings', () => ({ theme: 'light' }))
+    const page = {
+      ...definition, data: { ...definition.data }, eventId: 'sample',
+      setData(patch) { Object.assign(this.data, patch) },
+      getTabBar() {},
+      load() { this.setData({ canView: visible }) }
+    }
+    global.getCurrentPages = () => [page]
+    let pending = page.onShow()
+    assert.equal(page.data.loading, true)
+    assert.equal(page.data.canView, undefined)
+    finish(true)
+    await pending
+    assert.equal(page.data.loading, false)
+    assert.equal(page.data.canView, true)
+    visible = false
+    pending = page.onShow()
+    finish(true)
+    await pending
+    assert.equal(page.data.canView, false)
+  })
+}

@@ -1,0 +1,26 @@
+<view wx:if="{{visible}}" class="discussion-backdrop {{themeClass}} {{keyboardHeight ? 'keyboard-open' : ''}}" style="padding-bottom:{{keyboardHeight}}px">
+<view class="discussion-scrim" bindtap="close" catchtouchmove="keepOpen" />
+<view class="discussion" catchtap="keepOpen" role="dialog" aria-label="动态评论">
+  <view class="discussion-head" catchtouchmove="keepOpen"><view><text class="discussion-title">{{visibleCommentCount || 0}} 条评论</text><text class="discussion-context">{{commentContext}}</text></view><button aria-label="关闭评论" bindtap="close" disabled="{{commentBusy}}">×</button></view>
+  <scroll-view enhanced scroll-y class="discussion-list">
+    <view wx:if="{{syncFailed}}" class="discussion-empty" bindtap="retrySync" aria-role="button">{{syncing ? '正在同步…' : savedPendingSync ? '已保存，点此同步评论' : '同步失败，点此重试'}}</view>
+    <view wx:elif="{{!commentReady || !comments.length}}" class="discussion-empty">{{commentReady ? '还没有评论' : '这条动态已无法查看'}}</view>
+    <view wx:for="{{comments}}" wx:key="id" class="discussion-row {{item.isReply ? 'discussion-reply' : ''}}">
+      <view wx:if="{{item.deletedAt}}" class="discussion-meta">已删除的评论</view>
+      <block wx:else>
+      <view class="discussion-avatar"><image wx:if="{{!item.authorRemoved && profileAvatars['u' + item.authorId]}}" src="{{profileAvatars['u' + item.authorId]}}" mode="aspectFill"/><text wx:else>{{item.avatarLabel}}</text></view>
+      <view class="discussion-body">
+        <view class="discussion-name">{{item.authorName}} <text wx:if="{{item.author}}" class="discussion-author">作者</text></view>
+        <view class="discussion-text"><text wx:if="{{item.replyName}}">回复 {{item.replyName}}　</text>{{item.text}}</view>
+        <view class="discussion-meta"><text>{{item.time}}</text><text data-id="{{item.id}}" data-mode="reply" bindtap="chooseCommentTarget">回复</text><block wx:if="{{item.mine}}"><text data-id="{{item.id}}" data-mode="edit" bindtap="chooseCommentTarget">编辑</text><text data-id="{{item.id}}" bindtap="deleteComment">删除</text></block></view>
+      </view>
+      <text class="discussion-like {{item.liked ? 'active' : ''}}" aria-role="button" aria-label="点赞评论" data-id="{{item.id}}" bindtap="likeComment">{{item.liked ? '♥' : '♡'}} {{item.likes || ''}}</text>
+      </block>
+    </view>
+  </scroll-view>
+  <block wx:if="{{commentReady && !syncFailed}}">
+    <view wx:if="{{commentTarget}}" class="discussion-target">{{commentMode === 'edit' ? '编辑评论' : '回复 ' + targetLabel}} <text wx:if="{{!commentBusy}}" bindtap="resetCommentInput">取消</text></view>
+    <view class="discussion-compose" catchtouchmove="keepOpen"><input placeholder="说点什么…" value="{{commentDraft}}" maxlength="500" focus="{{commentFocus}}" disabled="{{commentBusy}}" bindinput="onCommentInput" bindkeyboardheightchange="onKeyboardHeightChange" bindblur="onCommentBlur" fixed="{{true}}" adjust-position="{{false}}" confirm-type="send" bindconfirm="submitComment"/><button disabled="{{!canSend || commentBusy}}" bindtap="submitComment">{{commentMode === 'edit' ? '保存' : '发送'}}</button></view>
+  </block>
+</view>
+</view>

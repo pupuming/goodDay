@@ -28,7 +28,7 @@
     <view class="composer-heading"><text>{{editingMomentId ? '编辑动态' : '添加动态'}}</text><text class="composer-close" aria-role="button" bindtap="cancelComposer">取消</text></view>
     <textarea class="composer-input" placeholder="{{composerPlaceholder}}" maxlength="500" value="{{draftText}}" disabled="{{submitting}}" bindinput="onDraftInput" auto-height placeholder-class="input-placeholder" />
     <view class="moods"><text wx:for="{{moods}}" wx:key="*this" class="mood-option {{selectedMood === item ? 'chosen' : ''}}" data-mood="{{item}}" bindtap="selectMood">{{item}}</text></view>
-    <picker wx:if="{{stopOptions.length > 1}}" mode="selector" range="{{stopOptions}}" bindchange="selectStop"><view class="stop-picker">⌖　{{selectedStopName || '关联地点'}}</view></picker>
+    <picker wx:if="{{stopOptions.length > 1}}" mode="selector" range="{{stopOptions}}" range-key="name" value="{{selectedStopIndex}}" disabled="{{submitting}}" bindchange="selectStop"><view class="stop-picker">⌖　{{stopOptions[selectedStopIndex].name}}</view></picker>
     <view class="image-preview" wx:if="{{draftImages.length}}">
       <view wx:for="{{draftImages}}" wx:key="index" class="editable-photo"><image src="{{item}}" mode="aspectFill" /><text data-index="{{index}}" bindtap="removePhoto" aria-role="button" aria-label="移除照片">×</text></view>
     </view>
@@ -38,17 +38,25 @@
   <view class="feed-list">
     <view wx:for="{{filteredMoments}}" wx:key="id" class="feed-post">
       <view class="post-header">
-        <view class="post-avatar-ring"><view class="post-avatar">
-          <image wx:if="{{profileAvatars['u' + item.authorId]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.authorId]}}" mode="aspectFill" />
+        <view class="post-avatar">
+          <image wx:if="{{!item.authorRemoved && profileAvatars['u' + item.authorId]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.authorId]}}" mode="aspectFill" />
           <text wx:else>{{item.authorName[0]}}</text>
-        </view></view>
-        <view class="post-author"><text>{{item.authorName}}</text><text class="post-location" wx:if="{{item.locationName}}">⌖ {{item.locationName}}</text></view>
-        <text class="time">{{item.timeLabel}}</text><text class="moment-menu" wx:if="{{item.canEdit}}" data-id="{{item.id}}" bindtap="manageMoment">···</text>
+        </view>
+        <view class="post-author"><text class="author-name">{{item.authorName}}</text><text class="post-meta">{{item.locationName || ''}}</text></view>
+        <view class="post-menu" wx:if="{{item.canEdit}}" data-id="{{item.id}}" bindtap="manageMoment">···</view><text class="time" wx:if="{{!item.canEdit}}">{{item.timeLabel}}</text>
       </view>
-      <view class="post-image-wrap" wx:if="{{item.images.length}}"><image wx:for="{{item.images}}" wx:for-item="photo" wx:key="*this" class="post-image" src="{{photo}}" mode="aspectFill" bindtap="previewImage" data-current="{{photo}}" data-moment="{{item.id}}" /></view>
-      <view class="post-actions"><text class="heart-action {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}}　{{item.likeCount}}</text><text class="comment-action" data-id="{{item.id}}" bindtap="addComment">◯　{{item.commentCount}}</text><text class="mood-tag" wx:if="{{item.mood}}">{{item.mood}}</text></view>
-      <text class="post-copy" wx:if="{{item.text}}"><text class="copy-author">{{item.authorName}}</text>　{{item.text}}</text>
-      <view wx:if="{{item.comments.length}}" class="comment-preview" data-id="{{item.id}}" bindtap="addComment">{{item.comments[item.comments.length - 1].authorName}}：{{item.comments[item.comments.length - 1].text}}</view>
+      <view wx:if="{{item.images.length}}" class="post-gallery">
+        <image wx:if="{{item.images.length === 1}}" class="post-photo" src="{{item.images[0]}}" mode="aspectFill" bindtap="previewImage" data-current="{{item.images[0]}}" data-moment="{{item.id}}" />
+        <block wx:else>
+          <swiper class="post-swiper" current="{{item.imageIndex || 0}}" data-id="{{item.id}}" bindchange="changePhoto">
+            <swiper-item wx:for="{{item.images}}" wx:for-item="photo" wx:key="*this"><image class="post-photo" src="{{photo}}" mode="aspectFill" bindtap="previewImage" data-current="{{photo}}" data-moment="{{item.id}}" /></swiper-item>
+          </swiper>
+          <view class="carousel-dots" aria-hidden="{{true}}"><view wx:for="{{item.images}}" wx:for-item="photo" wx:for-index="photoIndex" wx:key="*this" class="carousel-dot {{item.imageIndex === photoIndex ? 'current' : ''}}"></view></view>
+        </block>
+      </view>
+      <view wx:if="{{item.text}}" class="post-caption"><text class="caption-author">{{item.authorName}}</text><text class="caption-text">{{item.text}}</text></view>
+      <view class="post-actions"><text class="heart-action {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}}　{{item.likeCount}}</text><text class="comment-action" data-id="{{item.id}}" bindtap="addComment">评论 {{item.commentCount}}</text><text class="mood-tag" wx:if="{{item.mood}}">{{item.mood}}</text></view>
+      <view wx:if="{{item.lastComment}}" class="comment-preview" data-id="{{item.id}}" bindtap="addComment">{{item.lastComment.authorName}}：{{item.lastComment.text}}</view>
     </view>
   </view>
   </block>
@@ -61,3 +69,4 @@
   <view>{{deleteStage === 'deleting' ? '正在删除事件…' : deleteStage === 'checking' ? '正在核对删除结果…' : '暂时无法核对删除结果，请检查网络。'}}</view>
   <button wx:if="{{deleteStage === 'pending'}}" bindtap="verifyDeletion">重新核对</button>
 </view>
+<moment-comments id="moment-comments" theme-class="{{themeClass}}" bind:change="onCommentsChanged" />

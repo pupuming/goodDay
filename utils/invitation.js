@@ -4,9 +4,10 @@ const requests = new Map()
 
 // 同一场相聚共用短期邀请码。移除成员会在云端递增版本，立即废弃旧码。
 async function getCode(event) {
+  if (Number.isFinite(event.endAt) && Date.now() >= event.endAt) return ''
   const key = event.id + ':' + event.inviteVersion
   const cached = codes.get(key)
-  if (cached && cached.expiresAt > Date.now() + 60000) return cached.code
+  if (cached && cached.expiresAt > Date.now()) return cached.code
   if (!requests.has(key)) {
     const task = store.invite(event.id).then(result => {
       if (!result || result.version !== event.inviteVersion) return ''
@@ -20,10 +21,11 @@ async function getCode(event) {
 
 async function prepare(page, eventId) {
   const event = store.getMemberEvent(eventId)
-  const canInvite = !!event && event.creatorId === store.getState()?.user.id && event.memberIds.length < store.MAX_EVENT_MEMBERS
+  const ended = Number.isFinite(event?.endAt) && Date.now() >= event.endAt
+  const canInvite = !!event && !ended && event.creatorId === store.getState()?.user.id && event.memberIds.length < store.MAX_EVENT_MEMBERS
   const current = {}
   page.invitationRequest = current
-  page.setData({ canInvite, shareEventId: eventId, shareCode: '', shareFailed: false })
+  page.setData({ canInvite, invitationEnded: ended, shareEventId: eventId, shareCode: '', shareFailed: false })
   if (!canInvite) return
   const code = await getCode(event)
   if (page.invitationRequest !== current) return
@@ -33,7 +35,7 @@ async function prepare(page, eventId) {
 
 function card(eventId, code) {
   const event = store.getMemberEvent(eventId)
-  if (!event || !code) return { title: '拾光', path: '/pages/home/index' }
+  if (!event || !code || (Number.isFinite(event.endAt) && Date.now() >= event.endAt)) return { title: '拾光', path: '/pages/home/index' }
   return {
     title: '邀请你加入「' + event.title + '」，点击即加入',
     path: '/pages/invite/index?code=' + encodeURIComponent(code),

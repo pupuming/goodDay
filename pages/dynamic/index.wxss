@@ -1,5 +1,3 @@
-@import "../../utils/comment-panel.wxss";
-.discussion-wrap { width: 100%; }
 .dynamic-page {
   min-height: 100vh;
   padding-top: 0;

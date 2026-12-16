@@ -119,14 +119,14 @@
 <view wx:if="{{inviteModalOpen}}" class="home-modal invite-modal" bindtap="closeInviteOverlay">
   <view class="home-modal-sheet invite-sheet" catchtap="noop">
     <view class="home-modal-header"><view><text class="home-modal-title">邀请搭子</text><text class="home-modal-subtitle">{{inviteEvent.title}}</text></view><text class="home-modal-close" bindtap="closeInviteOverlay">×</text></view>
-    <text class="invite-local-caption">好友点击卡片即可加入 · 邀请自生成起 24 小时有效</text><text class="invite-modal-count">{{inviteMemberCount}} / 8 人{{inviteFull ? ' · 人数已满' : ''}}</text>
+    <text class="invite-local-caption">{{invitationEnded ? '相聚已结束，无法邀请新成员' : '好友点击卡片即可加入 · 邀请码最长有效 24 小时'}}</text><text class="invite-modal-count">{{inviteMemberCount}} / 8 人{{inviteFull ? ' · 人数已满' : ''}}</text>
     <view class="invite-modal-members"><view wx:for="{{inviteMembers}}" wx:key="id" class="invite-modal-member"><view class="invite-modal-avatar">
         <image wx:if="{{profileAvatars['u' + item.id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.id]}}" mode="aspectFill" />
         <text wx:else>{{item.initial || item.name[0]}}</text>
       </view><text>{{item.name}}</text><text wx:if="{{item.isCreator}}" class="invite-modal-creator">创建者</text></view></view>
     <button wx:if="{{shareFailed}}" class="invite-join-button" bindtap="retryInvite">重新生成邀请</button>
-    <button wx:else class="invite-join-button" disabled="{{inviteFull || !shareCode}}" open-type="share">{{inviteFull ? '人数已满' : '微信邀请好友'}}</button>
-    <button class="invite-copy-button" disabled="{{inviteFull || !shareCode}}" bindtap="copyInvite">复制邀请码</button><button class="invite-open-button" bindtap="openInviteEvent">查看事件详情</button><button wx:if="{{inviteReturnTab}}" class="invite-copy-button" bindtap="closeInviteOverlay">返回原页面</button>
+    <button wx:else class="invite-join-button" disabled="{{invitationEnded || inviteFull || !shareCode}}" open-type="share">{{invitationEnded ? '相聚已结束' : inviteFull ? '人数已满' : '微信邀请好友'}}</button>
+    <button class="invite-copy-button" disabled="{{invitationEnded || inviteFull || !shareCode}}" bindtap="copyInvite">复制邀请码</button><button class="invite-open-button" bindtap="openInviteEvent">查看事件详情</button><button wx:if="{{inviteReturnTab}}" class="invite-copy-button" bindtap="closeInviteOverlay">返回原页面</button>
   </view>
 </view>
 

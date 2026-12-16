@@ -1,4 +1,6 @@
-<view wx:if="{{syncFailed}}" class="retry-sync" bindtap="onShow">同步失败，点此重试</view>
-<view wx:else class="comments-page {{themeClass}}" style="padding-top:{{topInset}}px">
-  <include src="../../utils/comment-panel.wxml"/>
+<view wx:if="{{loading}}" class="entry-loading">正在打开动态评论…</view>
+<view wx:else class="page-shell" style="padding-top:{{topInset}}px">
+  <text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text>
+  <view wx:if="{{retryable}}" class="retry-sync" bindtap="openComments">打开失败，点此重试</view>
+  <view wx:else class="empty-state">这条动态已无法查看</view>
 </view>

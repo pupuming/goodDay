@@ -1,32 +1,17 @@
-const store = require('../../utils/store')
-const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
+const system = require('../../utils/system')
 
 Page({
-  ...require('../../utils/comment-panel'),
-  data: { topInset: 72, themeClass: '', comments: [] },
-
-  onLoad(options) {
-    this.setData({ commentEventId: options.id, commentMomentId: options.momentId, topInset: system.contentTopInset() })
+  data: { loading: true, retryable: false, topInset: 32 },
+  onLoad({ id, momentId }) {
+    this.setData({ topInset: system.contentTopInset(), retryable: Boolean(id && momentId) })
+    if (!id || !momentId) return this.setData({ loading: false })
+    this.target = navigation.eventUrl('event', id) + '&commentId=' + encodeURIComponent(momentId)
+    this.openComments()
   },
-
-  async onPullDownRefresh() {
-    try { await this.onShow() } finally { wx.stopPullDownRefresh() }
+  openComments() {
+    this.setData({ loading: true })
+    wx.redirectTo({ url: this.target, fail: () => this.setData({ loading: false }) })
   },
-  async onShow() {
-    const synced = await store.refresh()
-    const stack = getCurrentPages()
-    if (stack[stack.length - 1] !== this) return
-    this.setData({ syncFailed: !synced })
-    if (!synced) {
-      if (this.stopTimer) this.stopTimer()
-      return
-    }
-
-    this.setData({ themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' })
-    this.load()
-  },
-
-  load() { this.refreshComments() },
-  closeComments() { if (!this.data.commentBusy) navigation.back('/pages/dynamic/index') }
+  goBack() { navigation.back('/pages/dynamic/index') }
 })

@@ -84,3 +84,61 @@ test('动态头像合并重复请求，换头像后忽略旧响应，移除成�
   await cloud.showAvatars(page, [peerId])
   assert.equal(page.data.profileAvatars['u' + peerId], '')
 })
+
+test('云端确认写入后补读超时，客户端保留已提交回执和旧快照', async () => {
+  const cloudPath = require.resolve('../utils/cloud-data')
+  delete require.cache[cloudPath]
+  const cloud = require(cloudPath)
+  const notices = []
+  let first = true
+  global.getApp = () => ({ loginToCloud: async () => 'alice' })
+  global.wx = {
+    showToast: ({ title }) => notices.push(title),
+    cloud: { callFunction: async ({ data }) => {
+      if (data.action === 'addMoment') {
+        return { result: { ok: true, actorId: 'alice', refreshRequired: true, momentId: 'saved' } }
+      }
+      if (!first) throw new Error('补读超时')
+      first = false
+      return { result: { ok: true, state: { user: { id: 'alice' }, events: [] } } }
+    } }
+  }
+  assert.equal(await cloud.refresh(), true)
+  const outcome = await cloud.write('addMoment', 'event', { id: 'draft-1' })
+  assert.equal(outcome.momentId, 'saved')
+  assert.equal(outcome.refreshRequired, true)
+  assert.equal(cloud.getState().user.id, 'alice')
+  assert.match(notices[0], /已保存.*待同步/)
+})
+
+test('评论提交后整场快照不可用时，仅合并云端确认的单条评论列表', async () => {
+  const cloudPath = require.resolve('../utils/cloud-data')
+  delete require.cache[cloudPath]
+  const data = require(cloudPath)
+  const calls = []
+  const snapshot = { user: { id: 'alice' }, events: [{
+    id: 'group', anticipationCount: 2,
+    moments: [{ id: 'post', images: [], comments: [] }, { id: 'other', images: [], comments: [{ id: 'old' }] }]
+  }] }
+  global.getApp = () => ({ loginToCloud: async () => 'alice' })
+  global.wx = {
+    showToast() {},
+    cloud: { callFunction: async ({ data: request }) => {
+      calls.push(request.action)
+      if (request.action === 'snapshot') return { result: { ok: true, state: snapshot } }
+      if (request.action === 'addMomentComment') return { result: { ok: true, actorId: 'alice', refreshRequired: true } }
+      assert.deepEqual(request.args, ['group', 'post'])
+      return { result: { ok: true, actorId: 'alice', thread: {
+        eventId: 'group', momentId: 'post', anticipationCount: 3, comments: [{ id: 'new', text: '已发布' }]
+      } } }
+    } }
+  }
+  assert.equal(await data.refresh(), true)
+  const result = await data.write('addMomentComment', 'group', 'post', { id: 'alice' }, '已发布', '', 'request-1')
+  assert.equal(result.refreshRequired, false)
+  const event = data.getState().events[0]
+  assert.equal(event.anticipationCount, 3)
+  assert.equal(event.moments[0].comments[0].id, 'new')
+  assert.equal(event.moments[1].comments[0].id, 'old')
+  assert.deepEqual(calls, ['snapshot', 'addMomentComment', 'commentThread'])
+})

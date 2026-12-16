@@ -7,7 +7,7 @@
 1. 在微信开发者工具中导入本目录，使用具有开发权限的账号。项目的 AppID 见 project.config.json，当前环境见 app.js。
 2. 云函数 shiguangAccount 通过微信上下文识别用户并写入 users。shiguangData 负责成员校验、事件、动态、照片与互动。集合清单与云端权限回读保存在 deployment 目录。
 3. 运行 `node --test tests/*.test.js`。本地测试使用内存数据，不会向云端写入。开发者工具预览和体验版共用当前云环境，会写入实际数据。
-4. 使用干净目录打包，只复制 app.js、app.json、app.wxss、pages、utils、assets、custom-tab-bar、project.config.json 和 sitemap.json。部署云函数时另行上传对应目录，并在云端安装依赖。版本 1.0.0 文件指纹保存在 deployment/release-1.0.0.json。
+4. 使用干净目录打包，只复制 app.js、app.json、app.wxss、pages、components、utils、assets、custom-tab-bar、project.config.json 和 sitemap.json。部署云函数时另行上传对应目录，并在云端安装依赖。版本 1.0.0 文件指纹保存在 deployment/release-1.0.0.json。
 5. 上线前检查地图选点接口、用户隐私保护指引、微信认证和备案状态、云套餐限制及内容安全方案，并用两部手机完成验收。
 
 ## 使用边界
@@ -16,3 +16,9 @@
 - 个人心情仅本人可见。照片、动态和互动由云端按相聚成员授权。主题和收藏留在本机。旧版演示数据未迁移。
 - 体验版通过后台生成的二维码访问，普通微信用户无法通过公开搜索进入体验版。
 状态字段说明：`event_members.statusText` 继续兼容历史数据，保存限制为 8 个 Unicode 字符；清除状态写入空字符串，快照读取会过滤空值。
+
+## 用户旅程修订发布
+
+小程序与 `shiguangData` 需配套发布，云函数先上线以兼容已安装的旧客户端。清理依赖 `shiguangCleanup` 定时触发器。部署后在云开发控制台核对触发器和日志。任务每 15 分钟分批清理超过 24 小时且未关联动态的上传，以及下架超过 30 天的相聚、动态和相关内容。删除立即生效，无用户撤销入口。保留精简的相聚与动态删除记录，用于识别旧链接和重复请求。
+
+自然日统一采用北京时间 UTC+8。现有相聚保留存储的绝对开始和结束时间。收藏按账号分区继续存本机，升级前的本机公共键没有归属信息，旧条目需要重新收藏。

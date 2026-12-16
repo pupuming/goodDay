@@ -1,9 +1,4 @@
 const store = require('./store')
-const navigation = require('./navigation')
-
-function openComments(eventId, momentId) {
-  navigation.openPage(navigation.eventUrl('comments', eventId) + '&momentId=' + encodeURIComponent(momentId))
-}
 
 function confirmDeleteMoment(eventId, momentId, onDeleted) {
   wx.showModal({
@@ -31,7 +26,7 @@ function choosePhotos(options) {
   })
 }
 
-async function saveImages(eventId, paths) {
+async function saveImages(eventId, paths, requestId) {
   const { upload } = require('./cloud-data')
   const files = []
   let index = 0
@@ -41,13 +36,25 @@ async function saveImages(eventId, paths) {
       const i = index++
       try {
         if (!paths[i]) throw new Error('照片未加载')
-        files[i] = await upload(eventId, paths[i])
+        files[i] = await upload(eventId, paths[i], requestId)
       } catch (error) { failure = error }
     }
   }
   await Promise.all([worker(), worker()])
   if (failure) throw failure
-  return files
+  return [...new Set(files)]
 }
 
-module.exports = { openComments, confirmDeleteMoment, saveImages, choosePhotos }
+function newRequestId() {
+  return Date.now() + '-' + Math.random().toString(36).slice(2, 12)
+}
+
+async function setMomentLike(page, eventId, moment, render) {
+  if (!moment || page.momentLikeBusy) return
+  page.momentLikeBusy = true
+  try {
+    if (await store.setMomentLike(eventId, moment.id, !moment.liked)) render()
+  } finally { page.momentLikeBusy = false }
+}
+
+module.exports = { newRequestId, setMomentLike, confirmDeleteMoment, saveImages, choosePhotos }

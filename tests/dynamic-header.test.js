@@ -59,3 +59,31 @@ test('切换动态分组回到首条，重复点击保留位置，收藏筛选�
   select('c')
   assert.equal(page.data.moments.length, 0)
 })
+
+test('同一场相聚的收藏按账号隔离，失权后隐藏并在重新加入后恢复', () => {
+  const page = createPage()
+  let userId = 'alice'
+  let authorized = true
+  const event = { id: 'group', title: '相聚', memberIds: ['alice', 'bob'], moments: [{ id: 'post', createdAt: 100 }] }
+  const storage = new Map()
+  global.wx = {
+    getStorageSync: key => key === 'shiguang-local-state-v1'
+      ? { user: { id: userId }, events: authorized ? [event] : [] } : storage.get(key),
+    setStorageSync: (key, value) => storage.set(key, value),
+    showToast() {}
+  }
+  store.loadPhotos = () => {}
+  page.load()
+  page.toggleBookmark({ currentTarget: { dataset: { key: 'group:post' } } })
+  assert.equal(page.data.moments[0].bookmarked, true)
+  userId = 'bob'
+  page.load()
+  assert.equal(page.data.moments[0].bookmarked, false)
+  userId = 'alice'
+  authorized = false
+  page.load()
+  assert.equal(page.data.moments.length, 0)
+  authorized = true
+  page.load()
+  assert.equal(page.data.moments[0].bookmarked, true)
+})

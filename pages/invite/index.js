@@ -56,7 +56,7 @@ Page({
   onShareAppMessage: invitation.share,
   retryInvite: invitation.retry,
   copyCode() {
-    if (this.data.shareCode) wx.setClipboardData({ data: this.data.shareCode })
+    if (this.data.event.endAt > Date.now() && this.data.shareCode) wx.setClipboardData({ data: this.data.shareCode })
   },
   removeMember(event) {
     const memberId = event.currentTarget.dataset.id

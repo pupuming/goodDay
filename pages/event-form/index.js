@@ -1,14 +1,10 @@
+const date = require('../../utils/date')
 const deletion = require('../../utils/event-deletion')
 const store = require('../../utils/store')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
 const { chooseEventPlace, samePlace, destinationImage } = require('../../utils/places')
 const PENDING_INVITE_KEY = 'shiguang-pending-invite-event'
-
-function pad(value) { return String(value).padStart(2, '0') }
-function dateString(timestamp) { const date = new Date(timestamp); return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` }
-function timeString(timestamp) { const date = new Date(timestamp); return `${pad(date.getHours())}:${pad(date.getMinutes())}` }
-function combineDateTime(date, time) { return new Date(`${date}T${time}:00`).getTime() }
 
 Page({
   deleteEvent: deletion.request,
@@ -35,14 +31,14 @@ Page({
         editing: true,
         title: event.title,
         stops: event.stops?.length ? [...event.stops].sort((first, second) => (first.order ?? 0) - (second.order ?? 0)) : event.location ? [event.location] : [],
-        startDate: dateString(event.startAt),
-        startTime: timeString(event.startAt),
-        endDate: dateString(event.endAt),
-        endTime: timeString(event.endAt),
+        startDate: date.businessDay(event.startAt),
+        startTime: date.businessTime(event.startAt),
+        endDate: date.businessDay(event.endAt),
+        endTime: date.businessTime(event.endAt),
         memberCount: event.memberIds.length
       })
     } else {
-      this.setData({ startDate: dateString(defaultStart.getTime()), endDate: dateString(defaultEnd.getTime()) })
+      this.setData({ startDate: date.businessDay(defaultStart.getTime()), endDate: date.businessDay(defaultEnd.getTime()) })
     }
   },
   onTitleInput(event) { this.setData({ title: event.detail.value }) },
@@ -98,10 +94,10 @@ Page({
       this.setData({ unavailable: true })
       return
     }
-    const unchangedStart = previous && this.data.startDate === dateString(previous.startAt) && this.data.startTime === timeString(previous.startAt)
-    const unchangedEnd = previous && this.data.endDate === dateString(previous.endAt) && this.data.endTime === timeString(previous.endAt)
-    const startAt = unchangedStart ? previous.startAt : combineDateTime(this.data.startDate, this.data.startTime)
-    const endAt = unchangedEnd ? previous.endAt : new Date(this.data.endDate + 'T23:59:59').getTime()
+    const unchangedStart = previous && this.data.startDate === date.businessDay(previous.startAt) && this.data.startTime === date.businessTime(previous.startAt)
+    const unchangedEnd = previous && this.data.endDate === date.businessDay(previous.endAt) && this.data.endTime === date.businessTime(previous.endAt)
+    const startAt = unchangedStart ? previous.startAt : date.businessDateTime(this.data.startDate, this.data.startTime + ':00')
+    const endAt = unchangedEnd ? previous.endAt : date.businessDateTime(this.data.endDate, '23:59:59')
     if (!Number.isFinite(startAt) || !Number.isFinite(endAt)) { wx.showToast({ title: '日期格式有误', icon: 'none' }); return }
     if (endAt < startAt) { this.setData({ dateError: '结束时间不能早于开始时间' }); return }
     this.setData({ saving: true })
@@ -112,7 +108,7 @@ Page({
       : destinationImage({ title, stops })
     const event = {
       ...(previous || {}),
-      id: previous ? previous.id : `event-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+      id: previous ? previous.id : (this.createEventId ||= `event-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`),
       title,
       subtitle,
       creatorId: previous?.creatorId || user.id,
@@ -127,7 +123,7 @@ Page({
       updatedAt: Date.now(),
       moments: previous?.moments || []
     }
-    const saved = await store.upsertEvent(event, user.id)
+    const saved = await store.upsertEvent(event, user.id, !previous)
     if (!saved) { this.setData({ saving: false }); wx.showToast({ title: '事件保存失败，请重试', icon: 'none' }); return }
     if (previous) {
       wx.showToast({ title: '事件已更新', icon: 'success' })

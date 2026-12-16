@@ -388,6 +388,18 @@ function toggleMomentLike(eventId, momentId, userId) {
   })
 }
 
+function setMomentLike(eventId, momentId, liked) {
+  const userId = getState()?.user?.id
+  return mutateMoment(eventId, momentId, userId, moment => {
+    const current = (moment.likedBy || []).includes(userId)
+    if (current === liked) return
+    if (liked) {
+      moment.likedBy = (moment.likedBy || []).concat(userId)
+      recordAnticipation(getEvent(eventId), 'like', momentId + ':' + userId)
+    } else moment.likedBy = moment.likedBy.filter(id => id !== userId)
+  })
+}
+
 function setCommentLike(eventId, momentId, commentId, liked) {
   const userId = getState()?.user?.id
   return mutateMoment(eventId, momentId, userId, moment => {
@@ -496,7 +508,7 @@ module.exports = {
   addMoment, updateMoment, deleteMoment, getCompanions, getMemories, saveCompanion, removeCompanion,
   getDailyMood, saveDailyMood, removeDailyMood, getActiveEventId, setActiveEventId, togglePreparation, savePreparation, deletePreparation,
   increaseAnticipation, joinEvent, removeEventMember, ensureInviteCode, getEventMembers, MAX_EVENT_MEMBERS,
-  setMemberStatus, toggleMomentLike, setCommentLike, addMomentComment, updateMomentComment, deleteMomentComment, getSettings, saveSettings
+  setMemberStatus, toggleMomentLike, setMomentLike, setCommentLike, addMomentComment, updateMomentComment, deleteMomentComment, getSettings, saveSettings
 }
 
 // 云端只接受具体操作，成员和作者身份由微信云函数确定。
@@ -504,16 +516,16 @@ function useCloud() {
   cloudData = require('./cloud-data')
   const actions = [
     'upsertEvent', 'deleteEvent', 'saveCompanion', 'removeCompanion', 'removeEventMember',
-    'addMoment', 'updateMoment', 'deleteMoment', 'toggleMomentLike', 'setMemberStatus',
+    'addMoment', 'updateMoment', 'deleteMoment', 'toggleMomentLike', 'setMomentLike', 'setMemberStatus',
     'setCommentLike', 'addMomentComment', 'updateMomentComment', 'deleteMomentComment', 'increaseAnticipation',
     'saveDailyMood', 'removeDailyMood', 'togglePreparation', 'savePreparation', 'deletePreparation'
   ]
   for (const action of actions) {
     module.exports[action] = (...args) => cloudData.write(action, ...args)
   }
-  module.exports.upsertEvent = event => {
+  module.exports.upsertEvent = (event, actorId, creatingOnly) => {
     const { id, title, subtitle, startAt, endAt, coverImage, stops } = event
-    return cloudData.write('upsertEvent', { id, title, subtitle, startAt, endAt, coverImage, stops })
+    return cloudData.write('upsertEvent', { id, title, subtitle, startAt, endAt, coverImage, stops }, creatingOnly === true)
   }
   module.exports.showAvatar = cloudData.showAvatar
   module.exports.showAvatars = cloudData.showAvatars

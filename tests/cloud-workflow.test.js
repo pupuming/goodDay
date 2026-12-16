@@ -8,7 +8,11 @@ function setup(security = { msgSecCheck: async () => ({ errCode: 0, result: { su
   const tables = new Map()
   const db = {
     serverDate: () => Date.now(),
-    command: { in: ids => new Set(ids) },
+    command: {
+      in: ids => new Set(ids),
+      lte: value => actual => actual <= value,
+      exists: expected => actual => (actual !== undefined) === expected
+    },
     collection(name) {
       if (!tables.has(name)) tables.set(name, new Map())
       const table = tables.get(name)
@@ -27,7 +31,7 @@ function setup(security = { msgSecCheck: async () => ({ errCode: 0, result: { su
         },
         where(filter) {
           const values = [...table.values()].filter(row => Object.entries(filter).every(([k, v]) =>
-            v instanceof Set ? v.has(row[k]) : row[k] === v))
+            v instanceof Set ? v.has(row[k]) : typeof v === 'function' ? v(row[k]) : row[k] === v))
           return {
             field: fields => ({ limit: size => ({ get: async () => ({ data: values.slice(0, size).map(row =>
               Object.fromEntries(Object.keys(fields).map(k => [k, row[k]]))) }) }) }),
@@ -42,23 +46,34 @@ function setup(security = { msgSecCheck: async () => ({ errCode: 0, result: { su
   }
   const api = {}
   let account
+  let now = Date.now()
+  class TestDate extends Date {
+    static now() { return now }
+  }
   const sdk = {
     init() {}, openapi: { security },
     database: () => db,
     getWXContext: () => ({ APPID: 'wx3010a5fbe5e2a213', OPENID: account })
   }
   vm.runInNewContext(fs.readFileSync(require.resolve('../cloudfunctions/shiguangData'), 'utf8'), {
-    exports: api, require: name => name === 'crypto' ? crypto : name === './profile' ? require('../cloudfunctions/shiguangData/profile') : sdk, console, Buffer
+    exports: api, require: name => name === 'crypto' ? crypto : name.startsWith('./') ? require('../cloudfunctions/shiguangData/' + name.slice(2)) : sdk, console, Buffer, Date: TestDate
   })
-  return async (user, action, ...args) => {
+  const call = async (user, action, ...args) => {
     account = user
     const id = crypto.createHash('sha256').update('wx3010a5fbe5e2a213:' + user).digest('hex')
     if (user && !tables.get('users')?.has(id)) await db.collection('users').doc(id).set({ data: {} })
     return api.main({ action, args })
   }
+  call.advance = ms => { now += ms }
+  call.tables = tables
+  call.cleanup = async () => {
+    account = undefined
+    return api.main({ Type: 'Timer', TriggerName: 'shiguangCleanup' })
+  }
+  return call
 }
 
-const event = { id: 'group', title: '出发', startAt: 10, endAt: 20 }
+const event = { id: 'group', title: '出发', startAt: 10, endAt: Date.now() + 86400000 }
 test('已发布动态和回应读取当前昵称，共同成员才能读取对方的头像', async () => {
   const call = setup()
   const { state } = await call('甲', 'upsertEvent', event)
@@ -306,6 +321,173 @@ test('旧版评论、同线程回复与评论点赞兼容，跨动态拒绝，�
   assert.equal((await call('甲', 'addMomentComment', event.id, otherId, null, '回复', root)).ok, false)
   assert.equal((await call('乙', 'deleteMomentComment', event.id, moment, root)).ok, false)
   const remaining = comments(await call('甲', 'deleteMomentComment', event.id, moment, root))
-  assert.equal(remaining.length, 2)
+  assert.equal(remaining.filter(item => !item.deletedAt).length, 2)
+  assert.equal(remaining.find(item => item.id === root).text, '')
   assert.ok(remaining.some(item => item.id === child))
+})
+
+test('创建、发动态、评论和目标点赞重试不重复写入或计分', async () => {
+  let allowed = true
+  const call = setup({ msgSecCheck: async () => ({ errCode: 0, result: { suggest: allowed ? 'pass' : 'risky' } }) })
+  await call('甲', 'upsertEvent', event, true)
+  const draft = { id: 'draft-post-1', text: '发了一条动态' }
+  const posted = await call('甲', 'addMoment', event.id, draft)
+  const momentId = posted.momentId
+  assert.ok(momentId)
+  assert.equal(posted.phaseAtCreation, 'during')
+  const commentArgs = [event.id, momentId, null, '写了一条评论', '', 'draft-comment-1']
+  const comment = await call('甲', 'addMomentComment', ...commentArgs)
+  allowed = false
+  assert.equal((await call('甲', 'upsertEvent', { ...event, title: '重复请求' }, true)).state.events[0].title, event.title)
+  assert.equal((await call('甲', 'addMoment', event.id, draft)).momentId, momentId)
+  assert.equal((await call('甲', 'addMomentComment', ...commentArgs)).commentId, comment.commentId)
+  await call('甲', 'setMomentLike', event.id, momentId, true)
+  const saved = (await call('甲', 'setMomentLike', event.id, momentId, true)).state.events[0]
+  assert.equal(saved.moments.length, 1)
+  assert.equal(saved.moments[0].comments.length, 1)
+  assert.equal(saved.moments[0].likedBy.length, 1)
+  assert.equal(saved.anticipationCount, 3)
+})
+
+test('结束后旧成员仍可进详情和发回味，新成员不可用旧邀请加入', async () => {
+  const call = setup()
+  const held = { ...event, endAt: Date.now() + 10000 }
+  await call('甲', 'upsertEvent', held)
+  const { code, expiresAt } = await call('甲', 'invite', held.id)
+  assert.equal(expiresAt, held.endAt)
+  await call('乙', 'join', code)
+  call.advance(20000)
+  assert.match((await call('甲', 'invite', held.id)).error, /已结束/)
+  assert.match((await call('丙', 'join', code)).error, /已结束/)
+  assert.equal((await call('乙', 'join', code)).eventId, held.id)
+  assert.equal((await call('乙', 'addMoment', held.id, { text: '回味' })).phaseAtCreation, 'after')
+})
+
+test('移除成员保留发表时的署名，编辑文字保留已删除地点和发布阶段', async () => {
+  const call = setup()
+  const created = await call('甲', 'upsertEvent', { ...event, stops: [{ name: '旧地点' }] })
+  const stopId = created.state.events[0].stops[0].id
+  const { code } = await call('甲', 'invite', event.id)
+  const peer = (await call('乙', 'join', code)).state.user.id
+  await call('乙', 'saveProfile', 'name', '原昵称')
+  const { momentId } = await call('乙', 'addMoment', event.id, { text: '原文字', stopId })
+  await call('甲', 'upsertEvent', { ...event, endAt: 20, stops: [] })
+  const edited = await call('乙', 'updateMoment', event.id, momentId, { text: '改文字', stopId })
+  assert.equal(edited.phaseAtCreation, 'during')
+  assert.equal(edited.state.events[0].moments[0].locationName, '旧地点')
+  await call('乙', 'saveProfile', 'name', '新昵称')
+  const removed = await call('甲', 'removeEventMember', event.id, peer)
+  assert.equal(removed.state.events[0].moments[0].authorName, '原昵称')
+  assert.equal(removed.state.events[0].moments[0].authorRemoved, true)
+  assert.equal((await call('乙', 'snapshot')).state.events.length, 0)
+})
+
+test('媒体上传重试复用记录，清理任务按引用和留存期分批删除', async () => {
+  const call = setup()
+  const image = '/9j/AAAA'
+  await call('甲', 'upsertEvent', event)
+  const { file } = await call('甲', 'upload', event.id, image, 'draft-post-1')
+  assert.equal((await call('甲', 'upload', event.id, image, 'draft-post-1')).file, file)
+  const { file: orphan } = await call('甲', 'upload', event.id, image, 'abandoned-draft')
+  const { momentId } = await call('甲', 'addMoment', event.id, { id: 'draft-post-1', text: '带照片', images: [file] })
+  await call('甲', 'addMomentComment', event.id, momentId, null, '评论')
+  call.advance(25 * 60 * 60 * 1000)
+  assert.equal((await call.cleanup()).ok, true)
+  assert.equal(call.tables.get('moment_media').has(orphan), false)
+  assert.equal(call.tables.get('moment_media').has(file), true)
+  await call('甲', 'deleteMoment', event.id, momentId)
+  assert.equal((await call('甲', 'photo', event.id, file)).ok, false)
+  assert.equal((await call.cleanup()).ok, true)
+  assert.equal(call.tables.get('moment_media').has(file), true)
+  call.advance(31 * 86400000)
+  for (let i = 0; i < 3; i++) assert.equal((await call.cleanup()).ok, true)
+  assert.equal(call.tables.get('moment_media').has(file), false)
+  assert.equal(call.tables.get('moment_comments').size, 0)
+  assert.equal(call.tables.get('moments').get(momentId).text, '')
+  assert.ok(call.tables.get('moments').get(momentId).purgedAt)
+  const retry = await call('甲', 'addMoment', event.id, { id: 'draft-post-1', text: '原发布', images: [file] })
+  assert.equal(retry.momentId, momentId)
+  assert.equal(retry.state.events[0].moments.length, 0)
+})
+
+test('单条动态的评论回读与相聚快照一致，并重新校验成员和动态归属', async () => {
+  const call = setup()
+  const created = await call('甲', 'upsertEvent', event)
+  const ownerId = created.state.user.id
+  const invite = await call('甲', 'invite', event.id)
+  const member = await call('乙', 'join', invite.code)
+  const { momentId } = await call('甲', 'addMoment', event.id, { text: '照片随记' })
+  const { commentId } = await call('甲', 'addMomentComment', event.id, momentId, null, '约好了', '', 'main-comment')
+  const reply = await call('乙', 'addMomentComment', event.id, momentId, null, '收到', commentId, 'reply-comment')
+  await call('乙', 'setCommentLike', event.id, momentId, commentId, true)
+  await call('甲', 'deleteMomentComment', event.id, momentId, commentId)
+  const full = await call('甲', 'snapshot')
+  const scoped = await call('甲', 'commentThread', event.id, momentId)
+  assert.equal(scoped.actorId, ownerId)
+  assert.equal(scoped.thread.anticipationCount, full.state.events[0].anticipationCount)
+  assert.deepEqual(scoped.thread.comments, full.state.events[0].moments[0].comments)
+  assert.equal(scoped.thread.comments.find(item => item.id === commentId).text, '')
+  assert.equal(scoped.thread.comments.find(item => item.id === reply.commentId).parentId, commentId)
+
+  await call('甲', 'upsertEvent', { ...event, id: 'other-group' })
+  assert.equal((await call('甲', 'commentThread', 'other-group', momentId)).ok, false)
+  assert.equal((await call('陌生人', 'commentThread', event.id, momentId)).ok, false)
+  await call('甲', 'removeEventMember', event.id, member.state.user.id)
+  assert.equal((await call('乙', 'commentThread', event.id, momentId)).ok, false)
+  await call('甲', 'deleteMoment', event.id, momentId)
+  assert.equal((await call('甲', 'commentThread', event.id, momentId)).ok, false)
+})
+
+test('统一评论组件通过客户端和云函数完成发布、回复、点赞、编辑及删除', async () => {
+  const call = setup()
+  const created = await call('甲', 'upsertEvent', event)
+  const { momentId } = await call('甲', 'addMoment', event.id, { text: '联调动态' })
+  const { code } = await call('甲', 'invite', event.id)
+  await call('乙', 'join', code)
+  const root = await call('乙', 'addMomentComment', event.id, momentId, null, '原评论')
+
+  const store = require('../utils/store')
+  store.useCloud()
+  let definition
+  global.Component = value => { definition = value }
+  require('../components/moment-comments/index')
+  const changes = []
+  const panel = {
+    ...definition.methods, data: structuredClone(definition.data),
+    setData(patch) { Object.assign(this.data, patch) },
+    triggerEvent(name) { changes.push(name) }
+  }
+  const page = {}
+  let confirm
+  global.getCurrentPages = () => [page]
+  global.getApp = () => ({ loginToCloud: async () => created.state.user.id })
+  global.wx = {
+    showToast() {},
+    showModal(options) { confirm = options },
+    cloud: { callFunction: async ({ data }) => ({ result: await call('甲', data.action, ...data.args) }) }
+  }
+  assert.equal(await store.refresh(), true)
+  panel.open(event.id, momentId)
+  assert.equal(panel.data.visibleCommentCount, 1)
+
+  const enter = value => panel.onCommentInput({ detail: { value } })
+  const target = (id, mode) => ({ currentTarget: { dataset: { id, mode } } })
+  panel.chooseCommentTarget(target(root.commentId, 'reply'))
+  enter('同意')
+  await panel.submitComment()
+  const reply = panel.data.comments.find(item => item.mine)
+  assert.equal(reply.parentId, root.commentId)
+  assert.equal(panel.data.visibleCommentCount, 2)
+  await panel.likeComment(target(root.commentId))
+  assert.equal(panel.data.comments.find(item => item.id === root.commentId).liked, true)
+  panel.chooseCommentTarget(target(reply.id, 'edit'))
+  enter('同意，周末见')
+  await panel.submitComment()
+  assert.equal(panel.data.comments.find(item => item.id === reply.id).text, '同意，周末见')
+  panel.deleteComment(target(reply.id))
+  await confirm.success({ confirm: true })
+  confirm.complete()
+  assert.equal(panel.data.visibleCommentCount, 1)
+  assert.equal(store.getMemberEvent(event.id).moments[0].comments.length, 1)
+  assert.equal(changes.filter(name => name === 'change').length, 3)
 })
