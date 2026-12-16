@@ -16,9 +16,9 @@ function pageWith(data = {}) {
   }
 }
 
-test('首页封面编辑只向创建者展示，并提供照片预览、构图、恢复与保存操作', () => {
+test('首页封面编辑向所有相聚成员展示，并提供照片预览、构图、恢复与保存操作', () => {
   const template = fs.readFileSync(require.resolve('../pages/home/index.wxml'), 'utf8')
-  assert.match(template, /wx:if="{{canEditCover}}".*catchtap="openCoverEditor"/)
+  assert.match(template, /class="hero-cover-edit".*catchtap="openCoverEditor"/)
   assert.match(template, /coverEditorOpen/)
   assert.match(template, /bindtap="chooseCover"/)
   assert.match(template, /bindtap="restoreCover"/)
@@ -35,9 +35,9 @@ test('首页封面编辑只向创建者展示，并提供照片预览、构图�
   owner.closeCoverEditor()
   assert.equal(owner.covered, false)
 
-  const member = pageWith({ canEditCover: false, event: { id: 'group' } })
+  const member = pageWith({ hasEvent: true, event: { id: 'group' } })
   member.openCoverEditor()
-  assert.equal(member.data.coverEditorOpen, false)
+  assert.equal(member.data.coverEditorOpen, true)
 })
 
 test('默认封面按地点优先匹配，再使用事件主题和旅行兜底', () => {

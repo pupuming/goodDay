@@ -8,7 +8,10 @@
       <image wx:if="{{avatarSrc}}" class="user-portrait" src="{{avatarSrc}}" mode="aspectFill" />
       <view wx:else class="user-portrait default-portrait"></view>
     </view>
-    <view class="group-label"><text class="group-eyebrow">我的分组</text><text class="group-title">{{event.title}}</text></view>
+    <view class="home-today-mood" aria-label="今日心情">
+      <text class="home-today-mood-label">今日心情 ·</text>
+      <text class="home-today-mood-value">{{todayMoodDisplay}}</text>
+    </view>
     <view class="group-nav">
       <button class="group-arrow" aria-label="上一场相聚" disabled="{{!hasPreviousGroup || groupChanging || groupRefreshing}}" bindtap="moveGroup" data-direction="-1">‹</button>
       <text>{{groupPosition}}</text>
@@ -39,7 +42,7 @@
         <text wx:else>{{item.initial || item.name[0]}}</text>
       </view></view><text class="person-name">{{item.name}}</text><text wx:if="{{item.dailyMood}}" class="person-daily-mood">今日心情 · <text class="person-daily-mood-value">{{item.dailyMood}}</text></text></view></view>
     </view>
-    <view class="hero-photo-frame"><image class="hero-photo" src="{{heroImage}}" data-src="{{heroImage}}" binderror="onHeroImageError" mode="aspectFill" style="{{heroCoverStyle}}" /><button wx:if="{{canEditCover}}" class="hero-cover-edit" aria-label="更换相聚封面" catchtap="openCoverEditor">更换封面</button></view>
+    <view class="hero-photo-frame"><image class="hero-photo" src="{{heroImage}}" data-src="{{heroImage}}" binderror="onHeroImageError" mode="aspectFill" style="{{heroCoverStyle}}" /><button class="hero-cover-edit" aria-label="更换相聚封面" catchtap="openCoverEditor">更换封面</button></view>
     <view class="hero-caption"><text class="hero-caption-kicker">{{phaseCopy.chapter}}</text><text class="hero-caption-title">{{event.subtitle || event.title}}</text><text class="hero-caption-place">{{eventRoute}}</text></view>
     <view class="count-footer"><text>{{lastSeenLabel}}</text><text class="arrow-link">{{phaseCopy.action}}　↗</text></view>
   </view>
@@ -48,7 +51,7 @@
   <view wx:if="{{canInvite && shareEventId === event.id && eventPhase !== 'after'}}"><button wx:if="{{shareFailed}}" class="memory-share" disabled="{{groupChanging || groupRefreshing}}" bindtap="retryInvite">重新生成邀请</button><button wx:else class="memory-share" open-type="share" disabled="{{!shareCode || groupChanging || groupRefreshing}}">{{eventPhase === 'during' ? '分享当前相聚' : '微信邀请好友'}}</button></view>
   <view class="home-tools">
     <button class="home-tool" bindtap="openEventList">全部事件</button>
-    <button wx:if="{{eventPhase === 'before'}}" class="home-tool" disabled="{{groupChanging || groupRefreshing}}" bindtap="editTodayMood">{{hasOwnDailyMood ? '修改心情' : '记录心情'}}</button>
+    <button class="home-tool" disabled="{{groupChanging || groupRefreshing}}" bindtap="editTodayMood">{{hasOwnDailyMood ? '修改心情' : '记录心情'}}</button>
     <button class="home-tool" bindtap="enterInvite">输入邀请码</button>
   </view>
 </view>
@@ -170,7 +173,7 @@
       <button class="cover-editor-change" disabled="{{coverSaving}}" bindtap="chooseCover">从相册上传</button>
       <button class="cover-editor-save" loading="{{coverSaving}}" disabled="{{coverSaving}}" bindtap="saveCover">保存封面</button>
     </view>
-    <text class="cover-editor-note">封面仅相聚成员可见，保存前会进行图片审核。</text>
+    <text class="cover-editor-note">相聚成员都可以更换封面，更改后本场成员共同看到。保存前会进行图片审核。</text>
   </view>
 </view>
 

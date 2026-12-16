@@ -213,13 +213,15 @@ Page({
     const requestId = this.momentRequestId ||= momentActions.newRequestId()
     const mood = this.data.selectedMood
     this.setData({ submitting: true })
-    let images
-    try {
-      images = await momentActions.saveImages(event.id, this.data.draftImages, requestId)
-    } catch (error) {
-      this.setData({ submitting: false })
-      wx.showToast({ title: error.publicMessage || '照片保存失败，请重试', icon: 'none' })
-      return
+    let images = this.data.draftImages.filter(path => typeof path === 'string' && path.startsWith('cloud://'))
+    if (images.length !== this.data.draftImages.length) {
+      try {
+        images = await momentActions.saveImages(event.id, this.data.draftImages, requestId)
+      } catch (error) {
+        this.setData({ submitting: false })
+        momentActions.publishError(error.publicMessage ? new Error(error.publicMessage) : error)
+        return
+      }
     }
     const createdAt = Date.now()
     const content = { text, mood, stopId, locationName: this.data.stopOptions.find(stop => stop.id === stopId)?.name || '', images }

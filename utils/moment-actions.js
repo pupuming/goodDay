@@ -1,5 +1,19 @@
 const store = require('./store')
 
+const MODERATION_QUOTA_ERROR = '微信内容审核次数暂时用完，请保留这条动态，额度恢复后再试'
+
+function isModerationQuotaError(error) {
+  return /审核额度已用完|审核次数暂时用完/.test(error?.message || '')
+}
+
+function publishError(error) {
+  if (isModerationQuotaError(error)) {
+    wx.showToast({ title: MODERATION_QUOTA_ERROR, icon: 'none', duration: 3000 })
+    return
+  }
+  wx.showToast({ title: error?.message || '云端保存失败，请重试', icon: 'none' })
+}
+
 function confirmDeleteMoment(eventId, momentId, onDeleted) {
   wx.showModal({
     title: '删除这条动态？',
@@ -27,6 +41,7 @@ function choosePhotos(options) {
 }
 
 async function saveImages(eventId, paths, requestId) {
+  if (!paths.length) return []
   const { upload } = require('./cloud-data')
   const files = []
   let index = 0
@@ -57,4 +72,4 @@ async function setMomentLike(page, eventId, moment, render) {
   } finally { page.momentLikeBusy = false }
 }
 
-module.exports = { newRequestId, setMomentLike, confirmDeleteMoment, saveImages, choosePhotos }
+module.exports = { newRequestId, setMomentLike, confirmDeleteMoment, saveImages, choosePhotos, isModerationQuotaError, publishError }

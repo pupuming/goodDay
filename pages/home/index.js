@@ -58,7 +58,7 @@ Page({
   data: {
     loadState: 'loading',
     avatarSrc: '', event: {}, hasEvent: false, countdown: {}, eventBuddy: '阿禾', eventDate: '', eventPlace: '', eventRange: '', eventRoute: '', groupPosition: '', hasPreviousGroup: false, hasNextGroup: false, groupMotion: '', groupChanging: false, groupRefreshing: false,
-    monthLabel: '', approachOffset: 0, userName: '林林', memberAvatars: [], memberNames: '', eventPhase: 'before',
+    monthLabel: '', approachOffset: 0, userName: '林林', memberAvatars: [], memberNames: '', eventPhase: 'before', todayMood: '', todayMoodDisplay: '未记录',
     lastSeenLabel: '新的故事，从这次开始', topInset: 70, hasOwnDailyMood: false, entryVisible: false, entrySaving: false, entryError: '', entryMoods: ENTRY_MOODS,
     selectedEntryMood: '', themeClass: '', prepCompleted: 0, prepTotal: 0,
     countdownProgress: 0, dateStamp: '', heroImage: '/assets/travel/travel-hero.jpg', ownStatus: '', anticipationHearts: [], heartOffset: 0, sensorOffset: 0, jarDragging: false,
@@ -210,10 +210,12 @@ Page({
     const statusOf = userId => memberStatuses.find(item => item.userId === userId)?.status?.trim() || ''
     const today = date.businessDay()
     const dailyMoods = current.dailyMoods || []
-    const ownMood = store.getDailyMood(current.id, today)?.mood || ''
+    const ownMood = dailyMoods.find(mood => mood.userId === state.user.id && mood.date === today)?.mood ||
+      store.getDailyMood(current.id, today)?.mood ||
+      (state.user.dailyMoodDate === today ? state.user.dailyMood : '') || ''
     const memberAvatars = store.getEventMembers(current).slice(0, store.MAX_EVENT_MEMBERS).map(item => ({
       ...item, status: statusOf(item.id), isSelf: item.id === state.user.id,
-      dailyMood: item.id === state.user.id ? ownMood : dailyMoods.find(mood => mood.userId === item.id && mood.date === today)?.mood || ''
+      dailyMood: item.id === state.user.id ? '' : dailyMoods.find(mood => mood.userId === item.id && mood.date === today)?.mood || ''
     }))
     const memberNames = memberAvatars.map(item => item.name).join('、')
     const lastEvent = events.filter(item => item.id !== current.id && item.endAt <= Date.now() && item.memberIds.some(id => id !== state.user.id && current.memberIds.includes(id))).sort((left, right) => right.endAt - left.endAt)[0]
@@ -236,9 +238,10 @@ Page({
       eventRange: `${date.formatDate(current.startAt, { year: true })} — ${date.formatDate(current.endAt, { year: true })}`, eventRoute: (current.stops || []).map(stop => stop.name).join(' · '),
       eventBuddy: memberAvatars.slice(1).map(item => item.name).join('、') || '大家', lastSeenLabel, monthLabel: date.businessDateLabel().split('月')[0] + '月', prepItems,
       prepCompleted, prepTotal: prepItems.length, countdownProgress, dateStamp: date.businessTime(Date.now()),
+      todayMood: ownMood, todayMoodDisplay: ownMood || '未记录',
       heroImage: currentCover.src, hasOwnDailyMood: Boolean(ownMood), ownStatus, buddyStatus, currentUserId: state.user.id,
       anticipationHearts: anticipationHearts(current.anticipationCount, memberAvatars), heartOffset: this.data.heartOffset || 0,
-      canEditCover: current.creatorId === state.user.id,
+      canEditCover: current.memberIds.includes(state.user.id),
       customCoverVersion: current.customCoverVersion || '',
       heroCoverStyle: currentCover.style
     })
@@ -273,7 +276,7 @@ Page({
     this.setData({ heroImage: next, heroCoverStyle: '' })
   },
   editTodayMood() {
-    if (this.data.eventPhase === 'before' && !this.data.groupRefreshing) this.openTodayMood(false)
+    if (!this.data.groupRefreshing) this.openTodayMood(false)
   },
   openTodayMood(automatic, now = Date.now()) {
     const eventId = this.data.event?.id
@@ -302,13 +305,13 @@ Page({
       this.resolveEntry()
       return
     }
-    if (action !== 'skip' && this.data.eventPhase !== 'before') return
+    if (action !== 'skip' && entry.automatic && this.data.eventPhase !== 'before') return
     this.setData({ entrySaving: true, entryError: '' })
     let saved
     try {
       if (action === 'skip') saved = await store.completeDailyMoodPrompt(entry.day)
-      else if (action === 'remove') saved = await store.removeDailyMood(entry.eventId, entry.day, 'entry')
-      else saved = await store.saveDailyMood(entry.eventId, entry.day, mood, 'entry')
+      else if (action === 'remove') saved = await store.removeDailyMood(entry.eventId, entry.day, entry.automatic ? 'entry' : 'manual')
+      else saved = await store.saveDailyMood(entry.eventId, entry.day, mood, entry.automatic ? 'entry' : 'manual')
     } catch (_) { /* 可以在当前提示内重试 */ }
     if (this.moodEntry !== entry) return
     if (entry.userId !== store.getState()?.user?.id) {
@@ -592,7 +595,7 @@ Page({
     return 'object-position:' + value.x + '% ' + value.y + '%;transform:scale(' + value.zoom + ')'
   },
   openCoverEditor() {
-    if (this.data.groupChanging || !this.data.canEditCover || !this.data.event.id || this.data.coverSaving) return
+    if (this.data.groupChanging || !this.data.hasEvent || !this.data.event.id || this.data.coverSaving) return
     this.coverDraftPath = ''
     this.setData({
       coverEditorOpen: true, coverDraftSrc: this.data.heroImage,

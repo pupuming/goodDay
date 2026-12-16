@@ -15,6 +15,8 @@
         "avatarVersion",
         "avatarContent",
         "dailyMoodPromptDate",
+        "dailyMood",
+        "dailyMoodDate",
         "createdAt",
         "updatedAt"
       ],
@@ -254,7 +256,7 @@
     },
     {
       "name": "daily_moods",
-      "description": "按相聚、用户和日期记录每日心情。仅当天的心情会显示给同一相聚的当前成员",
+      "description": "每日心情当前保存在 users.dailyMood 和 users.dailyMoodDate，按账号与北京时间自然日唯一；旧版按相聚存储的记录保留兼容读取",
       "fields": [
         "_id",
         "eventId",

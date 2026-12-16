@@ -323,17 +323,22 @@ function applyDailyMoodWrite(result) {
   const { dailyMoodChange: change, dailyMoodPromptDate } = result
   if (!change && !dailyMoodPromptDate) return false
   if (change) {
-    const event = state.events.find(item => item.id === change.eventId)
-    if (!event) return false
     const userId = state.user.id
     const { eventId, date, mood } = change
     state.moods = (state.moods || []).filter(item => item.eventId !== eventId || item.date !== date)
-    event.dailyMoods = (event.dailyMoods || []).filter(item => item.userId !== userId || item.date !== date)
+    for (const event of state.events || []) {
+      event.dailyMoods = (event.dailyMoods || []).filter(item => item.userId !== userId || item.date !== date)
+    }
+    state.user.dailyMood = mood || ''
+    state.user.dailyMoodDate = date
     if (mood) {
       state.moods.push({ ...change, userId })
-      event.dailyMoods.push({ userId, date, mood })
+      for (const event of state.events || []) {
+        if (event.id === eventId || event.memberIds?.includes(userId)) event.dailyMoods.push({ userId, date, mood })
+      }
     }
-    if (Number.isFinite(result.anticipationCount)) event.anticipationCount = result.anticipationCount
+    const event = state.events.find(item => item.id === eventId)
+    if (event && Number.isFinite(result.anticipationCount)) event.anticipationCount = result.anticipationCount
   }
   if (dailyMoodPromptDate) state.dailyMoodPromptDate = dailyMoodPromptDate
   return true

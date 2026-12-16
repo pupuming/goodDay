@@ -466,18 +466,55 @@ function saveSettings(settings) {
 }
 
 function getDailyMood(eventId, date) {
-  if (!getMemberEvent(eventId) || !date) return null
+  const state = getState()
+  const userId = state?.user?.id
+  if (!userId || !getMemberEvent(eventId) || !date) return null
+  if (state.user.dailyMoodDate === date) {
+    return state.user.dailyMood ? { eventId, userId, date, mood: state.user.dailyMood } : null
+  }
   const moods = wx.getStorageSync(DAILY_MOOD_KEY) || {}
-  return moods[`${eventId}:${date}`] || null
+  const key = `${userId}:${date}`
+  if (moods[key]) return moods[key]
+  const legacy = [
+    ...getMemberEvents(userId).map(event => moods[`${event.id}:${date}`]),
+    ...(state.moods || []).filter(item => item.date === date && getMemberEvent(item.eventId, userId)),
+    ...getMemberEvents(userId).flatMap(event => (event.dailyMoods || [])
+      .filter(item => item.userId === userId && item.date === date)
+      .map(item => ({ ...item, eventId: event.id })))
+  ].filter(Boolean).sort((first, second) => (second.updatedAt || 0) - (first.updatedAt || 0))[0]
+  if (!legacy) return null
+  moods[key] = { ...legacy, eventId, userId, date }
+  state.user.dailyMood = legacy.mood
+  state.user.dailyMoodDate = date
+  for (const event of state.events || []) {
+    if (event.memberIds?.includes(userId)) {
+      event.dailyMoods = (event.dailyMoods || []).filter(item => item.userId !== userId || item.date !== date)
+      event.dailyMoods.push({ userId, date, mood: legacy.mood })
+    }
+  }
+  try {
+    wx.setStorageSync(DAILY_MOOD_KEY, moods)
+    saveState(state)
+  } catch (_) { /* 兼容读取仍可使用旧记录 */ }
+  return moods[key]
 }
 
 function removeDailyMood(eventId, date) {
   if (!getMemberEvent(eventId) || !date) return false
   const moods = wx.getStorageSync(DAILY_MOOD_KEY) || {}
-  delete moods[eventId + ':' + date]
+  const state = getState()
+  const userId = state?.user?.id
+  if (!userId) return false
+  state.user.dailyMood = ''
+  state.user.dailyMoodDate = date
+  delete moods[`${userId}:${date}`]
+  for (const event of state.events || []) {
+    delete moods[`${event.id}:${date}`]
+    event.dailyMoods = (event.dailyMoods || []).filter(item => item.userId !== userId || item.date !== date)
+  }
   try {
     wx.setStorageSync(DAILY_MOOD_KEY, moods)
-    return true
+    return saveState(state)
   } catch (error) {
     return false
   }
@@ -486,14 +523,27 @@ function removeDailyMood(eventId, date) {
 function saveDailyMood(eventId, date, mood) {
   const allowedMoods = ['开心', '期待', '着急', '忙碌']
   if (!getMemberEvent(eventId) || !date || !allowedMoods.includes(mood)) return false
+  const state = getState()
   const moods = wx.getStorageSync(DAILY_MOOD_KEY) || {}
-  const isFirstToday = !moods[`${eventId}:${date}`]
-  moods[`${eventId}:${date}`] = { eventId, date, mood, updatedAt: Date.now() }
+  const userId = state?.user?.id
+  if (!userId) return false
+  const key = `${userId}:${date}`
+  const previous = getDailyMood(eventId, date)
+  const isFirstToday = !previous
+  const entry = { eventId, userId, date, mood, updatedAt: Date.now() }
+  state.user.dailyMood = mood
+  state.user.dailyMoodDate = date
+  moods[key] = entry
+  for (const event of state.events || []) {
+    if (!event.memberIds?.includes(userId)) continue
+    event.dailyMoods = (event.dailyMoods || []).filter(item => item.userId !== userId || item.date !== date)
+    event.dailyMoods.push({ userId, date, mood })
+    if (event.id === eventId && isFirstToday) recordAnticipation(event, 'mood', date)
+  }
   try {
     wx.setStorageSync(DAILY_MOOD_KEY, moods)
     completeDailyMoodPrompt(date)
-    if (isFirstToday) mutateEvent(eventId, event => { recordAnticipation(event, 'mood', date) })
-    return true
+    return saveState(state)
   } catch (error) {
     return false
   }
@@ -503,7 +553,7 @@ function isDailyMoodPromptComplete(date) {
   const userId = getState()?.user?.id
   if (!date || !userId) return false
   const prompts = wx.getStorageSync(DAILY_MOOD_PROMPT_KEY) || {}
-  return prompts[userId] === date || getMemberEvents().some(event => getDailyMood(event.id, date))
+  return prompts[userId] === date || getMemberEvents(userId).some(event => getDailyMood(event.id, date))
 }
 
 function completeDailyMoodPrompt(date) {
@@ -557,10 +607,19 @@ function useCloud() {
   module.exports.refresh = cloudData.refresh
   module.exports.invite = id => cloudData.write('invite', id)
   module.exports.joinByCode = cloudData.joinByCode
-  module.exports.getDailyMood = (eventId, date) => getState()?.moods?.find(m => m.eventId === eventId && m.date === date)
+  module.exports.getDailyMood = (eventId, date) => {
+    const state = getState()
+    if (!state?.events?.some(event => event.id === eventId && event.memberIds?.includes(state.user?.id)) || !date) return null
+    if (state.user?.dailyMoodDate === date) {
+      return state.user.dailyMood ? { userId: state.user.id, date, mood: state.user.dailyMood } : null
+    }
+    const legacy = (state?.moods || []).filter(mood => mood.date === date)
+      .sort((first, second) => (second.updatedAt || 0) - (first.updatedAt || 0))[0]
+    return legacy || null
+  }
   module.exports.isDailyMoodPromptComplete = date => {
     const state = getState()
-    return state?.dailyMoodPromptDate === date || Boolean(state?.moods?.some(mood => mood.date === date))
+    return state?.dailyMoodPromptDate === date || (state?.user?.dailyMoodDate === date && Boolean(state.user.dailyMood)) || Boolean(state?.moods?.some(mood => mood.date === date))
   }
 }
 module.exports.useCloud = useCloud

@@ -138,6 +138,8 @@ test('今日心情按成员、相聚和业务日期展示，跳过与清除保�
   await call('甲', 'setMemberStatus', trip.id, '准备出发')
   const first = await call('甲', 'saveDailyMood', trip.id, today, '期待', 'entry')
   assert.equal(first.state.dailyMoodPromptDate, today)
+  assert.equal(first.state.user.dailyMood, '期待')
+  assert.equal(first.state.user.dailyMoodDate, today)
   const retry = await call('甲', 'saveDailyMood', trip.id, today, '期待', 'entry')
   const firstTrip = first.state.events.find(item => item.id === trip.id)
   assert.equal(retry.state.events.find(item => item.id === trip.id).anticipationCount, firstTrip.anticipationCount)
@@ -149,7 +151,7 @@ test('今日心情按成员、相聚和业务日期展示，跳过与清除保�
   assert.equal(read.events[0].dailyMoods.find(item => item.userId === owner.id).mood, '期待')
   assert.equal(read.events[0].memberStatuses.find(item => item.userId === owner.id).status, '准备出发')
   assert.equal((await call('丙', 'snapshot')).state.events.length, 0)
-  assert.equal(first.state.events.find(item => item.id === another.id).dailyMoods.length, 0)
+  assert.equal(first.state.events.find(item => item.id === another.id).dailyMoods[0].mood, '期待')
 
   const skipped = await call('乙', 'completeDailyMoodPrompt', today)
   assert.equal(skipped.state.dailyMoodPromptDate, today)
@@ -158,6 +160,8 @@ test('今日心情按成员、相聚和业务日期展示，跳过与清除保�
   assert.equal(chosen.state.events[0].dailyMoods.length, 2)
   const cleared = await call('甲', 'removeDailyMood', trip.id, today, 'entry')
   assert.equal(cleared.state.dailyMoodPromptDate, today)
+  assert.equal(cleared.state.user.dailyMood, '')
+  assert.equal(cleared.state.user.dailyMoodDate, today)
   assert.equal(cleared.state.events.find(item => item.id === trip.id).dailyMoods[0].userId, guest.id)
   assert.equal((await call('甲', 'removeDailyMood', trip.id, today, 'entry')).ok, true)
   await call('甲', 'removeEventMember', trip.id, guest.id)
@@ -589,7 +593,7 @@ test('详情页确认删除后返回首页，创建者重试不改写删除时�
   assert.equal((await call('乙', 'deleteEvent', event.id)).ok, false)
 })
 
-test('相聚创建者可上传封面和调整构图，成员只读，恢复默认会移除图片', async () => {
+test('相聚成员可上传封面和调整构图，共享新封面并恢复默认', async () => {
   const call = setup()
   const created = await call('甲', 'upsertEvent', event)
   const image = Buffer.from('ffd8ffc0000b080200020001011100ffda0008010100003f0011ffd9', 'hex').toString('base64')
@@ -604,7 +608,6 @@ test('相聚创建者可上传封面和调整构图，成员只读，恢复默�
   const { code } = await call('甲', 'invite', event.id)
   const joined = await call('乙', 'join', code)
   assert.equal((await call('乙', 'eventCover', event.id, uploaded.coverVersion)).content, image)
-  assert.equal((await call('乙', 'saveEventCover', event.id, 'restore')).ok, false)
 
   const adjusted = await call('甲', 'saveEventCover', event.id, 'crop', '', { zoom: 2.2, x: 70, y: 25 }, uploaded.coverVersion)
   assert.equal(adjusted.coverVersion, uploaded.coverVersion)
@@ -613,7 +616,10 @@ test('相聚创建者可上传封面和调整构图，成员只读，恢复默�
   assert.equal((await call('甲', 'saveEventCover', event.id, 'crop', '', crop, 'stale-version')).ok, false)
   assert.equal((await call('甲', 'saveEventCover', event.id, 'crop', '', { zoom: 9, x: 50, y: 50 }, uploaded.coverVersion)).ok, false)
 
-  const restored = await call('甲', 'saveEventCover', event.id, 'restore', '', null, uploaded.coverVersion)
+  const memberUpdated = await call('乙', 'saveEventCover', event.id, 'image', image, { zoom: 1, x: 50, y: 50 })
+  assert.ok(memberUpdated.coverVersion)
+  assert.equal((await call('甲', 'eventCover', event.id, memberUpdated.coverVersion)).content, image)
+  const restored = await call('乙', 'saveEventCover', event.id, 'restore', '', null, memberUpdated.coverVersion)
   assert.equal(restored.state.events[0].customCoverVersion, '')
   assert.equal(restored.state.events[0].customCoverContent, undefined)
   assert.equal((await call('甲', 'eventCover', event.id, uploaded.coverVersion)).ok, false)

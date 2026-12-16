@@ -145,7 +145,15 @@ async function snapshot(uid) {
     return id => groups.get(id) || []
   }
   const statusFor = grouped(members.filter(m => m.status === 'active' && m.statusText?.trim()), 'eventId')
-  const moodsFor = grouped(todaysMoods, 'eventId')
+  const legacyMoodByUser = new Map()
+  for (const mood of todaysMoods.sort((first, second) => (second.updatedAt || 0) - (first.updatedAt || 0))) {
+    if (!legacyMoodByUser.has(mood.userId)) legacyMoodByUser.set(mood.userId, mood)
+  }
+  const dailyMoodOf = userId => {
+    const profile = profiles.get(userId)
+    if (profile?.dailyMoodDate === today) return profile.dailyMood || ''
+    return legacyMoodByUser.get(userId)?.mood || ''
+  }
   const stopsFor = grouped(stops.sort((a,b) => a.order - b.order), 'eventId')
   const prepFor = grouped(prep.sort((a,b) => a.order - b.order), 'eventId')
   const commentsFor = grouped(comments.sort((a,b) => a.createdAt - b.createdAt), 'momentId')
@@ -175,9 +183,9 @@ async function snapshot(uid) {
     event.location = event.stops[0] || null
     event.prepItems = prepFor(event.id).map(asItem)
     event.memberStatuses = statusFor(event.id).map(m => ({ userId: m.userId, status: m.statusText.trim(), memberColor: colorByUser[m.userId] }))
-    event.dailyMoods = moodsFor(event.id)
-      .filter(m => event.memberIds.includes(m.userId) && eventRows.some(member => member.userId === m.userId))
-      .map(m => ({ userId: m.userId, date: m.date, mood: m.mood }))
+    event.dailyMoods = eventRows.filter(member => event.memberIds.includes(member.userId))
+      .map(member => ({ userId: member.userId, date: today, mood: dailyMoodOf(member.userId) }))
+      .filter(mood => mood.mood)
     const displayAuthor = authorFor(event, members.filter(member => member.eventId === event.id), nameOf)
     event.moments = momentsFor(event.id).map(row => ({
       ...asItem(row), ...displayAuthor(row),
@@ -185,6 +193,8 @@ async function snapshot(uid) {
       comments: publicComments(commentsFor(row._id), displayAuthor)
     }))
   }
+  user.dailyMood = dailyMoodOf(uid)
+  user.dailyMoodDate = profiles.get(uid)?.dailyMoodDate === today || legacyMoodByUser.has(uid) ? today : ''
   return { user, companions: [...companions.values()], events: events.sort((a,b) => b.createdAt - a.createdAt),
     moods: moods.filter(m => ids.includes(m.eventId)), dailyMoodPromptDate: profiles.get(uid)?.dailyMoodPromptDate || '' }
 }
@@ -193,7 +203,7 @@ async function memberProfiles(ids) {
   const batches = []
   for (let i = 0; i < ids.length; i += 20) {
     batches.push(db.collection('users').where({ _id: db.command.in(ids.slice(i, i + 20)) })
-      .field({ _id: true, displayName: true, avatarVersion: true, dailyMoodPromptDate: true }).limit(20).get())
+      .field({ _id: true, displayName: true, avatarVersion: true, dailyMoodPromptDate: true, dailyMood: true, dailyMoodDate: true }).limit(20).get())
   }
   const results = await Promise.all(batches)
   return new Map(results.flatMap(({ data }) => data.map(row => [row._id, row])))
@@ -213,7 +223,6 @@ function validCoverCrop(crop) {
 async function saveEventCover(tx, uid, args, now) {
   const [eventId, mode, content, crop, version] = args
   const event = await memberEvent(tx, validId(eventId), uid)
-  check(event.creatorId === uid, '只有创建者可以更换相聚封面')
   if (mode === 'restore') {
     await change(tx, 'events', eventId, {
       customCoverContent: '', customCoverVersion: '', customCoverCrop: null, updatedAt: now
@@ -398,23 +407,25 @@ async function mutate(tx, uid, request, legacyPhotos) {
     check(typeof id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(id))
     const mode = action === 'saveDailyMood' ? fourth : third
     const today = dateKey(now)
-    if (mode === 'entry') {
+    if (mode === 'entry' || mode === 'manual') {
       check(id === today, '日期已更新，请重新选择')
-      if (action === 'saveDailyMood') check(now < event.startAt, '相聚已开始，无法记录新的心情')
+      if (mode === 'entry' && action === 'saveDailyMood') check(now < event.startAt, '相聚已开始，无法记录新的心情')
     }
     const day = mode === true ? today : id
-    const moodId = key(uid, eventId, day)
-    const previous = await read(tx, 'daily_moods', moodId)
+    const profile = await read(tx, 'users', uid)
+    check(profile, '账号尚未就绪，请重试')
+    const legacyMood = await read(tx, 'daily_moods', key(uid, eventId, day))
+    const previousMood = profile.dailyMoodDate === day ? profile.dailyMood || '' : legacyMood?.mood || ''
     if (action === 'removeDailyMood') {
-      if (previous) await tx.collection('daily_moods').doc(moodId).remove()
-      const dailyMoodPromptDate = previous && day === today ? today : ''
+      if (day === today) await change(tx, 'users', uid, { dailyMood: '', dailyMoodDate: day, updatedAt: now })
+      const dailyMoodPromptDate = previousMood && day === today ? today : ''
       if (dailyMoodPromptDate) await markDailyMoodPrompt(tx, uid, dailyMoodPromptDate)
       return { dailyMoodChange: { eventId, date: day, mood: '', updatedAt: now }, dailyMoodPromptDate }
     }
     check(['开心', '期待', '着急', '忙碌'].includes(third))
     const dailyMoodChange = { eventId, date: day, mood: third, updatedAt: now }
-    if (previous?.mood !== third) await put(tx, 'daily_moods', moodId, { ...dailyMoodChange, userId: uid })
-    if (!previous) await awardAnticipation(tx, event, uid, 'mood', day, now)
+    await change(tx, 'users', uid, { dailyMood: third, dailyMoodDate: day, updatedAt: now })
+    if (!previousMood) await awardAnticipation(tx, event, uid, 'mood', day, now)
     if (day === today) await markDailyMoodPrompt(tx, uid, day)
     return { dailyMoodChange, dailyMoodPromptDate: day === today ? today : '', anticipationCount: event.anticipationCount }
   } else if (['savePreparation','deletePreparation','togglePreparation'].includes(action)) {
@@ -606,8 +617,7 @@ async function moderate(request, uid, openid) {
     case 'addMomentComment': fields = [args[3]]; scene = 2; break
     case 'updateMomentComment': fields = [args[4]]; scene = 2; break
     case 'saveEventCover': {
-      const event = await memberEvent(db, args[0], uid)
-      check(event.creatorId === uid, '只有创建者可以更换相聚封面')
+      await memberEvent(db, args[0], uid)
       if (args[1] === 'image') await checkImage(args[2])
       return legacyPhotos
     }
