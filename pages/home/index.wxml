@@ -8,7 +8,7 @@
       <image wx:if="{{avatarSrc}}" class="user-portrait" src="{{avatarSrc}}" mode="aspectFill" />
       <view wx:else class="user-portrait default-portrait"></view>
     </view>
-    <view class="home-today-mood" aria-label="今日心情">
+    <view class="home-today-mood" aria-role="button" aria-label="编辑今日心情" bindtap="editTodayMood">
       <text class="home-today-mood-label">今日心情 ·</text>
       <text class="home-today-mood-value">{{todayMoodDisplay}}</text>
     </view>
