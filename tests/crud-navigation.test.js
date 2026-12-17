@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const store = require('../utils/store')
 const navigation = require('../utils/navigation')
 const { buildMemoryEvents } = require('../utils/memory-map')
+const { seedLocalStore } = require('./helpers/local-fixture')
 
 function seed() {
   const values = new Map()
@@ -10,13 +11,12 @@ function seed() {
     getStorageSync(key) { return structuredClone(values.get(key)) },
     setStorageSync(key, value) { values.set(key, structuredClone(value)) }
   }
-  store.ensureSeedData()
-  return store.getState().user
+  return seedLocalStore(store)
 }
 
 test('deleting an event removes it from member lists and memory and invalidates its active ID', () => {
   const user = seed()
-  const event = store.getEvent('memory-nw')
+  const event = store.getEvent('fixture-memory-event')
   assert.ok(buildMemoryEvents(store.getMemberEvents(), user.id).some(item => item.id === event.id))
   store.setActiveEventId(event.id)
   assert.equal(store.deleteEvent(event.id, 'buddy-he'), false)
@@ -32,7 +32,7 @@ test('deleting an event removes it from member lists and memory and invalidates 
 
 test('responses can only be edited or removed by their author and deleted moments reject mutations', () => {
   const user = seed()
-  const eventId = 'demo-sea-trip'
+  const eventId = 'fixture-event'
   const momentId = 'moment-1'
   const getMoment = () => store.getEvent(eventId).moments.find(item => item.id === momentId)
   assert.equal(store.addMomentComment(eventId, 'missing', user, '回应'), false)
@@ -51,7 +51,7 @@ test('responses can only be edited or removed by their author and deleted moment
 
 test('removing a local companion preserves existing membership and the creator can manage event members', () => {
   const user = seed()
-  const eventId = 'demo-sea-trip'
+  const eventId = 'fixture-event'
   assert.equal(store.saveCompanion('', '小夏', user.id), true)
   const companion = store.getCompanions().find(item => item.name === '小夏')
   assert.equal(store.saveCompanion(companion.id, '夏夏', user.id), true)
@@ -68,7 +68,7 @@ test('removing a local companion preserves existing membership and the creator c
 
 test('cleared moods and deleted preparation items stay removed after reload', () => {
   const user = seed()
-  const eventId = 'demo-sea-trip'
+  const eventId = 'fixture-event'
   const moodDate = '2026-12-14'
   assert.equal(store.saveDailyMood(eventId, moodDate, '期待'), true)
   assert.equal(store.removeDailyMood(eventId, moodDate), true)

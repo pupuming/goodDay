@@ -18,7 +18,7 @@ function open(returnTab) {
   page.handleAddAction({ type: 'event', returnTab })
   return page
 }
-test('全屏创建时收起导航，键盘及地图取消保留草稿，返回原标签', () => {
+test('全屏创建时收起导航，键盘及地图取消保留草稿，返回原标签', async () => {
   for (const url of ['', '/pages/dynamic/index', '/pages/memories/index']) {
     const page = open(url)
     assert.equal(page.covered, true)
@@ -26,6 +26,7 @@ test('全屏创建时收起导航，键盘及地图取消保留草稿，返回�
     page.onCreateKeyboardChange({ detail: { height: 308 } })
     assert.equal(page.data.createKeyboardHeight, 308)
     page.openCreatePlace()
+    await Promise.resolve()
     assert.equal(page.data.createKeyboardHeight, 0)
     assert.equal(page.data.createTitle, '杭州')
     assert.equal(page.data.choosingPlace, false)

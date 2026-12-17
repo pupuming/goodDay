@@ -16,16 +16,20 @@ function pageWith(data = {}) {
   }
 }
 
-test('首页封面编辑向所有相聚成员展示，并提供照片预览、构图、恢复与保存操作', () => {
+test('首页封面编辑向所有相聚成员展示，并提供照片预览、构图、恢复与保存操作', t => {
   const template = fs.readFileSync(require.resolve('../pages/home/index.wxml'), 'utf8')
   assert.match(template, /class="hero-cover-edit".*catchtap="openCoverEditor"/)
   assert.match(template, /coverEditorOpen/)
   assert.match(template, /bindtap="chooseCover"/)
   assert.match(template, /bindtap="restoreCover"/)
   assert.match(template, /bindtap="saveCover"/)
-  assert.equal(template.match(/bindchanging="onCover(?:Zoom|X|Y)"/g).length, 3)
+  assert.equal(template.match(/bindchanging="onCoverAdjustment"/g).length, 3)
 
-  const owner = pageWith({ canEditCover: true, customCoverVersion: 'v1', event: { id: 'group', customCoverCrop: { zoom: 1.4, x: 20, y: 70 } }, heroImage: 'cover' })
+  const event = { id: 'group', customCoverVersion: 'v1', customCoverCrop: { zoom: 1.4, x: 20, y: 70 } }
+  t.mock.method(store, 'getMemberEvent', id => id === event.id ? event : undefined)
+  t.mock.method(store, 'getState', () => ({ user: { id: 'member' } }))
+  const owner = pageWith({ hasEvent: true, canEditCover: true, event })
+  owner.homeCover = { version: 'v1', src: 'cover', style: 'custom' }
   owner.openCoverEditor()
   assert.equal(owner.data.coverEditorOpen, true)
   assert.equal(owner.data.coverDraftSrc, 'cover')
@@ -49,22 +53,35 @@ test('默认封面按地点优先匹配，再使用事件主题和旅行兜底',
   assert.equal(destinationImage({ title: '周末见面', stops: [] }), '/assets/travel/travel-hero.jpg')
 })
 
-test('首页保存自定义图片和恢复系统封面使用独立云端动作', async t => {
-  const page = pageWith({ canEditCover: true, customCoverVersion: 'old', event: { id: 'group' }, coverDraftMode: 'crop', coverZoom: 1.2, coverX: 30, coverY: 60 })
-  let saved
+test('构图与恢复仅在保存时提交，取消恢复丢弃草稿', async t => {
+  const event = { id: 'group', customCoverVersion: 'old', coverRevision: 'r1', coverImage: 'system',
+    customCoverCrop: { zoom: 1.2, x: 30, y: 60 } }
+  const page = pageWith({ hasEvent: true, canEditCover: true, event })
+  page.homeCover = { version: 'old', src: 'custom', style: 'custom' }
   page.load = () => {}
-  store.saveEventCover = async () => {}
-  t.mock.method(store, 'saveEventCover', async (...args) => { saved = args; return { coverVersion: 'new' } })
-  t.mock.method(store, 'getMemberEvents', () => [])
-  t.mock.method(store, 'getActiveEventId', () => '')
+  const writes = []
+  store.saveEventCover ??= async () => {}
+  t.mock.method(store, 'saveEventCover', async (...args) => {
+    writes.push(args)
+    return { coverVersion: 'new' }
+  })
+  t.mock.method(store, 'getMemberEvent', () => event)
   t.mock.method(store, 'getState', () => ({ user: { id: 'owner' } }))
   global.wx = { showToast() {} }
 
+  page.openCoverEditor()
   await page.saveCover()
-  assert.deepEqual(saved, ['group', 'crop', undefined, { zoom: 1.2, x: 30, y: 60 }, 'old'])
+  assert.deepEqual(writes[0], ['group', 'crop', '', { zoom: 1.2, x: 30, y: 60 }, 'old', 'r1'])
   assert.equal(page.data.coverEditorOpen, false)
 
-  page.data.coverEditorOpen = true
-  await page.restoreCover()
-  assert.deepEqual(saved, ['group', 'restore', '', null, 'old'])
+  page.openCoverEditor()
+  page.restoreCover()
+  assert.equal(page.data.coverDraftSrc, 'system')
+  page.closeCoverEditor()
+  assert.equal(writes.length, 1)
+  page.openCoverEditor()
+  assert.equal(page.data.coverDraftSrc, 'custom')
+  page.restoreCover()
+  await page.saveCover()
+  assert.deepEqual(writes[1], ['group', 'restore', '', null, 'old', 'r1'])
 })

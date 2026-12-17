@@ -4,6 +4,7 @@
     "pages/event/index",
     "pages/during/index",
     "pages/comments/index",
+    "pages/moment-detail/index",
     "pages/event-form/index",
     "pages/invite/index",
     "pages/dynamic/index",

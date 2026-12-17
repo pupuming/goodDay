@@ -60,7 +60,13 @@
         <view class="post-action" aria-role="button" aria-label="查看所属事件" data-event-id="{{item.eventId}}" bindtap="openEvent">所属相聚</view>
         <view class="post-action bookmark-action {{item.bookmarked ? 'bookmarked' : ''}}" aria-role="button" aria-label="{{item.bookmarked ? '取消收藏' : '收藏'}}" data-key="{{item.key}}" bindtap="toggleBookmark"><view class="bookmark-icon" aria-hidden="true"></view>{{item.bookmarked ? '已收藏' : '收藏'}}</view>
       </view>
-      <view wx:if="{{item.lastComment}}" class="comment-preview" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="addComment">{{item.lastComment.authorName}}：{{item.lastComment.text}}</view>
+      <view class="post-comments-preview" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="openMomentDetail">
+        <block wx:if="{{item.commentRows.length}}"><view wx:for="{{item.commentRows}}" wx:for-item="comment" wx:key="id" class="comment-preview-row {{comment.isReply ? 'reply' : ''}}">
+          <text class="comment-preview-name">{{comment.authorName || '朋友'}}<text wx:if="{{comment.replyName}}"> 回复 {{comment.replyName}}</text>：</text><text>{{comment.previewText}}</text>
+        </view></block>
+        <text wx:else class="comment-empty-prompt">还没有评论，来聊聊</text>
+        <text class="comment-detail-link">查看动态详情 ›</text>
+      </view>
     </view>
   </view>
 </view>
@@ -92,4 +98,3 @@
   </view>
 </view>
 </block>
-<moment-comments id="moment-comments" theme-class="{{themeClass}}" bind:change="onCommentsChanged" bind:visibilitychange="onCommentVisibility" />

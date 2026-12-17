@@ -3,20 +3,24 @@ const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
 
 const invitation = require('../../utils/invitation')
+const privacy = require('../../utils/privacy')
 
 Page({
-  data: { event: {}, members: [], topInset: 32, loading: true, joining: false, code: '' },
+  data: { event: {}, members: [], topInset: 32, loading: true, joining: false, code: '', syncFailed: false },
   onLoad(options) {
-    this.fromCard = Object.prototype.hasOwnProperty.call(options, 'code')
+    let sceneCode = ''
+    try { sceneCode = options.scene ? decodeURIComponent(options.scene) : '' } catch (_) { sceneCode = options.scene || '' }
+    const code = options.code || sceneCode
+    this.fromCard = Boolean(code)
     this.eventId = options.id || ''
-    this.setData({ topInset: system.contentTopInset(), fromCard: this.fromCard, code: options.code || '' })
+    this.setData({ topInset: system.contentTopInset(), fromCard: this.fromCard, code })
   },
   async onShow() {
     if (this.fromCard) {
       if (!this.data.joinError) await this.acceptInvite()
       return
     }
-    if (!await store.refresh()) { this.setData({ loading: false, event: {}, members: [] }); return }
+    if (!await store.refresh()) { this.setData({ loading: false, event: {}, members: [], syncFailed: true }); return }
     await this.refresh()
   },
   async refresh() {
@@ -28,6 +32,19 @@ Page({
     this.setData({ event, members, memberCount: members.length, full, canManage, loading: false })
     store.showAvatars?.(this, members.map(member => member.id))
     await invitation.prepare(this, event.id)
+    if (this.data.canInvite && this.data.shareCode) this.loadInviteQRCode(event.id, this.data.shareCode)
+  },
+  async loadInviteQRCode(eventId, code) {
+    const version = wx.getAccountInfoSync?.().miniProgram?.envVersion || 'release'
+    try {
+      const result = await store.getInviteQRCode(eventId, code, version)
+      if (this.closed || this.data.shareCode !== code || result.expiresAt <= Date.now()) return
+      const path = wx.env.USER_DATA_PATH + '/invite-' + code + '.png'
+      wx.getFileSystemManager().writeFileSync(path, result.qrBase64, 'base64')
+      this.setData({ qrSrc: path, qrError: '' })
+    } catch (_) {
+      if (!this.closed && this.data.shareCode === code) this.setData({ qrSrc: '', qrError: '二维码暂时无法生成，可使用微信分享或复制邀请码' })
+    }
   },
   onUnload() { this.closed = true },
   async acceptInvite() {
@@ -53,10 +70,21 @@ Page({
       this.setData({ joining: false, loading: false, joinError, retryable: /重试|网络|登录/.test(joinError) })
     }
   },
-  onShareAppMessage: invitation.share,
+  onShareAppMessage(event) {
+    if (!this.data.shareExpiresAt || this.data.shareExpiresAt <= Date.now()) {
+      wx.showToast({ title: '邀请码已过期，正在更新', icon: 'none' })
+      invitation.prepare(this, this.eventId)
+      return { title: '拾光', path: '/pages/home/index' }
+    }
+    return invitation.share.call(this, event)
+  },
   retryInvite: invitation.retry,
   copyCode() {
-    if (this.data.event.endAt > Date.now() && this.data.shareCode) wx.setClipboardData({ data: this.data.shareCode })
+    if (this.data.event.endAt > Date.now() && this.data.shareCode && this.data.shareExpiresAt > Date.now()) privacy.setClipboardData({ data: this.data.shareCode, success: () => wx.showToast({ title: '邀请码已复制', icon: 'success' }), fail: () => wx.showToast({ title: '复制失败，请重试', icon: 'none' }) })
+    else if (this.data.shareCode) wx.showToast({ title: '邀请码已过期，请重新生成', icon: 'none' })
+  },
+  previewInviteQRCode() {
+    if (this.data.qrSrc) wx.previewImage({ current: this.data.qrSrc, urls: [this.data.qrSrc] })
   },
   removeMember(event) {
     const memberId = event.currentTarget.dataset.id

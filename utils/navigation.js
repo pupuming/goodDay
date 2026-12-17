@@ -16,4 +16,9 @@ function eventUrl(page, eventId) {
   return '/pages/' + page + '/index?id=' + encodeURIComponent(eventId)
 }
 
-module.exports = { back, openPage, eventUrl }
+function momentUrl(eventId, momentId, focusComments = false) {
+  return '/pages/moment-detail/index?eventId=' + encodeURIComponent(eventId) +
+    '&momentId=' + encodeURIComponent(momentId) + (focusComments ? '&focusComments=1' : '')
+}
+
+module.exports = { back, openPage, eventUrl, momentUrl }

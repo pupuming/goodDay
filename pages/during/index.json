@@ -1,5 +1,4 @@
 {
   "navigationBarTitleText": "见面中",
-  "usingComponents": { "moment-comments": "/components/moment-comments/index" },
   "enablePullDownRefresh": true
 }

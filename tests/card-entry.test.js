@@ -102,3 +102,10 @@ test('列表同步无需下载照片，详情仅下载当前动态，撤销权�
   await data.refresh()
   assert.deepEqual(deleted,['/temp/sg-photo-target.jpg'])
 })
+
+test('小程序码 scene 参数会作为邀请码冷启动并自动加入', () => {
+  const page = { ...options, data: { ...options.data }, setData(patch) { Object.assign(this.data, patch) } }
+  page.onLoad({ scene: encodeURIComponent(code) })
+  assert.equal(page.fromCard, true)
+  assert.equal(page.data.code, code)
+})

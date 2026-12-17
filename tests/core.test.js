@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 
 const date = require('../utils/date')
 const flow = require('../utils/flow')
+const { seedLocalStore } = require('./helpers/local-fixture')
 
 test('event pages prefer their route event over a different active event', () => {
   const events = [{ id: 'route-event' }, { id: 'active-event' }]
@@ -37,42 +38,43 @@ test('countdown clamps past events to zero', () => {
 
 test('date labels are stable for local device time', () => {
   const value = new Date(2026, 11, 24, 10, 5).getTime()
+  assert.equal(date.localDay(value), '2026-12-24')
+  assert.equal(date.localDay(new Date(2026, 11, 24, 0, 0).getTime()), '2026-12-24')
   assert.equal(date.formatDate(value), '12月24日')
   assert.equal(date.formatDate(value, { year: true }), '2026年12月24日')
   assert.equal(date.formatDate(value, { time: true }), '12月24日 10:05')
   assert.equal(date.durationLabel(value, value + 86400000), '12月24日 — 12月25日')
 })
 
-test('local store seeds once and adds a moment exactly once per call', () => {
+test('local test fixture adds a moment exactly once per call', () => {
   const values = new Map()
   global.wx = {
     getStorageSync(key) { return values.get(key) },
     setStorageSync(key, value) { values.set(key, value) }
   }
   const store = require('../utils/store')
-  store.ensureSeedData()
+  seedLocalStore(store)
   const initial = store.getEvents()
   assert.equal(initial.length, 2)
   assert.equal(initial[0].memberIds.length, 2)
-  store.ensureSeedData()
   assert.equal(store.getEvents().length, 2)
 
   const event = store.getEvent(initial[0].id)
-  assert.equal(store.upsertEvent({ ...event, title: '无权修改' }, 'buddy-he'), false)
+  assert.equal(store.upsertEvent({ ...event, title: '无权修改' }, 'test-companion'), false)
   assert.equal(store.getEvent(event.id).title, event.title)
-  assert.equal(store.upsertEvent({ ...event, title: '创建者修改' }, 'local-user'), true)
+  assert.equal(store.upsertEvent({ ...event, title: '创建者修改' }, 'test-owner'), true)
   assert.equal(store.getEvent(event.id).title, '创建者修改')
 
   const moment = { id: 'test-moment', phaseAtCreation: 'before', createdAt: 5, images: [] }
-  assert.equal(store.addMoment(event.id, { ...moment, authorId: 'local-user' }, 'local-user'), true)
+  assert.equal(store.addMoment(event.id, { ...moment, authorId: 'test-owner' }, 'test-owner'), true)
   assert.equal(store.getEvent(event.id).moments[0].id, 'test-moment')
   assert.equal(store.addMoment(event.id, { ...moment, id: 'outsider', authorId: 'outsider' }, 'outsider'), false)
-  assert.equal(store.updateMoment(event.id, 'test-moment', { text: 'updated' }, 'local-user'), true)
+  assert.equal(store.updateMoment(event.id, 'test-moment', { text: 'updated' }, 'test-owner'), true)
   assert.equal(store.getEvent(event.id).moments[0].text, 'updated')
-  assert.equal(store.updateMoment(event.id, 'test-moment', { text: 'unauthorized' }, 'buddy-he'), false)
-  assert.equal(store.deleteMoment(event.id, 'test-moment', 'local-user'), true)
+  assert.equal(store.updateMoment(event.id, 'test-moment', { text: 'unauthorized' }, 'test-companion'), false)
+  assert.equal(store.deleteMoment(event.id, 'test-moment', 'test-owner'), true)
   assert.ok(store.getEvent(event.id).moments[0].deletedAt)
-  assert.equal(store.addMoment('missing', moment, 'local-user'), false)
+  assert.equal(store.addMoment('missing', moment, 'test-owner'), false)
 
   assert.equal(store.getDailyMood(event.id, '2026-12-12'), null)
   assert.equal(store.saveDailyMood(event.id, '2026-12-12', '期待'), true)
@@ -86,37 +88,34 @@ test('local store seeds once and adds a moment exactly once per call', () => {
   assert.equal(store.togglePreparation(event.id, 'camera'), true)
   assert.equal(store.getEvent(event.id).prepItems.find(item => item.id === 'camera').completed, true)
   assert.equal(store.increaseAnticipation(event.id), true)
-  assert.equal(store.getEvent(event.id).anticipationCount, 89)
-  assert.equal(store.setMemberStatus(event.id, 'local-user', '已经出门 ✈️'), true)
-  assert.equal(store.getEvent(event.id).memberStatuses.find(item => item.userId === 'local-user').status, '已经出门 ✈️')
-  assert.equal(store.setMemberStatus(event.id, 'buddy-he', '冒充状态'), false)
-  assert.equal(store.setMemberStatus(event.id, 'local-user', '一二三四五六七八九'), false)
-  assert.equal(store.setMemberStatus(event.id, 'local-user', ''), true)
-  assert.equal(store.getEvent(event.id).memberStatuses.some(item => item.userId === 'local-user'), false)
-  assert.equal(store.toggleMomentLike(event.id, 'moment-1', 'local-user'), true)
-  assert.ok(store.getEvent(event.id).moments.find(item => item.id === 'moment-1').likedBy.includes('local-user'))
-  assert.equal(store.addMomentComment(event.id, 'moment-1', { id: 'local-user', name: '林林' }, '一路顺风'), true)
+  assert.equal(store.getEvent(event.id).anticipationCount, 88)
+  assert.equal(store.setMemberStatus(event.id, 'test-owner', '已经出门 ✈️'), true)
+  assert.equal(store.getEvent(event.id).memberStatuses.find(item => item.userId === 'test-owner').status, '已经出门 ✈️')
+  assert.equal(store.setMemberStatus(event.id, 'test-companion', '冒充状态'), false)
+  assert.equal(store.setMemberStatus(event.id, 'test-owner', '一二三四五六七八九'), false)
+  assert.equal(store.setMemberStatus(event.id, 'test-owner', ''), true)
+  assert.equal(store.getEvent(event.id).memberStatuses.some(item => item.userId === 'test-owner'), false)
+  assert.equal(store.toggleMomentLike(event.id, 'moment-1', 'test-owner'), true)
+  assert.ok(store.getEvent(event.id).moments.find(item => item.id === 'moment-1').likedBy.includes('test-owner'))
+  assert.equal(store.addMomentComment(event.id, 'moment-1', { id: 'test-owner', name: '测试账号' }, '一路顺风'), true)
   assert.equal(store.getEvent(event.id).moments.find(item => item.id === 'moment-1').comments[0].text, '一路顺风')
   assert.equal(store.saveSettings({ theme: 'dark' }), true)
   assert.equal(store.getSettings().theme, 'dark')
 })
 
-test('existing local event data migrates to demo interaction defaults', () => {
+test('existing local data receives neutral defaults without synthetic demo content', () => {
   const values = new Map()
-  global.wx = {
-    getStorageSync(key) { return values.get(key) },
-    setStorageSync(key, value) { values.set(key, value) }
-  }
+  global.wx = { getStorageSync(key) { return values.get(key) }, setStorageSync(key, value) { values.set(key, value) }, removeStorageSync(key) { values.delete(key) } }
   const store = require('../utils/store')
-  store.saveState({ user: { id: 'local-user', name: '林林' }, companions: [{ id: 'buddy-he', name: '阿禾' }], events: [{ id: 'demo-sea-trip', creatorId: 'local-user', memberIds: ['local-user', 'buddy-he'], startAt: 500, endAt: 1000, moments: [{ id: 'old-moment', authorId: 'local-user', images: [] }] }], memories: [] })
+  store.saveState({ user: { id: 'legacy-user', name: '用户' }, companions: [], events: [{ id: 'legacy-event', creatorId: 'legacy-user', memberIds: ['legacy-user'], startAt: 500, endAt: 1000, moments: [{ id: 'legacy-moment', authorId: 'legacy-user', images: [] }] }], memories: [] })
   store.ensureSeedData()
-  const event = store.getEvent('demo-sea-trip')
-  assert.equal(event.prepItems.length, 2)
-  assert.equal(event.anticipationCount, 86)
+  const event = store.getEvent('legacy-event')
+  assert.deepEqual(event.prepItems, [])
+  assert.equal(event.anticipationCount, 0)
+  assert.deepEqual(event.memberStatuses, [])
   assert.deepEqual(event.moments[0].likedBy, [])
   assert.deepEqual(event.moments[0].comments, [])
-  assert.equal(event.memberStatuses.length, 2)
-  assert.equal(store.getSettings().theme, 'light')
+  assert.deepEqual(store.getMemberEvents().map(item => item.id), ['legacy-event'])
 })
 
 test('event invitations stop at eight members', () => {
@@ -126,7 +125,7 @@ test('event invitations stop at eight members', () => {
     setStorageSync(key, value) { values.set(key, structuredClone(value)) }
   }
   const store = require('../utils/store')
-  store.ensureSeedData()
+  seedLocalStore(store)
   const state = store.getState()
   const event = { id: 'invite-cap-test', title: '测试相聚', creatorId: state.user.id, memberIds: [state.user.id], startAt: 1, endAt: 2, moments: [] }
   assert.equal(store.upsertEvent(event, state.user.id), true)

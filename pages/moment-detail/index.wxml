@@ -1,0 +1,49 @@
+<view wx:if="{{loading}}" class="entry-loading {{themeClass}}">正在加载动态…</view>
+<view wx:elif="{{syncFailed}}" class="retry-sync {{themeClass}}" bindtap="onShow">同步失败，点此重试</view>
+<view wx:else class="moment-detail-page {{themeClass}}" style="padding-top:{{topInset}}px">
+  <view class="detail-back" aria-role="button" bindtap="goBack">‹ 返回</view>
+  <view wx:if="{{moment.id}}" class="detail-post">
+    <view class="detail-context" bindtap="openEvent">{{event.title}}　›</view>
+    <view class="detail-author-row">
+      <view class="detail-avatar"><image wx:if="{{!moment.authorRemoved && profileAvatars['u' + moment.authorId]}}" src="{{profileAvatars['u' + moment.authorId]}}" mode="aspectFill"/><text wx:else>{{moment.avatarLabel}}</text></view>
+      <view class="detail-author"><text>{{moment.authorName}}</text><text class="detail-time">{{moment.timeLabel}}</text></view>
+      <text wx:if="{{moment.canEdit}}" class="detail-menu" aria-role="button" bindtap="manageMoment">···</text>
+    </view>
+    <view wx:if="{{moment.images.length}}" class="detail-gallery">
+      <swiper wx:if="{{moment.images.length > 1}}" class="detail-swiper" current="{{imageIndex}}" bindchange="changePhoto">
+        <swiper-item wx:for="{{moment.images}}" wx:key="*this"><image src="{{item}}" mode="aspectFit" bindtap="previewPhoto" data-src="{{item}}"/></swiper-item>
+      </swiper>
+      <image wx:else class="detail-image" src="{{moment.images[0]}}" mode="aspectFit" bindtap="previewPhoto" data-src="{{moment.images[0]}}"/>
+      <text wx:if="{{moment.images.length > 1}}" class="detail-image-count">{{imageIndex + 1}} / {{moment.images.length}}</text>
+    </view>
+    <view wx:if="{{moment.text}}" class="detail-caption">{{moment.text}}</view>
+    <view class="detail-mood" wx:if="{{moment.mood}}">{{moment.mood}}</view>
+    <view class="detail-moment-actions">
+      <text class="detail-like {{moment.liked ? 'active' : ''}}" aria-role="button" bindtap="toggleMomentLike">{{moment.liked ? '♥' : '♡'}} 喜欢 {{moment.likeCount}}</text>
+      <text class="detail-comment-count">{{commentCount}} 条评论</text>
+    </view>
+  </view>
+
+  <view wx:if="{{moment.id}}" id="comments-section" class="detail-comments">
+    <view class="comments-heading"><text>全部评论</text><text>{{commentCount}} 条</text></view>
+    <view wx:if="{{!comments.length}}" class="comments-empty">还没有评论，来聊聊</view>
+    <view wx:for="{{comments}}" wx:key="id" class="detail-comment {{item.isReply ? 'detail-comment-reply' : ''}}">
+      <view wx:if="{{item.deletedAt}}" class="deleted-comment">评论已删除</view>
+      <block wx:else>
+        <view class="comment-avatar"><image wx:if="{{!item.authorRemoved && profileAvatars['u' + item.authorId]}}" src="{{profileAvatars['u' + item.authorId]}}" mode="aspectFill"/><text wx:else>{{item.avatarLabel}}</text></view>
+        <view class="detail-comment-body">
+          <view class="comment-author">{{item.authorName}}<text wx:if="{{item.author}}" class="comment-author-badge">作者</text></view>
+          <view class="comment-text"><text wx:if="{{item.replyName}}" class="reply-prefix">回复 {{item.replyName}}　</text>{{item.displayText}}</view>
+          <view class="comment-meta"><text>{{item.time}}</text><text data-id="{{item.id}}" data-mode="reply" bindtap="chooseCommentTarget">回复</text><block wx:if="{{item.mine}}"><text data-id="{{item.id}}" data-mode="edit" bindtap="chooseCommentTarget">编辑</text><text data-id="{{item.id}}" bindtap="deleteComment">删除</text></block></view>
+        </view>
+        <text class="comment-like {{item.liked ? 'active' : ''}}" data-id="{{item.id}}" aria-role="button" bindtap="likeComment">{{item.liked ? '♥' : '♡'}} {{item.likes || ''}}</text>
+      </block>
+    </view>
+  </view>
+  <view wx:else class="detail-missing"><text>这条动态已无法查看</text><text class="missing-retry" bindtap="onShow">重新加载</text></view>
+
+  <view wx:if="{{moment.id}}" class="detail-composer" style="bottom:{{keyboardHeight}}px">
+    <view wx:if="{{commentTarget}}" class="composer-target">{{commentMode === 'edit' ? '编辑评论' : '回复 ' + targetLabel}}<text wx:if="{{!commentBusy}}" bindtap="resetCommentInput">取消</text></view>
+    <view class="composer-row"><input placeholder="说点什么…" value="{{commentDraft}}" maxlength="500" focus="{{commentFocus}}" disabled="{{commentBusy}}" bindinput="onCommentInput" bindkeyboardheightchange="onKeyboardHeightChange" confirm-type="send" bindconfirm="submitComment"/><button disabled="{{!canSend || commentBusy}}" loading="{{commentBusy}}" bindtap="submitComment">{{commentMode === 'edit' ? '保存' : '发送'}}</button></view>
+  </view>
+</view>

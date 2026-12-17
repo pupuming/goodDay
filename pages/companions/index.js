@@ -3,7 +3,7 @@ const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
 
 Page({
-  data: { companions: [], topInset: 72, themeClass: '' },
+  data: { companions: [], loaded: false, topInset: 72, themeClass: '' },
   onLoad() { this.setData({ topInset: system.contentTopInset() }) },
   async onPullDownRefresh() {
     try { await this.onShow() } finally { wx.stopPullDownRefresh() }
@@ -20,6 +20,7 @@ Page({
 
     this.setData({ themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' })
     this.load()
+    this.setData({ loaded: true })
   },
   load() {
     const events = store.getMemberEvents()

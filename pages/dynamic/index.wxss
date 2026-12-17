@@ -94,6 +94,8 @@
 .caption-text { white-space: pre-wrap; }
 .caption-more { margin-left: 12rpx; color: var(--color-secondary); }
 .comment-preview { margin: 9rpx 30rpx 0; overflow: hidden; color: var(--color-secondary); font-size: 18rpx; font-weight: 400; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.post-comments-preview { margin: 8rpx 30rpx 0; padding-top: 7rpx; border-top: 1rpx solid var(--color-divider); color: var(--color-secondary); font-size: 18rpx; line-height: 1.55; }
+.comment-preview-row { overflow-wrap: anywhere; }.comment-preview-row.reply { padding-left: 26rpx; }.comment-preview-name { color: var(--color-text); font-weight: 600; }.comment-empty-prompt { display: block; color: var(--color-muted); }.comment-detail-link { display: inline-block; margin-top: 7rpx; color: var(--color-brand); font-size: 17rpx; }
 .post-footer { display: flex; gap: 16rpx; padding: 12rpx 30rpx 0; color: var(--color-muted); font-size: 16rpx; line-height: 1.45; }
 .footer-divider { color: var(--color-muted); }
 .dynamic-empty { padding: 114rpx 20rpx 130rpx; text-align: center; }
@@ -121,6 +123,7 @@
 .dark-theme .post-menu, .dark-theme .post-action, .dark-theme .post-caption { color: var(--color-secondary); }
 .dark-theme .heart-action, .dark-theme .bookmarked, .dark-theme .dynamic-header .eyebrow { color: var(--color-brand); }
 .dark-theme .dynamic-count { color: var(--color-secondary); }
+.dark-theme .post-comments-preview { border-color: var(--color-border); }.dark-theme .comment-preview-name { color: var(--color-text); }
 
 .draft-photo { position: relative; flex: none; }
 .draft-photo image { display: block; }

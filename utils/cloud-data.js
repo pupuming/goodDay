@@ -1,3 +1,5 @@
+const { DEFAULT_CROP } = require('./event-cover')
+
 let state = null
 let loading = null
 let serial = Promise.resolve()
@@ -8,9 +10,18 @@ const files = new Map()
 const pending = new Map()
 
 async function call(action, ...args) {
-  const { result } = await wx.cloud.callFunction({ name: 'shiguangData', data: { action, args } })
-  if (!result?.ok) throw Object.assign(new Error(result?.error || '云端连接失败'), { publicMessage: result?.error })
+  const { result } = await wx.cloud.callFunction({
+    name: 'shiguangData',
+    data: { action, args, timezoneOffset: new Date().getTimezoneOffset() }
+  })
+  if (!result?.ok) throw Object.assign(new Error(result?.error || '云端连接失败'), {
+    publicMessage: result?.error, code: result?.code
+  })
   return result
+}
+
+async function getInviteQRCode(eventId, code, envVersion) {
+  return call('inviteQRCode', eventId, code, envVersion)
 }
 
 async function photoPath(eventId, id) {
@@ -222,10 +233,11 @@ async function showEventCover(page, event, field, onLoad) {
   if (typeof field === 'function') onLoad = field
   if (typeof onLoad !== 'function') onLoad = () => {}
   const userId = state?.user?.id
-  const visible = () => !page.detached && getCurrentPages().slice(-1)[0] === page &&
-    state?.user?.id === userId && (!event?.id || storeEventVersion(event.id) === (event.customCoverVersion || ''))
+  const current = () => state?.user?.id === userId &&
+    state?.events.some(item => item.id === event?.id && (item.customCoverVersion || '') === (event.customCoverVersion || ''))
+  const visible = () => current() && !page.detached && getCurrentPages().slice(-1)[0] === page
   if (!userId || !event?.customCoverVersion) {
-    if (visible()) onLoad({ src: '', crop: { zoom: 1, x: 50, y: 50 } })
+    if (visible()) onLoad({ src: '', crop: DEFAULT_CROP })
     return
   }
   const version = event.customCoverVersion
@@ -237,24 +249,23 @@ async function showEventCover(page, event, field, onLoad) {
       if (!request) {
         request = call('eventCover', event.id, version)
           .then(result => {
-            if (result.actorId !== userId || result.version !== version) throw new Error('封面已更新')
+            if (result.actorId !== userId || result.eventId !== event.id || result.version !== version) throw new Error('封面已更新')
             return {
-              src: 'data:image/jpeg;base64,' + result.content,
-              crop: result.crop || { zoom: 1, x: 50, y: 50 }
+              src: 'data:image/' + (result.content.startsWith('/9j/') ? 'jpeg' : 'png') + ';base64,' + result.content,
+              crop: result.crop || DEFAULT_CROP
             }
           })
-          .finally(() => coverPending.delete(key))
         coverPending.set(key, request)
       }
-      image = await request
-      coverCache.set(key, image)
+      try { image = await request } finally {
+        if (coverPending.get(key) === request) coverPending.delete(key)
+      }
+      if (current()) coverCache.set(key, image)
     }
     if (visible()) onLoad(image)
-  } catch (_) { /* 保留系统匹配封面 */ }
-}
-
-function storeEventVersion(eventId) {
-  return state?.events.find(event => event.id === eventId)?.customCoverVersion || ''
+  } catch (_) {
+    if (visible()) onLoad({ src: '', crop: DEFAULT_CROP })
+  }
 }
 
 function queue(task) {
@@ -281,6 +292,21 @@ function refresh() {
   return loading
 }
 
+function clearSession() {
+  state = null
+  loading = null
+  serial = Promise.resolve()
+  avatarCache.clear()
+  memberAvatars.clear()
+  coverCache.clear()
+  coverPending.clear()
+  files.clear()
+  pending.clear()
+}
+
+function accountDeletionStatus() { return call('accountDeletionStatus') }
+function deleteAccount() { return call('deleteAccount') }
+
 const commentWrites = new Set(['addMomentComment', 'updateMomentComment', 'deleteMomentComment', 'setCommentLike'])
 
 async function recoverCommentThread(eventId, momentId) {
@@ -295,7 +321,8 @@ async function recoverCommentThread(eventId, momentId) {
   return true
 }
 
-async function saveEventCover(eventId, mode, path, crop, version) {
+async function saveEventCover(eventId, mode, path, crop, version, revision) {
+  const actor = state?.user?.id
   let content = ''
   if (mode === 'image') {
     const fs = wx.getFileSystemManager()
@@ -315,7 +342,8 @@ async function saveEventCover(eventId, mode, path, crop, version) {
       return false
     }
   }
-  return write('saveEventCover', eventId, mode, content, crop, version)
+  if (state?.user?.id !== actor) return false
+  return write('saveEventCover', eventId, mode, content, crop, version, revision)
 }
 
 function applyDailyMoodWrite(result) {
@@ -324,39 +352,50 @@ function applyDailyMoodWrite(result) {
   if (!change && !dailyMoodPromptDate) return false
   if (change) {
     const userId = state.user.id
-    const { eventId, date, mood } = change
-    state.moods = (state.moods || []).filter(item => item.eventId !== eventId || item.date !== date)
+    const { date, mood } = change
+    const hasShared = Object.prototype.hasOwnProperty.call(change, 'shared')
+    const shared = hasShared ? change.shared !== false : true
+    state.moods = (state.moods || []).filter(item => item.userId !== userId || item.date !== date)
     for (const event of state.events || []) {
       event.dailyMoods = (event.dailyMoods || []).filter(item => item.userId !== userId || item.date !== date)
     }
     state.user.dailyMood = mood || ''
     state.user.dailyMoodDate = date
+    state.user.dailyMoodTimezoneOffset = result.dailyMoodPromptTimezoneOffset
+    state.user.dailyMoodShared = shared
     if (mood) {
-      state.moods.push({ ...change, userId })
+      state.moods.push(hasShared ? { ...change, userId, shared } : { ...change, userId })
       for (const event of state.events || []) {
-        if (event.id === eventId || event.memberIds?.includes(userId)) event.dailyMoods.push({ userId, date, mood })
+        if (event.memberIds?.includes(userId) && shared) {
+          event.dailyMoods.push(hasShared ? { userId, date, mood, shared } : { userId, date, mood })
+        }
       }
     }
-    const event = state.events.find(item => item.id === eventId)
-    if (event && Number.isFinite(result.anticipationCount)) event.anticipationCount = result.anticipationCount
   }
-  if (dailyMoodPromptDate) state.dailyMoodPromptDate = dailyMoodPromptDate
+  if (dailyMoodPromptDate) {
+    state.dailyMoodPromptDate = dailyMoodPromptDate
+    state.dailyMoodPromptTimezoneOffset = result.dailyMoodPromptTimezoneOffset
+  }
   return true
 }
 
 function write(action, ...args) {
+  const coverActor = action === 'saveEventCover' ? state?.user?.id : null
   return queue(async () => {
     let result
     const actor = state?.user?.id
     const validActor = id => !actor || !id || actor === id
     try {
+      if (action === 'saveEventCover' && actor !== coverActor) return false
       result = await call(action, ...args)
+      if (action === 'saveEventCover' && state?.user?.id !== actor) return false
       if (!validActor(result.actorId || result.state?.user?.id)) {
         accept({ events: [] })
         state = null
         throw new Error('账号已变更，请重启')
       }
     } catch (error) {
+      if (action === 'saveEventCover') throw Object.assign(error, { coverResultUnknown: !error.publicMessage })
       if (action !== 'deleteEvent') wx.showToast({ title: error.message || '云端保存失败，请重试', icon: 'none' })
       return false
     }
@@ -369,16 +408,18 @@ function write(action, ...args) {
       }
       try {
         const next = (await call('snapshot')).state
+        if (action === 'saveEventCover' && state?.user?.id !== actor) return false
         if (!validActor(next.user.id)) throw new Error('账号已变更，请重启')
         result.state = next
       } catch (error) {
         if (applyDailyMoodWrite(result)) return { ...result, refreshRequired: false }
-        if (action === 'saveEventCover' && result.coverVersion !== undefined) {
+        if (action === 'saveEventCover' && state?.user?.id === actor && result.coverVersion !== undefined) {
           const event = state?.events.find(item => item.id === args[0])
           if (event) {
+            coverCache.delete(String(actor) + ':' + event.id + ':' + event.customCoverVersion)
             event.customCoverVersion = result.coverVersion
             event.customCoverCrop = result.coverVersion ? result.crop : null
-            accept(state)
+            event.coverRevision = result.coverRevision
             result.refreshRequired = false
           }
         }
@@ -423,4 +464,4 @@ function joinByCode(code) {
   })
 }
 
-module.exports = { showAvatar, showAvatars, showEventCover, saveEventCover, saveProfile, joinByCode, refresh, write, upload, loadPhotos, getState: () => state }
+module.exports = { showAvatar, showAvatars, showEventCover, saveEventCover, saveProfile, getInviteQRCode, accountDeletionStatus, deleteAccount, clearSession, joinByCode, refresh, write, upload, loadPhotos, getState: () => state }

@@ -11,7 +11,8 @@ function setup(security = { msgSecCheck: async () => ({ errCode: 0, result: { su
     command: {
       in: ids => new Set(ids),
       lte: value => actual => actual <= value,
-      exists: expected => actual => (actual !== undefined) === expected
+      exists: expected => actual => (actual !== undefined) === expected,
+      all: ids => ({ all: new Set(ids) })
     },
     collection(name) {
       if (!tables.has(name)) tables.set(name, new Map())
@@ -31,7 +32,7 @@ function setup(security = { msgSecCheck: async () => ({ errCode: 0, result: { su
         },
         where(filter) {
           const values = [...table.values()].filter(row => Object.entries(filter).every(([k, v]) =>
-            v instanceof Set ? v.has(row[k]) : typeof v === 'function' ? v(row[k]) : row[k] === v))
+            v instanceof Set ? v.has(row[k]) : v?.all instanceof Set ? [...v.all].every(value => row[k]?.includes(value)) : typeof v === 'function' ? v(row[k]) : row[k] === v))
           return {
             field: fields => ({ limit: size => ({ get: async () => ({ data: values.slice(0, size).map(row =>
               Object.fromEntries(Object.keys(fields).map(k => [k, row[k]]))) }) }) }),
@@ -51,7 +52,7 @@ function setup(security = { msgSecCheck: async () => ({ errCode: 0, result: { su
     static now() { return now }
   }
   const sdk = {
-    init() {}, openapi: { security },
+    init() {}, openapi: { security, wxacode: { getUnlimited: async () => ({ buffer: Buffer.from('png') }) } },
     database: () => db,
     getWXContext: () => ({ APPID: 'wx3010a5fbe5e2a213', OPENID: account })
   }
@@ -113,7 +114,7 @@ test('不同微信身份的邀请、个人心情、内容归属、移除与旧�
   const invite = await call('甲', 'invite', event.id)
   assert.equal((await call('乙', 'join', invite.code)).state.events.length, 1)
   assert.equal((await call('乙', 'join', invite.code)).state.events[0].memberIds.length, 2)
-  await call('甲', 'saveDailyMood', event.id, '2026-12-14', '开心')
+  await call('甲', 'saveDailyMood', require('../utils/date').businessDay(Date.now()), '开心', -480)
   assert.equal((await call('乙', 'snapshot')).state.moods.length, 0)
   const published = await call('乙', 'addMoment', event.id, {text:'出发了', images:[]})
   const momentId = published.state.events[0].moments[0].id
@@ -123,11 +124,12 @@ test('不同微信身份的邀请、个人心情、内容归属、移除与旧�
   assert.equal((await call('乙', 'snapshot')).state.events.length, 0)
   assert.equal((await call('乙', 'join', invite.code)).ok, false)
 })
-test('今日心情按成员、相聚和业务日期展示，跳过与清除保留账号当天完成状态', async () => {
+test('今日个人心情按设备本地日期记录，并展示给所有共同事件成员', async () => {
   const call = setup()
   const { businessDay } = require('../utils/date')
   const now = Date.now()
   const today = businessDay(now)
+  const timezoneOffset = -480
   const trip = { ...event, startAt: now + 3 * 86400000, endAt: now + 4 * 86400000 }
   const another = { ...trip, id: 'another-trip' }
   const owner = (await call('甲', 'upsertEvent', trip)).state.user
@@ -136,14 +138,15 @@ test('今日心情按成员、相聚和业务日期展示，跳过与清除保�
   const guest = (await call('乙', 'join', code)).state.user
 
   await call('甲', 'setMemberStatus', trip.id, '准备出发')
-  const first = await call('甲', 'saveDailyMood', trip.id, today, '期待', 'entry')
+  const first = await call('甲', 'saveDailyMood', today, '期待', timezoneOffset)
   assert.equal(first.state.dailyMoodPromptDate, today)
   assert.equal(first.state.user.dailyMood, '期待')
   assert.equal(first.state.user.dailyMoodDate, today)
-  const retry = await call('甲', 'saveDailyMood', trip.id, today, '期待', 'entry')
+  assert.equal(first.state.user.dailyMoodShared, true)
+  const retry = await call('甲', 'saveDailyMood', today, '期待', timezoneOffset)
   const firstTrip = first.state.events.find(item => item.id === trip.id)
   assert.equal(retry.state.events.find(item => item.id === trip.id).anticipationCount, firstTrip.anticipationCount)
-  assert.equal((await call('丙', 'saveDailyMood', trip.id, today, '开心', 'entry')).ok, false)
+  assert.equal((await call('丙', 'saveDailyMood', today, '开心', timezoneOffset)).ok, true)
 
   let read = (await call('乙', 'snapshot')).state
   assert.equal(read.dailyMoodPromptDate, '')
@@ -153,31 +156,52 @@ test('今日心情按成员、相聚和业务日期展示，跳过与清除保�
   assert.equal((await call('丙', 'snapshot')).state.events.length, 0)
   assert.equal(first.state.events.find(item => item.id === another.id).dailyMoods[0].mood, '期待')
 
-  const skipped = await call('乙', 'completeDailyMoodPrompt', today)
+  const privateMood = await call('甲', 'saveDailyMood', today, '低落', timezoneOffset, false)
+  assert.equal(privateMood.state.user.dailyMoodShared, false)
+  read = (await call('乙', 'snapshot')).state
+  assert.equal(read.events[0].dailyMoods.some(item => item.userId === owner.id), false)
+  const privateProfileId = crypto.createHash('sha256').update('wx3010a5fbe5e2a213:甲').digest('hex')
+  delete call.tables.get('users').get(privateProfileId).dailyMoodShared
+  read = (await call('乙', 'snapshot')).state
+  assert.equal(read.events[0].dailyMoods.find(item => item.userId === owner.id).mood, '低落')
+  const visibleMood = await call('甲', 'saveDailyMood', today, '期待', timezoneOffset, true)
+  assert.equal(visibleMood.state.user.dailyMoodShared, true)
+
+  const skipped = await call('乙', 'completeDailyMoodPrompt', today, timezoneOffset)
   assert.equal(skipped.state.dailyMoodPromptDate, today)
   assert.equal(skipped.state.moods.length, 0)
-  const chosen = await call('乙', 'saveDailyMood', trip.id, today, '开心', 'entry')
+  const chosen = await call('乙', 'saveDailyMood', today, '开心', timezoneOffset)
   assert.equal(chosen.state.events[0].dailyMoods.length, 2)
-  const cleared = await call('甲', 'removeDailyMood', trip.id, today, 'entry')
+  const cleared = await call('甲', 'removeDailyMood', today, timezoneOffset)
   assert.equal(cleared.state.dailyMoodPromptDate, today)
   assert.equal(cleared.state.user.dailyMood, '')
   assert.equal(cleared.state.user.dailyMoodDate, today)
   assert.equal(cleared.state.events.find(item => item.id === trip.id).dailyMoods[0].userId, guest.id)
-  assert.equal((await call('甲', 'removeDailyMood', trip.id, today, 'entry')).ok, true)
+  const legacySaved = await call('甲', 'saveDailyMood', trip.id, today, '忙碌', 'entry')
+  assert.equal(legacySaved.state.user.dailyMood, '忙碌')
+  assert.equal((await call('甲', 'completeDailyMoodPrompt', today)).state.dailyMoodPromptDate, today)
+  assert.equal((await call('甲', 'removeDailyMood', trip.id, today, 'entry')).state.user.dailyMood, '')
+  assert.equal((await call('甲', 'removeDailyMood', today, timezoneOffset)).ok, true)
   await call('甲', 'removeEventMember', trip.id, guest.id)
   read = (await call('甲', 'snapshot')).state
   assert.equal(read.events.find(item => item.id === trip.id).dailyMoods.length, 0)
   assert.equal((await call('乙', 'snapshot')).state.events.length, 0)
 
   call.advance(86400000)
-  assert.equal((await call('乙', 'completeDailyMoodPrompt', today)).ok, false)
-  assert.equal((await call('甲', 'saveDailyMood', trip.id, today, '忙碌', 'entry')).ok, false)
+  assert.equal((await call('乙', 'completeDailyMoodPrompt', today, timezoneOffset)).ok, false)
+  assert.equal((await call('甲', 'saveDailyMood', today, '忙碌', timezoneOffset)).ok, false)
   const tomorrow = businessDay(now + 86400000)
-  assert.equal((await call('乙', 'completeDailyMoodPrompt', tomorrow)).state.dailyMoodPromptDate, tomorrow)
-
-  call.advance(4 * 86400000)
-  const afterTrip = businessDay(now + 5 * 86400000)
-  assert.equal((await call('甲', 'saveDailyMood', trip.id, afterTrip, '开心', 'entry')).ok, false)
+  assert.equal((await call('乙', 'completeDailyMoodPrompt', tomorrow, timezoneOffset)).state.dailyMoodPromptDate, tomorrow)
+  assert.equal((await call('甲', 'saveDailyMood', today, '忙碌', 0)).ok, true)
+  assert.equal((await call('甲', 'saveDailyMood', today, '忙碌', 841)).ok, false)
+  assert.equal((await call('甲', 'saveDailyMood', today, '不开心', timezoneOffset)).ok, false)
+  const noEventState = await call('丙', 'snapshot')
+  assert.equal(noEventState.state.events.length, 0)
+  assert.equal((await call('丙', 'saveDailyMood', tomorrow, '平静', timezoneOffset)).ok, true)
+  for (const mood of ['疲惫', '低落', '烦躁']) {
+    assert.equal((await call('丙', 'saveDailyMood', tomorrow, mood, timezoneOffset)).state.user.dailyMood, mood)
+  }
+  assert.equal((await call('丙', 'saveDailyMood', tomorrow, '其他', timezoneOffset)).ok, false)
 })
 
 test('最多八名成员，重复加入不占名额', async () => {
@@ -210,23 +234,26 @@ test('期待值按成员动作首次发生计分，重复、取消和修改不�
   assert.ok(colors[joined.state.user.id])
   assert.ok(colors[joined.state.events[0].creatorId])
   assert.notEqual(colors[joined.state.user.id], colors[joined.state.events[0].creatorId])
-  assert.equal((await call('甲', 'saveDailyMood', event.id, '2026-12-15', '开心')).state.events[0].anticipationCount, 1)
-  assert.equal((await call('甲', 'saveDailyMood', event.id, '2026-12-15', '期待')).state.events[0].anticipationCount, 1)
-  assert.equal((await call('甲', 'setMemberStatus', event.id, '今天在期待')).state.events[0].anticipationCount, 2)
-  assert.equal((await call('甲', 'setMemberStatus', event.id, '准备出发')).state.events[0].anticipationCount, 2)
+  const baseline = (await call('甲', 'snapshot')).state.events[0].anticipationCount
+  const today = require('../utils/date').businessDay(Date.now())
+  assert.equal((await call('甲', 'saveDailyMood', today, '开心', -480)).state.events[0].anticipationCount, baseline)
+  assert.equal((await call('甲', 'saveDailyMood', today, '期待', -480)).state.events[0].anticipationCount, baseline)
+  assert.equal((await call('甲', 'setMemberStatus', event.id, '今天在期待')).state.events[0].anticipationCount, baseline + 1)
+  assert.equal((await call('甲', 'setMemberStatus', event.id, '准备出发')).state.events[0].anticipationCount, baseline + 1)
   const posted = await call('甲', 'addMoment', event.id, { text: '出发了', images: [] })
   const momentId = posted.state.events[0].moments[0].id
-  assert.equal(posted.state.events[0].anticipationCount, 3)
-  assert.equal((await call('乙', 'toggleMomentLike', event.id, momentId)).state.events[0].anticipationCount, 4)
-  assert.equal((await call('乙', 'toggleMomentLike', event.id, momentId)).state.events[0].anticipationCount, 4)
-  assert.equal((await call('乙', 'toggleMomentLike', event.id, momentId)).state.events[0].anticipationCount, 4)
-  assert.equal((await call('乙', 'addMomentComment', event.id, momentId, null, '期待见面')).state.events[0].anticipationCount, 5)
+  assert.equal(posted.state.events[0].anticipationCount, baseline + 2)
+  assert.equal((await call('乙', 'toggleMomentLike', event.id, momentId)).state.events[0].anticipationCount, baseline + 3)
+  assert.equal((await call('乙', 'toggleMomentLike', event.id, momentId)).state.events[0].anticipationCount, baseline + 3)
+  assert.equal((await call('乙', 'toggleMomentLike', event.id, momentId)).state.events[0].anticipationCount, baseline + 3)
+  assert.equal((await call('乙', 'addMomentComment', event.id, momentId, null, '期待见面')).state.events[0].anticipationCount, baseline + 4)
 })
-test('较旧的微信选图接口返回统一的照片路径', () => {
+test('较旧的微信选图接口返回统一的照片路径', async () => {
   const actions = require('../utils/moment-actions')
   global.wx = { chooseImage: options => options.success({ tempFilePaths: ['wxfile://a.jpg'] }) }
   let paths
   actions.choosePhotos({ count: 1, success: r => { paths = r.tempFiles } })
+  await Promise.resolve()
   assert.equal(paths[0].tempFilePath, 'wxfile://a.jpg')
 })
 
@@ -598,7 +625,7 @@ test('相聚成员可上传封面和调整构图，共享新封面并恢复默�
   const created = await call('甲', 'upsertEvent', event)
   const image = Buffer.from('ffd8ffc0000b080200020001011100ffda0008010100003f0011ffd9', 'hex').toString('base64')
   const crop = { zoom: 1.6, x: 35, y: 62 }
-  const uploaded = await call('甲', 'saveEventCover', event.id, 'image', image, crop)
+  const uploaded = await call('甲', 'saveEventCover', event.id, 'image', image, crop, '')
   assert.ok(uploaded.coverVersion)
   assert.equal(uploaded.state.events[0].customCoverVersion, uploaded.coverVersion)
   assert.equal(uploaded.state.events[0].customCoverCrop.zoom, 1.6)
@@ -610,18 +637,63 @@ test('相聚成员可上传封面和调整构图，共享新封面并恢复默�
   assert.equal((await call('乙', 'eventCover', event.id, uploaded.coverVersion)).content, image)
 
   const adjusted = await call('甲', 'saveEventCover', event.id, 'crop', '', { zoom: 2.2, x: 70, y: 25 }, uploaded.coverVersion)
-  assert.equal(adjusted.coverVersion, uploaded.coverVersion)
+  assert.notEqual(adjusted.coverVersion, uploaded.coverVersion)
+  assert.equal(adjusted.coverRevision, adjusted.coverVersion)
   assert.equal(adjusted.state.events[0].customCoverCrop.zoom, 2.2)
-  assert.equal((await call('甲', 'eventCover', event.id, uploaded.coverVersion)).crop.y, 25)
+  assert.equal((await call('乙', 'eventCover', event.id, adjusted.coverVersion)).crop.y, 25)
+  assert.equal((await call('丙', 'eventCover', event.id, adjusted.coverVersion)).ok, false)
+  assert.equal((await call('丙', 'saveEventCover', event.id, 'restore', '', null, adjusted.coverVersion)).ok, false)
+  for (const mode of ['image', 'crop', 'restore']) {
+    const stale = await call('乙', 'saveEventCover', event.id, mode, image, crop, uploaded.coverVersion, uploaded.coverRevision)
+    assert.equal(stale.code, 'COVER_CONFLICT')
+  }
   assert.equal((await call('甲', 'saveEventCover', event.id, 'crop', '', crop, 'stale-version')).ok, false)
-  assert.equal((await call('甲', 'saveEventCover', event.id, 'crop', '', { zoom: 9, x: 50, y: 50 }, uploaded.coverVersion)).ok, false)
+  assert.equal((await call('甲', 'saveEventCover', event.id, 'crop', '', { zoom: 9, x: 50, y: 50 }, adjusted.coverVersion)).ok, false)
 
-  const memberUpdated = await call('乙', 'saveEventCover', event.id, 'image', image, { zoom: 1, x: 50, y: 50 })
+  const memberUpdated = await call('乙', 'saveEventCover', event.id, 'image', image, { zoom: 1, x: 50, y: 50 }, adjusted.coverVersion)
   assert.ok(memberUpdated.coverVersion)
   assert.equal((await call('甲', 'eventCover', event.id, memberUpdated.coverVersion)).content, image)
   const restored = await call('乙', 'saveEventCover', event.id, 'restore', '', null, memberUpdated.coverVersion)
   assert.equal(restored.state.events[0].customCoverVersion, '')
+  assert.equal(restored.state.events[0].coverRevision, restored.coverRevision)
+  const staleDefault = await call('甲', 'saveEventCover', event.id, 'image', image, crop, '', '')
+  assert.equal(staleDefault.code, 'COVER_CONFLICT')
   assert.equal(restored.state.events[0].customCoverContent, undefined)
   assert.equal((await call('甲', 'eventCover', event.id, uploaded.coverVersion)).ok, false)
   assert.notEqual(created.state.user.id, joined.state.user.id)
+})
+
+
+test('account deletion blocks owned active events and anonymizes shared posts while removing personal links', async () => {
+  const call = setup()
+  const owned = await call('甲', 'upsertEvent', event)
+  const ownerId = owned.state.user.id
+  assert.equal((await call('甲', 'accountDeletionStatus')).createdEvents.length, 1)
+  assert.equal((await call('甲', 'deleteAccount')).ok, false)
+  await call('甲', 'deleteEvent', event.id)
+  const shared = await call('乙', 'upsertEvent', { ...event, id: 'shared' })
+  const { code } = await call('乙', 'invite', 'shared')
+  const joined = await call('甲', 'join', code)
+  const memberId = joined.state.user.id
+  const posted = await call('甲', 'addMoment', 'shared', { id: 'authored', text: '共同回忆', images: [] })
+  const momentId = posted.state.events[0].moments[0].id
+  await call('甲', 'addMomentComment', 'shared', momentId, null, '一起记得')
+  await call('甲', 'toggleMomentLike', 'shared', momentId)
+  assert.equal((await call('甲', 'deleteAccount')).deleted, true)
+  const snapshot = await call('乙', 'snapshot')
+  assert.deepEqual(snapshot.state.events[0].memberIds, [shared.state.user.id])
+  const moment = snapshot.state.events[0].moments.find(item => item.id === momentId)
+  assert.equal(moment.authorId, '')
+  assert.equal(moment.authorName, '已注销用户')
+  assert.equal(moment.comments[0].authorName, '已注销用户')
+  assert.equal(call.tables.get('users').has(ownerId), false)
+})
+
+test('invite QR generation validates the active creator invitation and returns the mini-program code image', async () => {
+  const call = setup()
+  await call('甲', 'upsertEvent', event)
+  const { code } = await call('甲', 'invite', event.id)
+  const qr = await call('甲', 'inviteQRCode', event.id, code, 'trial')
+  assert.equal(qr.qrBase64, Buffer.from('png').toString('base64'))
+  assert.equal((await call('乙', 'inviteQRCode', event.id, code, 'trial')).ok, false)
 })

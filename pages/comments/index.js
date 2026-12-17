@@ -3,10 +3,11 @@ const system = require('../../utils/system')
 
 Page({
   data: { loading: true, retryable: false, topInset: 32 },
-  onLoad({ id, momentId }) {
-    this.setData({ topInset: system.contentTopInset(), retryable: Boolean(id && momentId) })
-    if (!id || !momentId) return this.setData({ loading: false })
-    this.target = navigation.eventUrl('event', id) + '&commentId=' + encodeURIComponent(momentId)
+  onLoad({ id, eventId, momentId }) {
+    const ownerId = eventId || id
+    this.setData({ topInset: system.contentTopInset(), retryable: Boolean(ownerId && momentId) })
+    if (!ownerId || !momentId) return this.setData({ loading: false })
+    this.target = navigation.momentUrl(ownerId, momentId, true)
     this.openComments()
   },
   openComments() {

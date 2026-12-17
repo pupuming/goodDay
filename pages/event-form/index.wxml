@@ -2,7 +2,7 @@
   <view wx:if="{{editing}}" class="edit-back" aria-role="button" aria-label="返回" bindtap="goBack">‹</view>
   <view class="page-title-row"><text wx:if="{{!editing}}" class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text><view><text class="page-heading">{{editing ? '编辑这场相聚' : '新建一场相聚'}}</text><text class="subtitle">把期待，先放进日历里</text></view><text wx:if="{{editing && !unavailable}}" class="edit-delete" aria-role="button" bindtap="deleteEvent">删除事件</text></view>
 
-  <text wx:if="{{unavailable}}">这场相聚已无法编辑。</text>
+  <view wx:if="{{unavailable}}"><text>连接失败，这场相聚暂时无法编辑。</text><button wx:if="{{retryable}}" class="secondary-button" bindtap="retryLoad">重新加载</button></view>
   <view wx:else class="form-stack">
     <view class="input-card"><text class="input-label">主题</text><input class="text-input" placeholder="给这场相聚起个名字" maxlength="40" value="{{title}}" adjust-position="{{!editing}}" bindkeyboardheightchange="onEditKeyboard" bindinput="onTitleInput" placeholder-class="input-placeholder" /></view>
 

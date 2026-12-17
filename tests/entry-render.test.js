@@ -64,9 +64,9 @@ for (const name of ['home', 'event']) {
     t.mock.method(store, 'isDailyMoodPromptComplete', day => completed === day)
     let saveCalls = 0
     let finishSave
-    t.mock.method(store, 'saveDailyMood', (eventId, day, mood, mode) => {
+    t.mock.method(store, 'saveDailyMood', (day, mood, timezoneOffset, shared) => {
       saveCalls += 1
-      assert.deepEqual([eventId, day, mood, mode], ['trip', date.businessDay(), '期待', 'entry'])
+      assert.deepEqual([day, mood, timezoneOffset, shared], [date.localDay(now), '期待', new Date().getTimezoneOffset(), true])
       return new Promise(resolve => {
         finishSave = ok => { if (ok) completed = day; resolve(ok) }
       })
@@ -81,7 +81,20 @@ for (const name of ['home', 'event']) {
     global.getCurrentPages = () => [page]
     page.resolveEntry()
     assert.equal(page.data.entryVisible, true)
-    assert.match(template, /class="person-name"[^]*?wx:if="{{item.dailyMood}}"[^]*?class="hero-photo-frame"/)
+    assert.deepEqual(page.data.entryMoods.map(item => item.label), ['开心', '期待', '平静', '疲惫', '低落', '烦躁'])
+    assert.match(template, /你参与的共同事件中的陪伴成员可见/)
+    assert.match(template, /bindtap="toggleEntryMoodSharing"/)
+    assert.doesNotMatch(template, /清除今日心情/)
+    assert.match(template, /entry-heading/)
+    assert.match(template, /class="home-today-mood empty-home-mood"/)
+    assert.doesNotMatch(template, /今天想到这次见面/)
+    assert.doesNotMatch(template, /entry-title/)
+    assert.doesNotMatch(template, /entry-cover-photo/)
+    assert.equal(page.data.entryMoodShared, true)
+    page.toggleEntryMoodSharing()
+    assert.equal(page.data.entryMoodShared, false)
+    page.toggleEntryMoodSharing()
+    assert.equal(page.data.entryMoodShared, true)
     const tap = { currentTarget: { dataset: { mood: '期待' } } }
     let save = page.selectEntryMood(tap)
     await page.selectEntryMood(tap)
@@ -95,6 +108,8 @@ for (const name of ['home', 'event']) {
     save = page.selectEntryMood(tap)
     finishSave(true)
     await save
+    assert.equal(page.data.todayMoodDisplay, '期待')
+    assert.equal(page.data.hasOwnDailyMood, true)
     page.resolveEntry()
     assert.equal(page.data.entryVisible, false)
 
@@ -107,14 +122,9 @@ for (const name of ['home', 'event']) {
 
     user = { id: 'guest' }
     completed = ''
-    page.resolveEntry()
-    assert.equal(page.data.entryVisible, true)
-    page.setData({ event: { id: 'another' } })
-    page.resolveEntry()
-    assert.equal(page.moodEntry.eventId, 'another')
     page.setData({ event: {}, hasEvent: false })
     page.resolveEntry()
-    assert.equal(page.data.entryVisible, false)
+    assert.equal(page.data.entryVisible, true)
   })
 
 }

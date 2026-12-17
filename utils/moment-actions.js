@@ -1,4 +1,5 @@
 const store = require('./store')
+const privacy = require('./privacy')
 
 const MODERATION_QUOTA_ERROR = '微信内容审核次数暂时用完，请保留这条动态，额度恢复后再试'
 
@@ -33,10 +34,23 @@ function confirmDeleteMoment(eventId, momentId, onDeleted) {
 }
 
 function choosePhotos(options) {
-  if (wx.chooseMedia) return wx.chooseMedia(options)
-  wx.chooseImage({
-    count: options.count, sourceType: options.sourceType, sizeType: ['compressed'],
-    success: async result => options.success({ tempFiles: result.tempFilePaths.map(tempFilePath => ({ tempFilePath })) })
+  const handleFailure = error => {
+    if (/cancel/i.test(error?.errMsg || '')) return options.fail?.(error)
+    const message = error?.errMsg || ''
+    if (/auth deny|authorize no response|permission denied|privacy/i.test(message)) wx.showModal({ title: '需要照片权限', content: '请在小程序设置中允许使用照片或相机，然后重新选择。', confirmText: '去设置', success: result => { if (result.confirm) wx.openSetting() } })
+    else wx.showToast({ title: '无法读取照片，请重试', icon: 'none' })
+    options.fail?.(error)
+  }
+  privacy.requirePrivacyAuthorization().then(allowed => {
+    if (!allowed) return wx.showToast({ title: '同意隐私保护指引后才能选择照片', icon: 'none' })
+    const next = { ...options, fail: handleFailure }
+    if (wx.chooseMedia) return wx.chooseMedia(next)
+    wx.chooseImage({
+      count: options.count, sourceType: options.sourceType, sizeType: ['compressed'], fail: handleFailure,
+      success: result => next.success({ tempFiles: result.tempFilePaths.map(tempFilePath => ({ tempFilePath })) })
+    })
+  }).catch(() => {
+    wx.showToast({ title: '隐私授权失败，请重试', icon: 'none' })
   })
 }
 

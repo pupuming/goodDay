@@ -13,7 +13,7 @@
     <view class="companion-info"><text class="companion-name">{{item.name}}</text><text class="companion-meta">共同事件 {{item.eventCount}} 场</text></view>
     <view class="companion-controls"><text aria-role="button" data-id="{{item.id}}" bindtap="editCompanion">编辑</text><text aria-role="button" data-id="{{item.id}}" bindtap="removeCompanion">移除</text></view>
   </view>
-  <text wx:if="{{!companions.length}}" class="subtitle">还没有添加搭子</text>
+  <text wx:if="{{loaded && !companions.length}}" class="subtitle">还没有添加搭子</text>
 </view>
 
 </block>

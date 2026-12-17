@@ -25,12 +25,13 @@ async function prepare(page, eventId) {
   const canInvite = !!event && !ended && event.creatorId === store.getState()?.user.id && event.memberIds.length < store.MAX_EVENT_MEMBERS
   const current = {}
   page.invitationRequest = current
-  page.setData({ canInvite, invitationEnded: ended, shareEventId: eventId, shareCode: '', shareFailed: false })
+  page.setData({ canInvite, invitationEnded: ended, shareEventId: eventId, shareCode: '', shareFailed: false, shareExpiresAt: 0 })
   if (!canInvite) return
   const code = await getCode(event)
   if (page.invitationRequest !== current) return
   if (store.getMemberEvent(eventId)?.inviteVersion !== event.inviteVersion) return
-  page.setData({ shareCode: code, shareFailed: !code })
+  const entry = codes.get(event.id + ':' + event.inviteVersion)
+  page.setData({ shareCode: code, shareExpiresAt: entry?.expiresAt || 0, shareFailed: !code })
 }
 
 function card(eventId, code) {
@@ -45,6 +46,7 @@ function card(eventId, code) {
 
 function share(event) {
   if (event?.from === 'menu') return { title: '拾光', path: '/pages/home/index' }
+  if (!this.data.shareExpiresAt || this.data.shareExpiresAt <= Date.now()) return { title: '拾光', path: '/pages/home/index' }
   return card(this.data.shareEventId, this.data.shareCode)
 }
 

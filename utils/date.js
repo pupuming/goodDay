@@ -5,6 +5,14 @@ function businessDay(timestamp = Date.now()) {
   return Number.isFinite(value.getTime()) ? value.toISOString().slice(0, 10) : ''
 }
 
+function localDay(timestamp = Date.now()) {
+  const value = new Date(Number(timestamp))
+  if (!Number.isFinite(value.getTime())) return ''
+  const month = String(value.getMonth() + 1).padStart(2, '0')
+  const day = String(value.getDate()).padStart(2, '0')
+  return `${value.getFullYear()}-${month}-${day}`
+}
+
 function businessDateLabel(timestamp = Date.now()) {
   const value = new Date(Number(timestamp) + BUSINESS_OFFSET)
   return (value.getUTCMonth() + 1) + '月' + value.getUTCDate() + '日 · 星期' + '日一二三四五六'[value.getUTCDay()]
@@ -52,4 +60,4 @@ function durationLabel(startAt, endAt) {
   return `${formatDate(startAt)} — ${formatDate(endAt)}`
 }
 
-module.exports = { businessDay, businessDateLabel, businessDateTime, businessTime, phaseFor, countdown, formatDate, durationLabel }
+module.exports = { businessDay, localDay, businessDateLabel, businessDateTime, businessTime, phaseFor, countdown, formatDate, durationLabel }

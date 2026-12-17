@@ -65,3 +65,4 @@
 .dark-theme .editor-error, .dark-theme .save { color: var(--color-brand); }
 
 .dark-theme .editor-error { color: var(--color-danger); }
+.delete-account { color: var(--color-danger); }

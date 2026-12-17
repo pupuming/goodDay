@@ -1,3 +1,5 @@
+const privacy = require('./privacy')
+
 function hasCoordinates(place) {
   return Number.isFinite(place?.latitude) && Math.abs(place.latitude) <= 90
     && Number.isFinite(place?.longitude) && Math.abs(place.longitude) <= 180
@@ -47,22 +49,32 @@ function showLocationFailure(error) {
 
 function chooseEventPlace(previous, onSelect, onClose) {
   const center = hasCoordinates(previous) ? { latitude: previous.latitude, longitude: previous.longitude } : {}
-  wx.chooseLocation({
-    ...center,
-    success(result) {
-      const place = fromMapSelection(result)
-      if (place) {
-        if (samePlace(previous, place)) {
-          place.id = previous.id || place.id
-          place.type = previous.type || place.type
+  privacy.requirePrivacyAuthorization().then(allowed => {
+    if (!allowed) {
+      wx.showToast({ title: '同意隐私保护指引后才能选择地点', icon: 'none' })
+      onClose?.()
+      return
+    }
+    wx.chooseLocation({
+      ...center,
+      success(result) {
+        const place = fromMapSelection(result)
+        if (place) {
+          if (samePlace(previous, place)) {
+            place.id = previous.id || place.id
+            place.type = previous.type || place.type
+          }
+          onSelect(place)
+        } else {
+          wx.showToast({ title: '未能获取地点坐标，请重新选择', icon: 'none' })
         }
-        onSelect(place)
-      } else {
-        wx.showToast({ title: '未能获取地点坐标，请重新选择', icon: 'none' })
-      }
-    },
-    fail: showLocationFailure,
-    complete: onClose
+      },
+      fail: showLocationFailure,
+      complete: onClose
+    })
+  }).catch(() => {
+    wx.showToast({ title: '隐私授权失败，请重试', icon: 'none' })
+    onClose?.()
   })
 }
 

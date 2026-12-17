@@ -1,10 +1,11 @@
+const { coverStyle, systemCover, FALLBACK_COVER } = require('../../utils/event-cover')
 const store = require('../../utils/store')
 const date = require('../../utils/date')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
 
 Page({
-  data: { events: [], visibleEvents: [], filter: 'all', topInset: 32, themeClass: '' },
+  data: { events: [], visibleEvents: [], filter: 'all', loaded: false, topInset: 32, themeClass: '' },
   onLoad() { this.setData({ topInset: system.contentTopInset() }) },
   async onPullDownRefresh() {
     try { await this.onShow() } finally { wx.stopPullDownRefresh() }
@@ -20,6 +21,7 @@ Page({
     }
     this.setData({ themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' })
     this.load()
+    this.setData({ loaded: true })
     this.getTabBar()?.setTheme(this.data.themeClass)
   },
   load() {
@@ -27,7 +29,7 @@ Page({
     const events = store.getMemberEvents().map(event => {
       const phase = date.phaseFor(event, now)
       return {
-        ...event, moments: [],
+        ...event, moments: [], coverSrc: systemCover(event), coverStyle: '',
         memberNames: store.getEventMembers(event).map(member => member.name).join('、'),
         dateRange: date.durationLabel(event.startAt, event.endAt),
         route: (event.stops || []).map(stop => stop.name).join(' → ') || event.location?.name || '地点待添加',
@@ -40,11 +42,20 @@ Page({
     events.forEach(event => store.showEventCover?.(this, event, image => {
       if (!image.src) return
       const nextEvents = this.data.events.map(item => item.id === event.id
-        ? { ...item, coverSrc: image.src, coverStyle: 'object-position:' + image.crop.x + '% ' + image.crop.y + '%;transform:scale(' + image.crop.zoom + ')' }
+        ? { ...item, coverSrc: image.src, coverStyle: coverStyle(image.crop) }
         : item)
       this.setData({ events: nextEvents })
       this.filterEvents()
     }))
+  },
+  onEventCoverError(event) {
+    const id = event.currentTarget.dataset.id
+    const item = this.data.events.find(entry => entry.id === id)
+    if (!item) return
+    const coverSrc = item.coverStyle ? systemCover(item) : FALLBACK_COVER
+    if (coverSrc === item.coverSrc) return
+    this.setData({ events: this.data.events.map(entry => entry.id === id ? { ...entry, coverSrc, coverStyle: '' } : entry) })
+    this.filterEvents()
   },
   setFilter(event) { this.setData({ filter: event.currentTarget.dataset.filter }); this.filterEvents() },
   filterEvents() {

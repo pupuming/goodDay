@@ -4,13 +4,17 @@ const date = require('../../utils/date')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
 const { chooseEventPlace, destinationImage } = require('../../utils/places')
+const { DEFAULT_CROP, FALLBACK_COVER, systemCover, coverStyle, coverRevision } = require('../../utils/event-cover')
+const privacy = require('../../utils/privacy')
 
 const PENDING_INVITE_KEY = 'shiguang-pending-invite-event'
 const ENTRY_MOODS = [
   { label: '开心', emoji: '😊' },
   { label: '期待', emoji: '🤩' },
-  { label: '着急', emoji: '😣' },
-  { label: '忙碌', emoji: '😅' }
+  { label: '平静', emoji: '😌' },
+  { label: '疲惫', emoji: '😮‍💨' },
+  { label: '低落', emoji: '😔' },
+  { label: '烦躁', emoji: '😣' }
 ]
 const PHASE_ORDER = { before: 0, during: 1, after: 2 }
 const PHASE_COPY = {
@@ -20,7 +24,6 @@ const PHASE_COPY = {
 }
 const PAGE_EXIT_MS = 180
 const PAGE_ENTER_MS = 300
-const FALLBACK_COVER = '/assets/travel/travel-hero.jpg'
 
 function orderedEvents(now) {
   return store.getMemberEvents().map(event => ({ event, phase: date.phaseFor(event, now) }))
@@ -57,10 +60,10 @@ Page({
   onShareAppMessage: invitation.share,
   data: {
     loadState: 'loading',
-    avatarSrc: '', event: {}, hasEvent: false, countdown: {}, eventBuddy: '阿禾', eventDate: '', eventPlace: '', eventRange: '', eventRoute: '', groupPosition: '', hasPreviousGroup: false, hasNextGroup: false, groupMotion: '', groupChanging: false, groupRefreshing: false,
-    monthLabel: '', approachOffset: 0, userName: '林林', memberAvatars: [], memberNames: '', eventPhase: 'before', todayMood: '', todayMoodDisplay: '未记录',
+    avatarSrc: '', event: {}, hasEvent: false, countdown: {}, eventBuddy: '', eventDate: '', eventPlace: '', eventRange: '', eventRoute: '', groupPosition: '', hasPreviousGroup: false, hasNextGroup: false, groupMotion: '', groupChanging: false, groupRefreshing: false,
+    monthLabel: '', approachOffset: 0, memberAvatars: [], memberNames: '', eventPhase: 'before', todayMood: '', todayMoodDisplay: '未记录',
     lastSeenLabel: '新的故事，从这次开始', topInset: 70, hasOwnDailyMood: false, entryVisible: false, entrySaving: false, entryError: '', entryMoods: ENTRY_MOODS,
-    selectedEntryMood: '', themeClass: '', prepCompleted: 0, prepTotal: 0,
+    selectedEntryMood: '', entryMoodShared: true, themeClass: '', prepCompleted: 0, prepTotal: 0,
     countdownProgress: 0, dateStamp: '', heroImage: '/assets/travel/travel-hero.jpg', ownStatus: '', anticipationHearts: [], heartOffset: 0, sensorOffset: 0, jarDragging: false,
     buddyStatus: '', coverEditorOpen: false, coverSaving: false, coverDraftSrc: '',
     coverDraftMode: 'image', coverZoom: 1, coverX: 50, coverY: 50, statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusError: '', statusSaving: false, statusKeyboardHeight: 0,
@@ -90,7 +93,7 @@ Page({
     if (this.homeRefresh !== refresh || stack[stack.length - 1] !== this) return
     this.setData({ groupRefreshing: false })
     if (!synced) {
-      this.setData({ loadState: 'error', statusEditorOpen: false, statusKeyboardHeight: 0 })
+      this.setData({ loadState: 'error', signedOut: !!getApp().globalData.signedOut, accountDeleted: !!getApp().globalData.accountDeleted, statusEditorOpen: false, statusKeyboardHeight: 0 })
       this.closeTodayMood()
       this.stopTimer()
       return
@@ -110,6 +113,14 @@ Page({
     this.resolveEntry()
     this.setData({ loadState: 'ready' })
     this.syncTabBarCover()
+  },
+  resumeAccount() {
+    const app = getApp()
+    app.globalData.signedOut = false
+    app.globalData.accountDeleted = false
+    app.accountRequest = null
+    this.setData({ signedOut: false, accountDeleted: false, loadState: 'loading' })
+    this.onShow()
   },
   resolveEntry() {
     const app = getApp()
@@ -132,12 +143,11 @@ Page({
       }
     }
     const now = Date.now()
-    const today = date.businessDay(now)
+    const today = date.localDay(now)
     const context = this.moodEntry
-    const sameEntry = context?.eventId === this.data.event.id &&
-      context?.userId === store.getState()?.user?.id && context?.day === today
+    const sameEntry = context?.userId === store.getState()?.user?.id && context?.day === today
     if (context && !sameEntry) this.closeTodayMood()
-    if (!this.data.hasEvent || this.data.createModalOpen || this.data.inviteModalOpen ||
+    if (this.data.createModalOpen || this.data.inviteModalOpen ||
         this.data.statusEditorOpen || this.data.coverEditorOpen) return
     if (store.isDailyMoodPromptComplete(today)) {
       if (sameEntry && context.automatic && !this.data.entrySaving) this.closeTodayMood()
@@ -172,19 +182,26 @@ Page({
     const userId = state?.user?.id || ''
     const previousId = this.data.currentUserId === userId ? this.data.event.id : ''
     const selected = groups.find(group => group.event.id === (eventId || previousId)) || groups[0]
+    const today = date.localDay(now)
+    const ownMoodToday = state?.user?.dailyMoodDate === today ? state.user.dailyMood || '' : ''
     if (!selected) {
-      if (this.moodEntry) this.closeTodayMood()
       this.invitationRequest = null
       this.homeInviteKey = ''
       this.homeCover = null
+      this.coverEdit = null
       this.lastHomeActiveId = ''
       this.setData({
         hasEvent: false, event: {}, currentUserId: userId, memberAvatars: [], groupPosition: '',
+        todayMood: ownMoodToday, todayMoodDisplay: ownMoodToday || '未记录', hasOwnDailyMood: Boolean(ownMoodToday),
         hasPreviousGroup: false, hasNextGroup: false, canInvite: false, shareCode: '',
-        statusEditorOpen: false, statusKeyboardHeight: 0, coverEditorOpen: false, userName: state?.user?.name || '朋友',
+        statusEditorOpen: false, statusKeyboardHeight: 0, coverEditorOpen: false, coverSaving: false,
         monthLabel: date.businessDateLabel().split('月')[0] + '月'
       })
       store.showAvatars?.(this, [])
+      this.timer = setTimeout(() => {
+        this.load()
+        this.resolveEntry()
+      }, 60000 - (now % 60000))
       return
     }
     const { event: current, phase: eventPhase } = selected
@@ -195,9 +212,9 @@ Page({
     this.lastHomeActiveId = current.id
     const sameEvent = current.id === previousId
     const coverVersion = current.customCoverVersion || ''
-    if (!sameEvent) this.coverDraftPath = ''
+    if (!sameEvent) this.coverEdit = null
     const cover = this.homeCover
-    const defaultSrc = current.coverImage || destinationImage(current)
+    const defaultSrc = systemCover(current)
     const sameCover = sameEvent && cover?.version === coverVersion && cover.defaultSrc === defaultSrc
     this.homeCover = sameCover ? cover : { version: coverVersion, defaultSrc, src: defaultSrc, style: '' }
     const currentCover = this.homeCover
@@ -208,14 +225,13 @@ Page({
     const approachOffset = Math.round(progress * 250)
     const memberStatuses = current.memberStatuses || []
     const statusOf = userId => memberStatuses.find(item => item.userId === userId)?.status?.trim() || ''
-    const today = date.businessDay()
+    const moodDay = date.localDay(now)
     const dailyMoods = current.dailyMoods || []
-    const ownMood = dailyMoods.find(mood => mood.userId === state.user.id && mood.date === today)?.mood ||
-      store.getDailyMood(current.id, today)?.mood ||
-      (state.user.dailyMoodDate === today ? state.user.dailyMood : '') || ''
+    const ownMood = state.user.dailyMoodDate === moodDay ? state.user.dailyMood || '' :
+      dailyMoods.find(mood => mood.userId === state.user.id && mood.date === moodDay)?.mood || ''
     const memberAvatars = store.getEventMembers(current).slice(0, store.MAX_EVENT_MEMBERS).map(item => ({
       ...item, status: statusOf(item.id), isSelf: item.id === state.user.id,
-      dailyMood: item.id === state.user.id ? '' : dailyMoods.find(mood => mood.userId === item.id && mood.date === today)?.mood || ''
+      dailyMood: item.id === state.user.id ? '' : dailyMoods.find(mood => mood.userId === item.id)?.mood || ''
     }))
     const memberNames = memberAvatars.map(item => item.name).join('、')
     const lastEvent = events.filter(item => item.id !== current.id && item.endAt <= Date.now() && item.memberIds.some(id => id !== state.user.id && current.memberIds.includes(id))).sort((left, right) => right.endAt - left.endAt)[0]
@@ -230,10 +246,10 @@ Page({
     if (inviteChanged) this.invitationRequest = null
     this.setData({
       ...(inviteChanged ? { canInvite: false, shareCode: '', shareFailed: false } : {}),
-      ...(!sameEvent ? { coverEditorOpen: false, statusEditorOpen: false, statusKeyboardHeight: 0 } : {}),
+      ...(!sameEvent ? { coverEditorOpen: false, coverSaving: false, statusEditorOpen: false, statusKeyboardHeight: 0 } : {}),
       groupMotion: motion, hasPreviousGroup: groupIndex > 0, hasNextGroup: groupIndex < groups.length - 1,
       phaseCopy: PHASE_COPY[eventPhase],
-      event: { ...current, moments: [] }, hasEvent: true, countdown, eventPhase, approachOffset, userName: state.user.name, memberAvatars, memberNames, groupPosition: `${groupIndex + 1} / ${events.length}`,
+      event: { ...current, moments: [] }, hasEvent: true, countdown, eventPhase, approachOffset, memberAvatars, memberNames, groupPosition: `${groupIndex + 1} / ${events.length}`,
       eventDate: date.formatDate(current.startAt, { year: true }), eventPlace: current.stops?.[0]?.name || '地点待定',
       eventRange: `${date.formatDate(current.startAt, { year: true })} — ${date.formatDate(current.endAt, { year: true })}`, eventRoute: (current.stops || []).map(stop => stop.name).join(' · '),
       eventBuddy: memberAvatars.slice(1).map(item => item.name).join('、') || '大家', lastSeenLabel, monthLabel: date.businessDateLabel().split('月')[0] + '月', prepItems,
@@ -249,7 +265,7 @@ Page({
       if (this.homeCover !== currentCover || currentCover.failed || this.data.event.id !== current.id ||
           store.getState()?.user?.id !== userId || !store.getMemberEvent(current.id)) return
       currentCover.src = image.src || currentCover.defaultSrc
-      currentCover.style = image.src ? this.coverStyle(image.crop) : ''
+      currentCover.style = image.src ? coverStyle(image.crop) : ''
       this.setData({ heroImage: currentCover.src, heroCoverStyle: currentCover.style })
     })
     this.showMemberAvatars()
@@ -263,7 +279,10 @@ Page({
       return boundary > now ? Math.min(next, boundary) : next
     }, now + 60000)
     this.timer = setTimeout(() => {
-      if (!this.data.groupRefreshing) this.load(undefined, this.data.groupMotion)
+      if (!this.data.groupRefreshing) {
+        this.load(undefined, this.data.groupMotion)
+        this.resolveEntry()
+      }
     }, nextBoundary - now)
   },
   onHeroImageError(event) {
@@ -279,39 +298,46 @@ Page({
     if (!this.data.groupRefreshing) this.openTodayMood(false)
   },
   openTodayMood(automatic, now = Date.now()) {
-    const eventId = this.data.event?.id
-    if (!eventId || this.data.entrySaving || this.data.groupChanging) return
-    const day = date.businessDay(now)
-    this.moodEntry = { eventId, day, userId: store.getState()?.user?.id, automatic: automatic === true }
+    if (this.data.entrySaving || this.data.groupChanging) return
+    const day = date.localDay(now)
+    const userId = store.getState()?.user?.id
+    const eventId = this.data.event?.id || ''
+    this.moodEntry = { eventId, day, userId, automatic: automatic === true }
+    const user = store.getState()?.user
     this.setData({
       entryVisible: true, entryError: '',
-      selectedEntryMood: store.getDailyMood(eventId, day)?.mood || ''
+      selectedEntryMood: user?.dailyMoodDate === day ? user.dailyMood || '' : '',
+      entryMoodShared: user?.dailyMoodDate === day ? user.dailyMoodShared !== false : true
     })
     this.syncTabBarCover()
   },
   closeTodayMood() {
     this.moodEntry = null
-    this.setData({ entryVisible: false, entrySaving: false, entryError: '', selectedEntryMood: '' })
+    this.setData({ entryVisible: false, entrySaving: false, entryError: '', selectedEntryMood: '', entryMoodShared: true })
     this.syncTabBarCover()
   },
   removeEntryMood() { return this.submitEntryMood('remove') },
   selectEntryMood(event) { return this.submitEntryMood('save', event.currentTarget.dataset.mood) },
+  toggleEntryMoodSharing() {
+    if (this.data.entrySaving) return
+    this.setData({ entryMoodShared: !this.data.entryMoodShared })
+  },
   skipEntry() { return this.submitEntryMood('skip') },
   async submitEntryMood(action, mood) {
     const entry = this.moodEntry
     if (!entry || this.data.entrySaving) return
-    if (entry.day !== date.businessDay()) {
+    if (entry.day !== date.localDay()) {
       this.closeTodayMood()
       this.resolveEntry()
       return
     }
-    if (action !== 'skip' && entry.automatic && this.data.eventPhase !== 'before') return
-    this.setData({ entrySaving: true, entryError: '' })
+    const timezoneOffset = new Date().getTimezoneOffset()
+    this.setData({ entrySaving: true, entryError: '', ...(action === 'save' ? { selectedEntryMood: mood } : {}) })
     let saved
     try {
-      if (action === 'skip') saved = await store.completeDailyMoodPrompt(entry.day)
-      else if (action === 'remove') saved = await store.removeDailyMood(entry.eventId, entry.day, entry.automatic ? 'entry' : 'manual')
-      else saved = await store.saveDailyMood(entry.eventId, entry.day, mood, entry.automatic ? 'entry' : 'manual')
+      if (action === 'skip') saved = await store.completeDailyMoodPrompt(entry.day, timezoneOffset)
+      else if (action === 'remove') saved = await store.removeDailyMood(entry.day, timezoneOffset)
+      else saved = await store.saveDailyMood(entry.day, mood, timezoneOffset, this.data.entryMoodShared)
     } catch (_) { /* 可以在当前提示内重试 */ }
     if (this.moodEntry !== entry) return
     if (entry.userId !== store.getState()?.user?.id) {
@@ -323,9 +349,14 @@ Page({
       this.setData({ entrySaving: false, entryError: '暂时无法保存，请重试。' })
       return
     }
-    if (action === 'remove') this.setData({ entrySaving: false, selectedEntryMood: '' })
+    if (action === 'remove') {
+      this.setData({ entrySaving: false, selectedEntryMood: '', todayMood: '', todayMoodDisplay: '未记录', hasOwnDailyMood: false })
+    }
     else this.closeTodayMood()
-    if (action !== 'skip' && getCurrentPages().slice(-1)[0] === this && this.data.event.id === entry.eventId) this.load()
+    if (action === 'save') {
+      this.setData({ todayMood: mood, todayMoodDisplay: mood, hasOwnDailyMood: true })
+      if (getCurrentPages().slice(-1)[0] === this) this.load()
+    } else if (action === 'remove' && getCurrentPages().slice(-1)[0] === this) this.load()
   },
   handleAddAction(action) {
     if (action.type !== 'event') return
@@ -437,7 +468,12 @@ Page({
   },
   copyInvite() {
     if (this.data.inviteFull || !this.data.shareCode || this.data.inviteEvent.endAt <= Date.now()) return
-    wx.setClipboardData({ data: this.data.shareCode, success: () => wx.showToast({ title: '邀请码已复制', icon: 'success' }) })
+    if (!this.data.shareExpiresAt || this.data.shareExpiresAt <= Date.now()) {
+      wx.showToast({ title: '邀请码已过期，正在更新', icon: 'none' })
+      invitation.prepare(this, this.data.inviteEvent.id)
+      return
+    }
+    privacy.setClipboardData({ data: this.data.shareCode, success: () => wx.showToast({ title: '邀请码已复制', icon: 'success' }), fail: () => wx.showToast({ title: '复制失败，请重试', icon: 'none' }) })
   },
   enterInvite() {
     wx.showModal({
@@ -456,8 +492,12 @@ Page({
   },
   noop() {},
   async togglePreparation(event) {
-    await store.togglePreparation(this.data.event.id, event.currentTarget.dataset.id)
-    this.load()
+    if (this.preparationBusy) return
+    this.preparationBusy = true
+    try {
+      if (await store.togglePreparation(this.data.event.id, event.currentTarget.dataset.id)) this.load()
+      else wx.showToast({ title: '准备事项更新失败', icon: 'none' })
+    } finally { this.preparationBusy = false }
   },
   enableAnticipationMotion() {
     this.startAnticipationMotion()
@@ -590,89 +630,128 @@ Page({
     this.syncTabBarCover()
     this.load()
   },
-  coverStyle(crop) {
-    const value = crop || { zoom: 1, x: 50, y: 50 }
-    return 'object-position:' + value.x + '% ' + value.y + '%;transform:scale(' + value.zoom + ')'
-  },
   openCoverEditor() {
-    if (this.data.groupChanging || !this.data.hasEvent || !this.data.event.id || this.data.coverSaving) return
-    this.coverDraftPath = ''
+    const event = store.getMemberEvent(this.data.event.id)
+    if (this.data.groupChanging || this.data.groupRefreshing || !event || this.data.coverSaving) return
+    const edit = { eventId: event.id, userId: store.getState()?.user?.id, version: event.customCoverVersion || '',
+      revision: coverRevision(event), path: '' }
+    this.coverEdit = edit
+    const crop = event.customCoverCrop || DEFAULT_CROP
+    const customSrc = this.homeCover?.version === edit.version && this.homeCover?.style ? this.homeCover.src : ''
     this.setData({
-      coverEditorOpen: true, coverDraftSrc: this.data.heroImage,
-      coverDraftMode: this.data.customCoverVersion ? 'crop' : 'image',
-      coverZoom: this.data.event.customCoverCrop?.zoom || 1,
-      coverX: this.data.event.customCoverCrop?.x ?? 50,
-      coverY: this.data.event.customCoverCrop?.y ?? 50, coverError: ''
+      coverEditorOpen: true, coverDraftSrc: customSrc || systemCover(event),
+      coverDraftMode: edit.version ? 'crop' : 'image', coverConflict: false, coverPicking: false,
+      coverHasCustom: Boolean(edit.version), coverCropReady: Boolean(customSrc),
+      coverZoom: crop.zoom, coverX: crop.x, coverY: crop.y, coverDraftStyle: customSrc ? coverStyle(crop) : '',
+      coverError: ''
     })
     this.syncTabBarCover()
+    if (edit.version && !customSrc) store.showEventCover?.(this, event, image => {
+      if (!this.isCurrentCoverEdit(edit) || this.data.coverDraftMode !== 'crop') return
+      if (image.src) this.setData({ coverDraftSrc: image.src, coverDraftStyle: coverStyle(crop), coverCropReady: true })
+      else this.setData({ coverError: '自定义封面加载失败，可重新选择照片或恢复系统封面' })
+    })
+  },
+  isCurrentCoverEdit(edit) {
+    return Boolean(edit && this.coverEdit === edit && this.data.coverEditorOpen &&
+      this.data.event.id === edit.eventId && store.getState()?.user?.id === edit.userId)
   },
   closeCoverEditor() {
     if (this.data.coverSaving) return
-    this.coverDraftPath = ''
-    this.setData({ coverEditorOpen: false, coverError: '' })
+    this.coverEdit = null
+    this.setData({ coverEditorOpen: false, coverPicking: false, coverError: '' })
     this.syncTabBarCover()
   },
   chooseCover() {
+    const edit = this.coverEdit
+    if (!this.isCurrentCoverEdit(edit) || this.data.coverSaving || this.data.coverPicking || this.data.coverConflict) return
+    this.setData({ coverPicking: true })
+    const finish = () => {
+      if (!this.isCurrentCoverEdit(edit)) return false
+      this.setData({ coverPicking: false })
+      return true
+    }
     const success = result => {
       const path = result.tempFiles?.[0]?.tempFilePath || result.tempFilePaths?.[0]
-      if (!path) return
-      this.coverDraftPath = path
-      this.setData({ coverDraftSrc: path, coverDraftMode: 'image', coverZoom: 1, coverX: 50, coverY: 50, coverError: '' })
+      if (!finish() || !path) return
+      edit.path = path
+      this.setData({ coverDraftSrc: path, coverDraftMode: 'image', coverCropReady: true,
+        coverZoom: 1, coverX: 50, coverY: 50, coverDraftStyle: coverStyle(), coverError: '' })
     }
-    if (wx.chooseMedia) wx.chooseMedia({ count: 1, mediaType: ['image'], sourceType: ['album'], success,
-      fail: () => {} })
-    else wx.chooseImage({ count: 1, sourceType: ['album'], sizeType: ['compressed'], success: result => success({ tempFilePaths: result.tempFilePaths }) })
+    const fail = error => {
+      if (finish() && !/cancel/i.test(error?.errMsg || '')) wx.showToast({ title: '无法读取照片，请重试', icon: 'none' })
+    }
+    privacy.requirePrivacyAuthorization().then(allowed => {
+      if (!this.isCurrentCoverEdit(edit)) return
+      if (!allowed) {
+        finish()
+        return wx.showToast({ title: '同意隐私保护指引后才能选择照片', icon: 'none' })
+      }
+      if (wx.chooseMedia) wx.chooseMedia({ count: 1, mediaType: ['image'], sourceType: ['album'], success, fail })
+      else wx.chooseImage({ count: 1, sourceType: ['album'], sizeType: ['compressed'], success, fail })
+    }).catch(fail)
   },
-  onCoverZoom(event) { this.setData({ coverZoom: Number(event.detail.value) }) },
-  onCoverX(event) { this.setData({ coverX: Number(event.detail.value) }) },
-  onCoverY(event) { this.setData({ coverY: Number(event.detail.value) }) },
+  onCoverAdjustment(event) {
+    if (this.data.coverSaving || this.data.coverPicking || this.data.coverConflict || !this.data.coverCropReady) return
+    const { axis } = event.currentTarget.dataset
+    const crop = { zoom: this.data.coverZoom, x: this.data.coverX, y: this.data.coverY, [axis]: Number(event.detail.value) }
+    this.setData({ coverZoom: crop.zoom, coverX: crop.x, coverY: crop.y, coverDraftStyle: coverStyle(crop) })
+  },
+  restoreCover() {
+    const edit = this.coverEdit
+    if (!this.isCurrentCoverEdit(edit) || this.data.coverSaving || this.data.coverPicking || this.data.coverConflict || !edit.version) return
+    edit.path = ''
+    this.setData({ coverDraftMode: 'restore', coverDraftSrc: systemCover(this.data.event), coverCropReady: false,
+      coverZoom: 1, coverX: 50, coverY: 50, coverDraftStyle: '', coverError: '' })
+  },
+  async reloadCoverDraft() {
+    const edit = this.coverEdit
+    if (!this.isCurrentCoverEdit(edit) || this.data.coverSaving) return
+    this.setData({ coverSaving: true })
+    const synced = await store.refresh()
+    if (!this.isCurrentCoverEdit(edit)) return
+    this.setData({ coverSaving: false })
+    if (!synced) return this.setData({ coverError: '无法获取最新封面，请检查网络后重试' })
+    this.load()
+    if (!this.isCurrentCoverEdit(edit)) return
+    if (coverRevision(this.data.event) === edit.revision) {
+      this.setData({ coverConflict: false, coverError: '' })
+    } else {
+      this.openCoverEditor()
+      this.setData({ coverError: '已载入最新封面，请重新确认后编辑' })
+    }
+  },
   async saveCover() {
-    if (this.data.coverSaving) return
-    if (this.data.coverDraftMode === 'image' && !this.coverDraftPath) {
+    const edit = this.coverEdit
+    const mode = this.data.coverDraftMode
+    if (!this.isCurrentCoverEdit(edit) || this.data.coverSaving || this.data.coverPicking || this.data.coverConflict) return
+    if (mode === 'image' && !edit.path) {
       this.setData({ coverError: '请先从相册选择一张照片' })
       return
     }
-    const crop = { zoom: this.data.coverZoom, x: this.data.coverX, y: this.data.coverY }
+    if (mode === 'crop' && !this.data.coverCropReady) return
+    const crop = mode === 'restore' ? null : { zoom: this.data.coverZoom, x: this.data.coverX, y: this.data.coverY }
     this.setData({ coverSaving: true, coverError: '' })
     let saved
     try {
       saved = await store.saveEventCover(
-        this.data.event.id, this.data.coverDraftMode, this.coverDraftPath, crop, this.data.customCoverVersion
+        edit.eventId, mode, edit.path, crop, edit.version, edit.revision
       )
     } catch (error) {
-      this.setData({ coverSaving: false, coverError: error.publicMessage || error.message || '封面保存失败，请重试' })
+      if (!this.isCurrentCoverEdit(edit)) return
+      this.setData({ coverSaving: false, coverConflict: error.coverResultUnknown || error.code === 'COVER_CONFLICT',
+        coverError: error.coverResultUnknown ? '保存结果待确认，请先检查云端封面' : error.publicMessage || '封面保存失败，请重试' })
       return
     }
+    if (!this.isCurrentCoverEdit(edit)) return
     this.setData({ coverSaving: false })
     if (!saved) {
       this.setData({ coverError: '封面保存失败，请检查网络后重试' })
       return
     }
-    this.coverDraftPath = ''
-    this.setData({ coverEditorOpen: false })
-    this.syncTabBarCover()
+    this.closeCoverEditor()
     this.load()
-    wx.showToast({ title: '封面已保存', icon: 'none' })
-  },
-  async restoreCover() {
-    if (this.data.coverSaving || !this.data.customCoverVersion) return
-    this.setData({ coverSaving: true, coverError: '' })
-    let saved
-    try {
-      saved = await store.saveEventCover(this.data.event.id, 'restore', '', null, this.data.customCoverVersion)
-    } catch (error) {
-      this.setData({ coverSaving: false, coverError: error.publicMessage || error.message || '恢复失败，请重试' })
-      return
-    }
-    this.setData({ coverSaving: false })
-    if (!saved) {
-      this.setData({ coverError: '恢复失败，请检查网络后重试' })
-      return
-    }
-    this.setData({ coverEditorOpen: false })
-    this.syncTabBarCover()
-    this.load()
-    wx.showToast({ title: '已恢复系统封面', icon: 'none' })
+    wx.showToast({ title: mode === 'restore' ? '已恢复系统封面' : '封面已保存', icon: 'none' })
   },
   stopTimer() {
     if (this.timer) clearTimeout(this.timer)

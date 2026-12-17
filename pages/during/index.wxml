@@ -5,7 +5,7 @@
   <view class="route-back-row"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text></view>
   <block wx:if="{{event.id}}">
   <view class="during-header"><view><text class="eyebrow">{{phaseLabel}}</text><text class="page-heading">{{actualPhase === 'before' ? '一起期待' : actualPhase === 'during' ? '我们见面啦' : '这段相聚已珍藏'}}</text></view><text class="day-pill">{{phaseLabel}} · 第 {{dayNumber}} 天</text></view>
-  <view class="journey-card"><image src="{{eventCoverSrc || event.coverImage || '/assets/travel/travel-hero.jpg'}}" style="{{eventCoverStyle}}" mode="aspectFill"/><view class="journey-shade"></view><view class="journey-copy"><text>{{event.title}}</text><text>{{dateLabel}} · {{activeStopName}}</text></view></view>
+  <view class="journey-card"><image src="{{eventCoverSrc || event.coverImage || '/assets/travel/travel-hero.jpg'}}" style="{{eventCoverStyle}}" mode="aspectFill" binderror="onEventCoverError"/><view class="journey-shade"></view><view class="journey-copy"><text>{{event.title}}</text><text>{{dateLabel}} · {{activeStopName}}</text></view></view>
   <view class="crew-summary"><view class="member-stack"><view wx:for="{{members}}" wx:key="id" class="member-ring"><image wx:if="{{profileAvatars['u' + item.id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.id]}}" mode="aspectFill"/><text wx:else>{{item.initial || item.name[0]}}</text></view></view><text class="crew-names">{{members.length}} 人一起记录</text></view>
   <view class="section-title-row"><view><text class="section-title">{{actualPhase === 'before' ? '共同期待' : actualPhase === 'during' ? '共同相册' : '相聚回味'}}</text><text class="section-meta">{{moments.length}} 条记录</text></view><text class="text-link" bindtap="openTimeline">完整时间线　›</text></view>
   <view wx:if="{{moments.length === 0}}" class="during-empty"><text class="empty-title">先享受相聚，再把想留下的记下来</text><text class="empty-copy">照片和一句话，就能成为今天的回忆。</text></view>
@@ -29,8 +29,14 @@
         </block>
       </view>
       <view wx:if="{{item.text}}" class="post-caption"><text class="caption-text">{{item.text}}</text></view>
-      <view class="post-actions"><text class="heart-action {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}}　{{item.likeCount}}</text><text class="comment-action" data-id="{{item.id}}" bindtap="addComment">评论 {{item.commentCount}}</text><text class="mood-tag" wx:if="{{item.mood}}">{{item.mood}}</text></view>
-      <view wx:if="{{item.lastComment}}" class="comment-preview" data-id="{{item.id}}" bindtap="addComment">{{item.lastComment.authorName}}：{{item.lastComment.text}}</view>
+      <view class="post-actions"><text class="heart-action {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}}　{{item.likeCount}}</text><text class="comment-action" data-id="{{item.id}}" bindtap="openMomentDetail">评论 {{item.commentCount}}</text><text class="mood-tag" wx:if="{{item.mood}}">{{item.mood}}</text></view>
+      <view class="post-comments-preview" data-id="{{item.id}}" bindtap="openMomentDetail">
+        <block wx:if="{{item.commentRows.length}}"><view wx:for="{{item.commentRows}}" wx:for-item="comment" wx:key="id" class="comment-preview-row {{comment.isReply ? 'reply' : ''}}">
+          <text class="comment-preview-name">{{comment.authorName || '朋友'}}<text wx:if="{{comment.replyName}}"> 回复 {{comment.replyName}}</text>：</text><text>{{comment.previewText}}</text>
+        </view></block>
+        <text wx:else class="comment-empty-prompt">还没有评论，来聊聊</text>
+        <text class="comment-detail-link">查看动态详情 ›</text>
+      </view>
     </view>
   </view>
   </block>
@@ -39,4 +45,3 @@
 </view>
 
 </block>
-<moment-comments id="moment-comments" theme-class="{{themeClass}}" bind:change="onCommentsChanged" />

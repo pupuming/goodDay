@@ -4,6 +4,7 @@ const date = require('../../utils/date')
 const flow = require('../../utils/flow')
 const navigation = require('../../utils/navigation')
 const momentActions = require('../../utils/moment-actions')
+const commentView = require('../../utils/comment-view')
 
 const PHASE_LABELS = { before: '期待中', during: '见面中', after: '回味中' }
 const BOOKMARKS_KEY = 'shiguang-bookmarked-moments'
@@ -56,7 +57,6 @@ Page({
     const stack = getCurrentPages()
     if (stack[stack.length - 1] !== this) return
     this.setData({ syncFailed: !synced })
-    this.selectComponent?.('#moment-comments')?.sync(synced)
     if (!synced) {
       if (this.stopTimer) this.stopTimer()
       return
@@ -107,8 +107,8 @@ Page({
           avatarLabel: Array.from(moment.authorName || '搭子').pop(),
           images,
           liked: (moment.likedBy || []).includes(state.user.id),
-          commentCount: (moment.comments || []).filter(comment => !comment.deletedAt).length,
-          lastComment: (moment.comments || []).filter(comment => !comment.deletedAt).slice(-1)[0] || null,
+          commentCount: commentView.visibleCommentCount(moment),
+          commentRows: commentView.commentRows(moment, state.user.id),
           timeLabel: formatTime(moment.createdAt),
           ...summarizeText(moment.text),
           imageIndex: Math.min(previous?.imageIndex || 0, Math.max(0, images.length - 1)),
@@ -280,7 +280,7 @@ Page({
     if (!moment) return
     const actions = [
       { label: '查看所属事件', run: () => this.openEventFor(moment.eventId) },
-      { label: '查看回应', run: () => this.openComments(moment.eventId, moment.id) }
+      { label: '查看动态详情', run: () => this.openMoment(moment.eventId, moment.id) }
     ]
     if (moment.authorId === store.getState()?.user?.id) {
       actions.push(
@@ -309,16 +309,12 @@ Page({
   },
   addComment(event) {
     const { eventId, id } = event.currentTarget.dataset
-    this.openComments(eventId, id)
+    this.openMoment(eventId, id, true)
   },
-  openComments(eventId, id) { this.selectComponent('#moment-comments')?.open(eventId, id) },
-  onCommentVisibility(event) {
-    this.setData({ commentsVisible: event.detail.visible })
-    this.syncTabBarCover()
+  openMomentDetail(event) {
+    const { eventId, id } = event.currentTarget.dataset
+    this.openMoment(eventId, id)
   },
-  onCommentsChanged(event) {
-    if (event.detail?.resynced) this.setData({ syncFailed: false })
-    this.load()
-  },
+  openMoment(eventId, momentId, focusComments = false) { navigation.openPage(navigation.momentUrl(eventId, momentId, focusComments)) },
   noop() {}
 })

@@ -1,6 +1,5 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
 const store = require('../utils/store')
 
 let definition
@@ -17,37 +16,33 @@ function createComponent() {
   }
 }
 
-test('三个页面使用同一个评论组件，旧链接转到所属相聚的同一弹层', () => {
+test('动态、相聚和现场足迹都打开对应的动态详情，旧评论链接继续转发', () => {
   const built = {}
   for (const name of ['dynamic', 'event', 'during', 'comments']) {
     global.Page = value => { built[name] = value }
     require('../pages/' + name + '/index')
   }
-  for (const name of ['dynamic', 'event', 'during']) {
-    const path = '../pages/' + name + '/index'
-    assert.equal(require(path + '.json').usingComponents['moment-comments'], '/components/moment-comments/index')
-    const template = fs.readFileSync(require.resolve(path + '.wxml'), 'utf8')
-    assert.match(template, /<moment-comments id="moment-comments"/)
-    const calls = []
-    const instance = {
-      ...built[name], eventId: 'group',
-      selectComponent: id => {
-        assert.equal(id, '#moment-comments')
-        return { open: (...args) => calls.push(args) }
-      }
-    }
-    instance.addComment({ currentTarget: { dataset: { eventId: 'group', id: 'post' } } })
-    assert.deepEqual(calls, [['group', 'post']])
-  }
-
-  let redirect
+  const urls = []
   global.wx = {
     getSystemInfoSync: () => ({ statusBarHeight: 20 }),
-    redirectTo: ({ url }) => { redirect = url }
+    navigateTo: ({ url }) => urls.push(url),
+    redirectTo: ({ url }) => { urls.push(url) }
   }
+  const dynamic = built.dynamic
+  dynamic.openMomentDetail({ currentTarget: { dataset: { eventId: 'one & two', id: 'post #1' } } })
+  dynamic.addComment({ currentTarget: { dataset: { eventId: 'one & two', id: 'post #1' } } })
+  built.event.openMomentDetail.call({ ...built.event, eventId: 'group' }, { currentTarget: { dataset: { id: 'event-post' } } })
+  built.during.openMomentDetail.call({ ...built.during, eventId: 'group' }, { currentTarget: { dataset: { id: 'during-post' } } })
+  assert.deepEqual(urls, [
+    '/pages/moment-detail/index?eventId=one%20%26%20two&momentId=post%20%231',
+    '/pages/moment-detail/index?eventId=one%20%26%20two&momentId=post%20%231&focusComments=1',
+    '/pages/moment-detail/index?eventId=group&momentId=event-post',
+    '/pages/moment-detail/index?eventId=group&momentId=during-post'
+  ])
+
   const route = { ...built.comments, setData() {} }
   route.onLoad({ id: 'one & two', momentId: 'post #1' })
-  assert.equal(redirect, '/pages/event/index?id=one%20%26%20two&commentId=post%20%231')
+  assert.equal(urls.at(-1), '/pages/moment-detail/index?eventId=one%20%26%20two&momentId=post%20%231&focusComments=1')
 })
 
 test('评论弹层发送后更新计数，关闭后清草稿，失权时禁用输入', async t => {

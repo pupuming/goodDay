@@ -11,10 +11,15 @@ Page({
   verifyDeletion: deletion.verify,
   data: { title: '', stops: [], startDate: '', startTime: '00:00', endDate: '', endTime: '23:59', dateError: '', editing: false, saving: false, topInset: 32, themeClass: '', memberCount: 1, choosingPlace: false },
   onShow() { if (this.data.deleteStage === 'pending') this.verifyDeletion() },
+  retryLoad() {
+    this.setData({ unavailable: false, retryable: false })
+    this.onLoad(this.options || {})
+  },
   onUnload() { deletion.dispose(this) },
   onEditKeyboard(event) { this.setData({ keyboardHeight: event.detail.height || 0 }) },
   async onLoad(options) {
-    if (!store.getState() && !await store.refresh()) { this.setData({ unavailable: true }); return }
+    this.options = options || {}
+    if (!store.getState() && !await store.refresh()) { this.setData({ unavailable: true, retryable: true }); return }
     this.eventId = options.id || ''
     this.setData({ topInset: system.contentTopInset() })
     this.setData({ themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' })
@@ -103,9 +108,7 @@ Page({
     this.setData({ saving: true })
     const stops = this.data.stops.map((stop, index) => ({ ...stop, order: index }))
     const subtitle = previous?.subtitle && previous.subtitle !== previous.title ? previous.subtitle : title
-    const coverImage = previous?.coverImage && previous.coverImage !== destinationImage(previous)
-      ? previous.coverImage
-      : destinationImage({ title, stops })
+    const coverImage = destinationImage({ title, stops })
     const event = {
       ...(previous || {}),
       id: previous ? previous.id : (this.createEventId ||= `event-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`),

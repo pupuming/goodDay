@@ -1,3 +1,4 @@
+const { coverStyle, systemCover, FALLBACK_COVER } = require('../../utils/event-cover')
 const deletion = require('../../utils/event-deletion')
 const invitation = require('../../utils/invitation')
 const store = require('../../utils/store')
@@ -6,6 +7,7 @@ const system = require('../../utils/system')
 const flow = require('../../utils/flow')
 const navigation = require('../../utils/navigation')
 const momentActions = require('../../utils/moment-actions')
+const commentView = require('../../utils/comment-view')
 
 const PHASES = [
   { key: 'before', label: '事前准备', caption: '一起期待', action: '记录一件期待的事', placeholder: '写下期待、准备，或想和大家商量的事…' },
@@ -23,13 +25,24 @@ Page({
   deleteEvent: deletion.request,
   verifyDeletion: deletion.verify,
   retryInvite: invitation.retry,
-  onShareAppMessage: invitation.share,
+  onShareAppMessage(event) {
+    if (!this.data.shareExpiresAt || this.data.shareExpiresAt <= Date.now()) {
+      wx.showToast({ title: '邀请码已过期，正在更新', icon: 'none' })
+      invitation.prepare(this, this.eventId)
+      return { title: '拾光', path: '/pages/home/index' }
+    }
+    return invitation.share.call(this, event)
+  },
   data: {
     loadState: 'loading', event: {}, eventCoverSrc: '', eventCoverStyle: '', phases: PHASES, selectedPhase: 'before', filteredMoments: [], composerOpen: false, draftText: '', draftImages: [], moods: ['期待', '开心', '平静', '感动'], selectedMood: '', selectedStopId: '', stopOptions: [], editingMomentId: '', submitting: false, isCreator: false, currentUserId: '', memberNames: '', eventRange: '', routeLabel: '', countdownText: '', phaseCaption: '', composerPlaceholder: '', recordAction: '', actualPhase: '', topInset: 32, themeClass: '' },
   onLoad(options) {
     this.eventId = options.id || ''
     this.pendingCommentId = this.eventId && options.commentId
     this.setData({ topInset: system.contentTopInset() })
+  },
+  onEventCoverError() {
+    const src = this.data.eventCoverStyle ? systemCover(this.data.event) : FALLBACK_COVER
+    if (src !== this.data.eventCoverSrc) this.setData({ eventCoverSrc: src, eventCoverStyle: '' })
   },
   async onPullDownRefresh() {
     try { await this.onShow() } finally { wx.stopPullDownRefresh() }
@@ -40,7 +53,6 @@ Page({
     const synced = await store.refresh()
     const stack = getCurrentPages()
     if (stack[stack.length - 1] !== this) return
-    this.selectComponent?.('#moment-comments')?.sync(synced)
     if (!synced) {
       this.setData({ loadState: 'error' })
       this.stopTimer()
@@ -52,22 +64,13 @@ Page({
     this.loadEvent()
     this.setData({ loadState: 'ready' })
     invitation.prepare(this, this.eventId)
-    this.openPendingComment()
-  },
-  onReady() { this.openPendingComment() },
-  openPendingComment() {
-    if (!this.pendingCommentId || this.data.loadState !== 'ready') return
-    const component = this.selectComponent?.('#moment-comments')
-    if (!component) return
-    component.open(this.eventId, this.pendingCommentId)
-    this.pendingCommentId = ''
   },
   onHide() { this.stopTimer() },
   onUnload() { deletion.dispose(this); this.stopTimer() },
   loadEvent() {
     const event = store.getMemberEvent(this.eventId)
     if (!event) {
-      this.setData({ event: {}, filteredMoments: [] })
+      this.setData({ event: {}, eventCoverSrc: '', eventCoverStyle: '', filteredMoments: [] })
       return
     }
     const phase = date.phaseFor(event)
@@ -75,7 +78,7 @@ Page({
     const memberNames = store.getEventMembers(event).map(member => member.name).join('、')
     const selectedPhase = this.data.event.id && this.data.selectedPhase !== this.data.actualPhase ? this.data.selectedPhase : phase
     this.setData({
-      event: { ...event, moments: [] }, isCreator: event.creatorId === userId, memberNames,
+      event: { ...event, moments: [] }, eventCoverSrc: systemCover(event), eventCoverStyle: '', isCreator: event.creatorId === userId, memberNames,
       eventRange: [event.startAt, event.endAt].map(value => date.formatDate(value, { year: true })).join(' — '),
       place: event.location || event.stops?.[0] || null,
       routeLabel: (event.stops || []).map(stop => stop.name).join(' → '),
@@ -84,7 +87,7 @@ Page({
     })
     this.loadStopOptions(event)
     store.showEventCover?.(this, event, image => this.setData({
-      eventCoverSrc: image.src, eventCoverStyle: this.coverStyle(image.src ? image.crop : null)
+      eventCoverSrc: image.src || systemCover(event), eventCoverStyle: image.src ? coverStyle(image.crop) : ''
     }))
     this.refreshPhase()
     this.refreshMoments()
@@ -106,14 +109,10 @@ Page({
     if (!event) return
     const userId = store.getState().user.id
     const previousImages = new Map(this.data.filteredMoments.map(item => [item.id, item.imageIndex]))
-    const moments = (event.moments || []).filter(item => item.phaseAtCreation === this.data.selectedPhase && !item.deletedAt).sort((a, b) => b.createdAt - a.createdAt).map(item => ({ ...item, canEdit: item.authorId === userId, liked: (item.likedBy || []).includes(userId), likeCount: (item.likedBy || []).length, commentCount: (item.comments || []).filter(comment => !comment.deletedAt).length, timeLabel: formatMomentTime(item.createdAt), images: item.images || [], imageIndex: previousImages.get(item.id) || 0, lastComment: (item.comments || []).filter(comment => !comment.deletedAt).at(-1) || null }))
+    const moments = (event.moments || []).filter(item => item.phaseAtCreation === this.data.selectedPhase && !item.deletedAt).sort((a, b) => b.createdAt - a.createdAt).map(item => ({ ...item, canEdit: item.authorId === userId, liked: (item.likedBy || []).includes(userId), likeCount: (item.likedBy || []).length, commentCount: commentView.visibleCommentCount(item), commentRows: commentView.commentRows(item, userId), timeLabel: formatMomentTime(item.createdAt), images: item.images || [], imageIndex: previousImages.get(item.id) || 0 }))
     this.setData({ event: { ...event, moments: [] }, filteredMoments: moments })
     store.showAvatars?.(this, moments.filter(moment => !moment.authorRemoved).map(moment => moment.authorId))
     store.loadPhotos(this, moments, () => this.refreshMoments())
-  },
-  coverStyle(crop) {
-    const value = crop || { zoom: 1, x: 50, y: 50 }
-    return 'object-position:' + value.x + '% ' + value.y + '%;transform:scale(' + value.zoom + ')'
   },
   stopTimer() { if (this.timer) clearInterval(this.timer) },
   selectPhase(event) {
@@ -228,8 +227,14 @@ Page({
     if (!saved.refreshRequired || saved.state) wx.showToast({ title: editingId ? '修改已保存' : '已发布动态', icon: 'none' })
   },
   async togglePreparation(event) {
-    if (await store.togglePreparation(this.eventId, event.currentTarget.dataset.id)) this.refreshMoments()
-    else wx.showToast({ title: '准备事项更新失败', icon: 'none' })
+    const id = event.currentTarget.dataset.id
+    if (this.preparationBusy?.has(id)) return
+    if (!this.preparationBusy) this.preparationBusy = new Set()
+    this.preparationBusy.add(id)
+    try {
+      if (await store.togglePreparation(this.eventId, id)) this.refreshMoments()
+      else wx.showToast({ title: '准备事项更新失败', icon: 'none' })
+    } finally { this.preparationBusy.delete(id) }
   },
   managePreparation(event) {
     const id = event.currentTarget.dataset.id
@@ -286,13 +291,7 @@ Page({
     const moment = this.data.filteredMoments.find(item => item.id === event.currentTarget.dataset.id)
     await momentActions.setMomentLike(this, this.eventId, moment, () => this.refreshMoments())
   },
-  addComment(event) { this.selectComponent('#moment-comments')?.open(this.eventId, event.currentTarget.dataset.id) },
-  onCommentsChanged(event) {
-    if (event.detail?.resynced) {
-      this.loadEvent()
-      this.setData({ loadState: 'ready' })
-    } else this.refreshMoments()
-  },
+  openMomentDetail(event) { navigation.openPage(navigation.momentUrl(this.eventId, event.currentTarget.dataset.id)) },
   cancelComposer() {
     if (!this.data.submitting) this.setData({ composerOpen: false, draftText: '', draftImages: [], selectedMood: '', selectedStopId: '', editingMomentId: '' })
   },

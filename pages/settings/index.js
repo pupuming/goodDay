@@ -4,16 +4,17 @@ const navigation = require('../../utils/navigation')
 
 const { nickname } = require('../../utils/nickname')
 const cropper = require('../../utils/avatar-crop')
+const privacy = require('../../utils/privacy')
 
 Page({
-  data: { themeClass: '', darkMode: false, topInset: 32, user: {}, avatarSrc: '', editor: '', saving: false, keyboard: 0,
+  data: { themeClass: '', darkMode: false, notificationEnabled: false, topInset: 32, user: {}, avatarSrc: '', editor: '', saving: false, keyboard: 0,
     canChoose: false, draft: '', nameLength: 0, nameError: '', cropReady: false, accountStatus: '正在连接', accountNumber: '' },
   onLoad() { this.setData({ topInset: system.contentTopInset(), canChoose: wx.canIUse('button.open-type.chooseAvatar') }) },
   onShow() {
     if (!this.data.editor) this.refreshAccount()
     const settings = store.getSettings()
     const darkMode = settings.theme === 'dark'
-    this.setData({ themeClass: darkMode ? 'dark-theme' : '', darkMode, user: store.getState()?.user || {} })
+    this.setData({ themeClass: darkMode ? 'dark-theme' : '', darkMode, notificationEnabled: !!settings.notificationEnabled, user: store.getState()?.user || {} })
     this.getTabBar()?.setTheme(darkMode ? 'dark-theme' : '')
   },
   async refreshAccount(event) {
@@ -58,11 +59,16 @@ Page({
       count: 1, sourceType: ['album'],
       success: res => this.beginCrop(res.tempFiles?.[0]?.tempFilePath || res.tempFilePaths?.[0]),
       fail: err => {
-        if (!/cancel/i.test(err.errMsg || '')) this.setData({ error: '无法读取照片，请检查相册权限' })
+        if (/cancel/i.test(err.errMsg || '')) return
+        if (/auth deny|authorize no response|permission denied|privacy/i.test(err.errMsg || '')) wx.showModal({ title: '需要照片权限', content: '请在小程序设置中允许使用照片，然后重新选择。', confirmText: '去设置', success: result => { if (result.confirm) wx.openSetting() } })
+        else this.setData({ error: '无法读取照片，请重试' })
       }
     }
-    if (wx.chooseMedia) wx.chooseMedia({ ...options, mediaType: ['image'] })
-    else wx.chooseImage(options)
+    privacy.requirePrivacyAuthorization().then(allowed => {
+      if (!allowed) return wx.showToast({ title: '同意隐私保护指引后才能选择照片', icon: 'none' })
+      if (wx.chooseMedia) wx.chooseMedia({ ...options, mediaType: ['image'] })
+      else wx.chooseImage(options)
+    }).catch(() => wx.showToast({ title: '隐私授权失败，请重试', icon: 'none' }))
   },
   beginCrop(path) {
     if (!path || this.data.editor !== 'avatar') return
@@ -127,7 +133,62 @@ Page({
     this.getTabBar()?.setTheme(darkMode ? 'dark-theme' : '')
     wx.showToast({ title: darkMode ? '已切换深色模式' : '已切换浅色模式', icon: 'none' })
   },
+  toggleNotifications(event) {
+    const notificationEnabled = !!event.detail.value
+    if (!store.saveSettings({ notificationEnabled })) {
+      wx.showToast({ title: '提醒偏好未能保存', icon: 'none' })
+      this.setData({ notificationEnabled: !notificationEnabled })
+      return
+    }
+    this.setData({ notificationEnabled })
+    wx.showToast({ title: notificationEnabled ? '已保存提醒偏好，消息模板配置后生效' : '已关闭提醒偏好', icon: 'none' })
+  },
+  logout() {
+    wx.showModal({ title: '退出当前设备？', content: '将清除此设备上的拾光账号缓存。再次使用时可重新连接当前微信账号。', confirmText: '退出', cancelText: '取消', success: result => {
+      if (!result.confirm) return
+      const app = getApp()
+      store.clearLocalAccountData(this.data.user.id)
+      store.clearCloudSession()
+      app.globalData.signedOut = true
+      app.accountRequest = null
+      wx.switchTab({ url: '/pages/home/index' })
+    } })
+  },
+  async requestDeleteAccount() {
+    try {
+      const status = await store.accountDeletionStatus()
+      if (status.createdEvents.length) {
+        const titles = status.createdEvents.slice(0, 5).map(event => '· ' + event.title).join('\n')
+        wx.showModal({ title: '暂不能注销账号', content: '当前版本不支持转交相聚，请先删除你创建的相聚，再重新申请注销。\n\n' + titles, showCancel: false, confirmText: '知道了' })
+        return
+      }
+      wx.showModal({ title: '永久删除账号？', content: '此操作不可撤销。你在他人相聚中发布的动态和评论会匿名保留，个人资料、点赞和搭子关系会删除。', confirmText: '删除账号', confirmColor: '#ED4956', cancelText: '取消', success: result => {
+        if (result.confirm) this.performDeleteAccount()
+      } })
+    } catch (error) { wx.showToast({ title: error.message || '暂时无法核对账号数据', icon: 'none' }) }
+  },
+  async performDeleteAccount() {
+    wx.showLoading({ title: '正在删除账号', mask: true })
+    try {
+      await store.deleteAccount()
+      const app = getApp()
+      store.clearLocalAccountData(this.data.user.id)
+      store.clearCloudSession()
+      app.globalData.signedOut = true
+      app.globalData.accountDeleted = true
+      app.accountRequest = null
+      wx.hideLoading()
+      wx.switchTab({ url: '/pages/home/index' })
+    } catch (error) {
+      wx.hideLoading()
+      wx.showToast({ title: error.message || '账号删除失败，请重试', icon: 'none' })
+    }
+  },
   openCompanions() { navigation.openPage('/pages/companions/index') },
-  showAbout() { wx.showModal({ title: '关于拾光', content: '微信账号通过云开发登录。相聚、动态和照片保存在云端，加入相聚的成员可以查看。收藏与主题保存在本机。', showCancel: false, confirmText: '知道了' }) },
+  showAbout() {
+    wx.showModal({ title: '关于拾光', content: '微信账号通过云开发登录。相聚、动态和照片保存在云端，加入相聚的成员可以查看。收藏与主题保存在本机。', confirmText: '隐私指引', cancelText: '知道了', success: result => {
+      if (result.confirm) wx.openPrivacyContract({ fail: () => wx.showToast({ title: '暂时无法打开隐私指引', icon: 'none' }) })
+    } })
+  },
   goBack() { if (this.data.editor) this.closeEditor(); else navigation.back() }
 })

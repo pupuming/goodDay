@@ -119,8 +119,8 @@ test('今日心情写入成功后补读超时，按回执更新心情并保留�
   const user = { id: 'alice', avatarVersion: 'current-avatar' }
   const memberStatuses = [{ userId: 'alice', status: '准备出发' }]
   const peerMood = { userId: 'bob', date, mood: '忙碌' }
-  const trip = { id: 'trip', moments: [], memberStatuses, dailyMoods: [peerMood] }
-  const other = { id: 'other', moments: [], dailyMoods: [] }
+  const trip = { id: 'trip', memberIds: ['alice', 'bob'], moments: [], memberStatuses, dailyMoods: [peerMood] }
+  const other = { id: 'other', memberIds: ['alice'], moments: [], dailyMoods: [] }
   let first = true
   global.getApp = () => ({ loginToCloud: async () => 'alice' })
   global.wx = {
@@ -133,21 +133,23 @@ test('今日心情写入成功后补读超时，按回执更新心情并保留�
       }
       return { result: {
         ok: true, actorId: 'alice', refreshRequired: true, dailyMoodPromptDate: date,
-        dailyMoodChange: { eventId: 'trip', date, mood: action === 'saveDailyMood' ? '期待' : '' }
+        dailyMoodPromptTimezoneOffset: 480,
+        dailyMoodChange: { date, mood: action === 'saveDailyMood' ? '期待' : '' }
       } }
     } }
   }
   assert.equal(await cloud.refresh(), true)
-  assert.equal((await cloud.write('saveDailyMood', 'trip', date, '期待', 'entry')).refreshRequired, false)
+  assert.equal((await cloud.write('saveDailyMood', date, '期待', 480)).refreshRequired, false)
   assert.deepEqual(trip.dailyMoods, [peerMood, { userId: 'alice', date, mood: '期待' }])
   assert.equal(cloud.getState().user.dailyMood, '期待')
   assert.equal(cloud.getState().user.dailyMoodDate, date)
   assert.equal(cloud.getState().dailyMoodPromptDate, date)
   assert.equal(cloud.getState().user.avatarVersion, 'current-avatar')
   assert.deepEqual(trip.memberStatuses, [{ userId: 'alice', status: '准备出发' }])
-  assert.deepEqual(other.dailyMoods, [])
-  assert.equal((await cloud.write('removeDailyMood', 'trip', date, 'entry')).refreshRequired, false)
+  assert.deepEqual(other.dailyMoods, [{ userId: 'alice', date, mood: '期待' }])
+  assert.equal((await cloud.write('removeDailyMood', date, 480)).refreshRequired, false)
   assert.deepEqual(trip.dailyMoods, [peerMood])
+  assert.deepEqual(other.dailyMoods, [])
   assert.equal(cloud.getState().user.dailyMood, '')
   assert.equal(cloud.getState().user.dailyMoodDate, date)
   assert.deepEqual(cloud.getState().moods, [])
@@ -195,7 +197,7 @@ test('自定义相聚封面按版本缓存，并忽略退出页面后的迟到�
   global.getApp = () => ({ loginToCloud: async () => 'alice' })
   global.wx = { showToast() {}, cloud: { callFunction: ({ data: request }) => {
     if (request.action === 'snapshot') return Promise.resolve({ result: { ok: true, state: { user: { id: 'alice' }, events: [event] } } })
-    return new Promise(resolve => { finish = () => resolve({ result: { ok: true, actorId: 'alice', version: 'v1', content: 'jpeg', crop: { zoom: 1.5, x: 42, y: 61 } } }) })
+    return new Promise(resolve => { finish = () => resolve({ result: { ok: true, actorId: 'alice', eventId: 'group', version: 'v1', content: '/9j/jpeg', crop: { zoom: 1.5, x: 42, y: 61 } } }) })
   } } }
   await data.refresh()
   let visible = true
@@ -209,10 +211,8 @@ test('自定义相聚封面按版本缓存，并忽略退出页面后的迟到�
   assert.equal(updates.length, 0)
 
   visible = true
-  const currentPending = data.showEventCover(page, event, result => updates.push(result))
-  finish()
-  await currentPending
+  await data.showEventCover(page, event, result => updates.push(result))
   assert.equal(updates.length, 1)
-  assert.equal(updates[0].src, 'data:image/jpeg;base64,jpeg')
+  assert.equal(updates[0].src, 'data:image/jpeg;base64,/9j/jpeg')
   assert.deepEqual(updates[0].crop, { zoom: 1.5, x: 42, y: 61 })
 })
