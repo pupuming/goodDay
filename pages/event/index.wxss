@@ -69,7 +69,5 @@
 .during-page .carousel-dot.current { background: var(--color-card); }
 .event-page .post-caption,
 .during-page .post-caption { padding: 5rpx 0 0; color: var(--color-text); font-size: 21rpx; line-height: 1.65; overflow-wrap: anywhere; }
-.event-page .caption-author,
-.during-page .caption-author { margin-right: 18rpx; font-weight: 700; }
 .event-page .caption-text,
 .during-page .caption-text { white-space: pre-wrap; }

@@ -108,6 +108,7 @@ Page({
           images,
           liked: (moment.likedBy || []).includes(state.user.id),
           commentCount: (moment.comments || []).filter(comment => !comment.deletedAt).length,
+          lastComment: (moment.comments || []).filter(comment => !comment.deletedAt).slice(-1)[0] || null,
           timeLabel: formatTime(moment.createdAt),
           ...summarizeText(moment.text),
           imageIndex: Math.min(previous?.imageIndex || 0, Math.max(0, images.length - 1)),
