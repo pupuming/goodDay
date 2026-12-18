@@ -1,0 +1,55 @@
+<view wx:if="{{visible && card}}" class="env-backdrop {{themeClass}} {{stage === 'closing' ? 'is-closing' : ''}}" catchtap="onBackdropTap">
+  <!-- Stage 1 & 2: Warm Wax-Sealed Linen Envelope -->
+  <view wx:if="{{stage !== 'revealed'}}" class="env-stage {{stage === 'opening' ? 'is-opening' : ''}}" catchtap="openEnvelope">
+    <view class="env-kicker">
+      <text class="env-spark">✦</text>
+      <text class="env-from">来自 {{card.fromName || '搭子'}} 的一封贺卡</text>
+    </view>
+
+    <view class="env-box">
+      <view class="env-inner-liner"></view>
+      <!-- Rising inner card preview -->
+      <view class="env-inner-card">
+        <view class="env-inner-art curated-art-{{card.artStyle || 'twilight'}}">
+          <image wx:if="{{card.imageUrl}}" class="env-inner-img" src="{{card.imageUrl}}" mode="aspectFill" />
+        </view>
+        <text class="env-inner-title">{{card.title || '今日来信'}}</text>
+      </view>
+      <!-- Envelope front pocket folds -->
+      <view class="env-pocket-left"></view>
+      <view class="env-pocket-right"></view>
+      <view class="env-pocket-bottom"></view>
+      <!-- Animated 3D top triangular flap -->
+      <view class="env-flap-wrap">
+        <view class="env-flap"></view>
+      </view>
+      <!-- Rose-Gold Wax Seal -->
+      <view class="env-wax-seal">
+        <view class="env-wax-halo"></view>
+        <text class="env-wax-mark">✦</text>
+      </view>
+    </view>
+
+    <text class="env-hint">{{stage === 'opening' ? '正在拆开温暖来信…' : '轻点火漆印 · 拆开信封'}}</text>
+  </view>
+
+  <!-- Stage 3: Unfolded Collectible Greeting Card -->
+  <view wx:else class="env-revealed-card" catchtap="noop">
+    <view class="env-card-frame curated-art-{{card.artStyle || 'twilight'}}">
+      <image wx:if="{{card.imageUrl}}" class="env-card-img" src="{{card.imageUrl}}" mode="aspectFill" data-src="{{card.imageUrl}}" bindtap="previewImage" />
+      <text class="env-card-tag">{{card.tag || '暖心贺卡'}}</text>
+      <text class="env-card-close" aria-role="button" bindtap="close">×</text>
+    </view>
+    <view class="env-card-seam"><view class="env-seam-dash"></view></view>
+    <view class="env-card-body">
+      <view class="env-card-rule"></view>
+      <text wx:if="{{card.title}}" class="env-card-title">「{{card.title}}」</text>
+      <text class="env-card-quote">{{card.text}}</text>
+      <text class="env-card-sign">— 来自 {{card.fromName || '搭子'}} · {{card.day}}</text>
+    </view>
+    <view class="env-card-foot">
+      <text class="env-foot-link" aria-role="button" bindtap="close">收进贺卡箱</text>
+      <view class="env-foot-btn" aria-role="button" bindtap="replyCard">💌 回寄一张贺卡</view>
+    </view>
+  </view>
+</view>

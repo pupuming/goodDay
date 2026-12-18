@@ -18,20 +18,7 @@
     </view>
   </view>
   <theme-particles id="theme-particles" skin="{{skin}}" dark="{{isDark}}"
-    paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || skinSheetOpen || moodNoteOpen || bottleCardOpen || bottleAlbumOpen}}" />
-
-  <view wx:if="{{inboxNote || inboxChemistryReady}}" class="ai-whisper-strip">
-    <view wx:if="{{inboxNote}}" class="ai-whisper-pill" aria-role="button" bindtap="openInboxNoteBanner">
-      <text class="ai-spark">✦</text>
-      <text class="ai-whisper-text">{{inboxNote.fromName}} 悄悄给你留了一张今日 gooddays 签</text>
-      <text class="ai-whisper-arrow">›</text>
-    </view>
-    <view wx:elif="{{inboxChemistryReady}}" class="ai-whisper-pill is-chemistry" aria-role="button" bindtap="openChemistryFace">
-      <text class="ai-spark">✦</text>
-      <text class="ai-whisper-text">今日双人化学反应已解锁 · 轻点查看</text>
-      <text class="ai-whisper-arrow">›</text>
-    </view>
-  </view>
+    paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || skinSheetOpen || greetingBoxOpen || envelopeOpen}}" />
 
   <view class="group-card-viewport {{deckTotal > 1 ? 'has-stack' : ''}}">
     <view wx:if="{{deckTotal > 2}}" class="deck-card-back deck-card-back-2" style="{{backCard2Style}}" aria-hidden="true"></view>
@@ -74,8 +61,7 @@
             <view class="duo-stage">
               <view class="companion-tile {{pattedMemberId === memberAvatars[0].id || stringPlucked ? 'is-patted' : ''}}" data-id="{{memberAvatars[0].id}}" catchtap="onAvatarTap">
                 <view class="member-top-slot">
-                  <view wx:if="{{selfSpeechText}}" class="pat-speech-bubble align-left is-self-speech {{selfSpeechMode === 'recite' ? 'is-reciting' : 'is-sending'}}">
-                    <view wx:if="{{selfSpeechMode === 'recite'}}" class="voice-bars" aria-hidden="true"><view class="voice-bar bar-1"></view><view class="voice-bar bar-2"></view><view class="voice-bar bar-3"></view></view>
+                  <view wx:if="{{selfSpeechText}}" class="pat-speech-bubble align-left is-self-speech is-sending">
                     <text class="pat-speech-text">{{selfSpeechText}}</text>
                   </view>
                   <text wx:else class="member-status-pill is-self" catchtap="openStatusEditor">{{memberAvatars[0].status || '设置状态'}}</text>
@@ -119,8 +105,7 @@
                   <view wx:for="{{memberAvatars}}" wx:key="id" class="companion-tile many-tile {{pattedMemberId === item.id ? 'is-patted' : ''}}" data-id="{{item.id}}" catchtap="onAvatarTap">
                     <view wx:if="{{pattedMemberId === item.id && !item.isSelf}}" class="pat-float-pill">+5%</view>
                     <view class="member-top-slot">
-                      <view wx:if="{{item.isSelf && selfSpeechText}}" class="pat-speech-bubble is-self-speech {{selfSpeechMode === 'recite' ? 'is-reciting' : 'is-sending'}}">
-                        <view wx:if="{{selfSpeechMode === 'recite'}}" class="voice-bars" aria-hidden="true"><view class="voice-bar bar-1"></view><view class="voice-bar bar-2"></view><view class="voice-bar bar-3"></view></view>
+                      <view wx:if="{{item.isSelf && selfSpeechText}}" class="pat-speech-bubble is-self-speech is-sending">
                         <text class="pat-speech-text">{{selfSpeechText}}</text>
                       </view>
                       <view wx:elif="{{patSpeechMemberId === item.id && patSpeechText}}" class="pat-speech-bubble {{dialogueActive ? 'is-dialogue' : ''}}">
@@ -148,8 +133,7 @@
               <view wx:for="{{memberAvatars}}" wx:key="id" class="companion-tile {{pattedMemberId === item.id ? 'is-patted' : ''}}" data-id="{{item.id}}" catchtap="onAvatarTap">
                 <view wx:if="{{pattedMemberId === item.id && !item.isSelf}}" class="pat-float-pill">+5%</view>
                 <view class="member-top-slot">
-                  <view wx:if="{{item.isSelf && selfSpeechText}}" class="pat-speech-bubble is-self-speech {{selfSpeechMode === 'recite' ? 'is-reciting' : 'is-sending'}}">
-                    <view wx:if="{{selfSpeechMode === 'recite'}}" class="voice-bars" aria-hidden="true"><view class="voice-bar bar-1"></view><view class="voice-bar bar-2"></view><view class="voice-bar bar-3"></view></view>
+                  <view wx:if="{{item.isSelf && selfSpeechText}}" class="pat-speech-bubble is-self-speech is-sending">
                     <text class="pat-speech-text">{{selfSpeechText}}</text>
                   </view>
                   <view wx:elif="{{patSpeechMemberId === item.id && patSpeechText}}" class="pat-speech-bubble {{dialogueActive ? 'is-dialogue' : ''}}">
@@ -170,10 +154,13 @@
             </view>
           </block>
         </view>
-        <view wx:if="{{bottleAlbum.length || groupQuest}}" class="home-ritual-row">
-          <view wx:if="{{bottleAlbum.length}}" class="bottle-album-trigger" aria-role="button" catchtap="openBottleAlbum">
-            <text class="ai-spark">✦</text>
-            <text>纪念册 · {{bottleAlbum.length}}</text>
+        <view class="home-ritual-row">
+          <view class="bottle-album-trigger {{unopenedCards.length ? 'is-unread' : ''}}" aria-role="button" catchtap="openGreetingBox">
+            <text class="ai-spark">✉</text>
+            <text wx:if="{{unopenedCards.length}}">收到 {{unopenedCards.length}} 封新贺卡</text>
+            <text wx:elif="{{receivedCards.length}}">贺卡箱 · 收到 {{receivedCards.length}}</text>
+            <text wx:elif="{{dailyCard}}">今日贺卡 · 去寄出</text>
+            <text wx:else>今日贺卡 · 绘图中</text>
             <text class="bottle-album-arrow">›</text>
           </view>
           <view wx:if="{{groupQuest}}" class="group-quest-pill {{groupQuest.mineCompleted ? 'is-done' : ''}}" aria-role="button" catchtap="completeHomeGroupQuest">
@@ -231,6 +218,7 @@
 
 <heart-rain id="heart-rain" class="heart-shower-layer" bind:done="onHeartRainDone" />
 <easter-egg-stage id="home-egg-stage" />
+<greeting-envelope id="greeting-envelope" themeClass="{{themeClass}}" bind:opened="onEnvelopeOpened" bind:reply="onEnvelopeReply" bind:close="onEnvelopeClose" />
 
 <view wx:if="{{skinSheetOpen}}" class="status-editor-backdrop {{themeClass}}" catchtap="closeSkinSheet">
   <view class="status-editor-sheet skin-picker-sheet {{themeClass}}" catchtap="noop">
@@ -376,154 +364,111 @@
   </view>
 </view>
 
-<view wx:if="{{moodNoteOpen}}" class="ai-card-backdrop {{themeClass}}" catchtap="closeMoodNoteCard">
-  <view class="ai-editorial-card sb-card {{moodNoteFace === 'chemistry' ? 'is-chemistry' : ''}}" catchtap="noop">
-    <block wx:if="{{moodNoteFace === 'chemistry'}}">
-      <view class="sb-card-head">
-        <text class="sb-card-date">gooddays · 默契</text>
-        <text class="ai-card-close" aria-role="button" bindtap="closeMoodNoteCard">×</text>
-      </view>
-      <view wx:if="{{chemistryLoading}}" class="ai-card-loading">
-        <view class="ai-breathe-dot"></view>
-        <text class="ai-loading-text">正在落笔…</text>
-      </view>
-      <view wx:elif="{{chemistryError}}" class="sb-card-body">
-        <text class="sb-quote">{{chemistryError}}</text>
-      </view>
-      <view wx:elif="{{chemistryNote}}" class="sb-card-body">
-        <view class="sb-accent-bar"></view>
-        <text class="sb-quote">{{chemistryNote.text}}</text>
-        <text wx:if="{{chemistryNote.title}}" class="sb-sign">— {{chemistryNote.title}}</text>
-      </view>
-      <view class="sb-card-foot">
-        <text wx:if="{{moodNote && moodNote.text && !moodNote.fromInbox}}" class="sb-link" aria-role="button" bindtap="showDailyNoteFace">翻回今日签</text>
-        <text wx:else class="sb-mark">gooddays</text>
-        <button class="sb-pill-btn" bindtap="acceptMoodNoteCard">收好</button>
-      </view>
-    </block>
-
-    <block wx:elif="{{moodNoteFace === 'inbox'}}">
-      <view class="sb-card-head">
-        <text class="sb-card-date">来自 {{moodNote.fromName}}</text>
-        <text class="ai-card-close" aria-role="button" bindtap="closeMoodNoteCard">×</text>
-      </view>
-      <view class="sb-card-body">
-        <view class="sb-accent-bar"></view>
-        <text class="sb-quote">{{moodNote.text}}</text>
-        <text class="sb-sign">— {{moodNote.fromName}}<text wx:if="{{moodNote.mood}}"> · {{moodNote.mood}}</text></text>
-      </view>
-      <view class="sb-card-foot">
-        <text wx:if="{{inboxChemistryReady}}" class="sb-link is-brand" aria-role="button" bindtap="openChemistryFace">✦ 查看默契签</text>
-        <text wx:else class="sb-mark">gooddays</text>
-        <button class="sb-pill-btn" bindtap="acceptMoodNoteCard">收好</button>
-      </view>
-    </block>
-
-    <block wx:else>
-      <view class="sb-card-head">
-        <text class="sb-card-date">{{moodNote.day}}<text wx:if="{{moodNote.mood}}"> · {{moodNote.mood}}</text></text>
-        <text class="ai-card-close" aria-role="button" bindtap="closeMoodNoteCard">×</text>
-      </view>
-      <view wx:if="{{moodNoteLoading}}" class="ai-card-loading">
-        <view class="ai-breathe-dot"></view>
-        <text class="ai-loading-text">正在写下一句话…</text>
-      </view>
-      <view wx:else class="sb-card-body">
-        <view class="sb-accent-bar"></view>
-        <text class="sb-quote">{{moodNote.text}}</text>
-        <text class="sb-sign">— gooddays<text wx:if="{{moodNote.timeSlot}}"> · {{moodNote.timeSlot}}</text></text>
-        <text wx:if="{{moodNote.chemistryAvailable}}" class="sb-chemistry-link" aria-role="button" bindtap="openChemistryFace">✦ 翻面看今日默契</text>
-      </view>
-      <view wx:if="{{!moodNoteLoading}}" class="sb-card-foot">
-        <text class="sb-link" aria-role="button" bindtap="acceptMoodNoteCard">收好</text>
-        <button wx:if="{{moodNote.primaryPartner}}" class="sb-pill-btn is-brand {{moodNoteSent ? 'is-done' : ''}}" loading="{{moodNoteSending}}" disabled="{{moodNoteSending || moodNoteSent}}" bindtap="sendMoodNoteToPartner">
-          {{moodNoteSent ? '已寄给 ' + moodNote.primaryPartner.name : '寄给 ' + moodNote.primaryPartner.name}}
-        </button>
-        <button wx:else class="sb-pill-btn" bindtap="acceptMoodNoteCard">收好</button>
-      </view>
-    </block>
-  </view>
-</view>
-
-<view wx:if="{{bottleCardOpen}}" class="ai-card-backdrop {{themeClass}}" catchtap="closeBottleCard">
-  <view class="art-ticket-card is-single" catchtap="noop">
-    <view wx:if="{{bottleCardLoading}}" class="ai-card-loading">
-      <view class="ai-breathe-dot"></view>
-      <text class="ai-loading-text">正在封存这一刻…</text>
-    </view>
-    <block wx:elif="{{bottleCard}}">
-      <view class="art-ticket-frame">
-        <image wx:if="{{bottleCard.imageUrl}}" class="art-ticket-img" src="{{bottleCard.imageUrl}}" mode="aspectFill" data-src="{{bottleCard.imageUrl}}" bindtap="previewBottleArt" />
-        <view wx:elif="{{bottleArtFailedMap[bottleCard.id]}}" class="art-ticket-empty" data-id="{{bottleCard.id}}" bindtap="onGenerateCardArt">
-          <text class="art-paint-pill">轻点重新绘制插画</text>
-        </view>
-        <view wx:else class="art-ticket-painting">
-          <view class="ai-breathe-dot"></view>
-          <text class="art-painting-copy">正在异步绘制专属水彩插画…</text>
-        </view>
-        <text class="art-stamp-code">{{bottleCard.bottleCode || 'NO.01'}}</text>
-        <text wx:if="{{bottleCard.tag}}" class="art-stamp-seal">{{bottleCard.tag}}</text>
-        <text class="art-close-btn" aria-role="button" bindtap="closeBottleCard">×</text>
-      </view>
-      <view class="art-ticket-seam"><view class="art-seam-line"></view></view>
-      <view class="art-ticket-body">
-        <view class="sb-accent-bar"></view>
-        <text class="sb-quote">{{bottleCard.text}}</text>
-        <text class="sb-sign">— {{bottleCard.title || bottleCard.eventTitle}} · {{bottleCard.day}}</text>
-      </view>
-      <view class="art-ticket-foot">
-        <text class="sb-link" aria-role="button" bindtap="refreshBottleCard">换一瓶</text>
-        <text wx:if="{{bottleCard.imageUrl}}" class="sb-link" aria-role="button" data-id="{{bottleCard.id}}" data-force="1" bindtap="onGenerateCardArt">{{bottleArtLoadingId === bottleCard.id ? '重绘中…' : '重绘插画'}}</text>
-        <button class="sb-pill-btn is-brand" bindtap="closeBottleCard">珍藏</button>
-      </view>
-    </block>
-  </view>
-</view>
-
-<view wx:if="{{bottleAlbumOpen}}" class="ai-card-backdrop is-gallery {{themeClass}}" catchtap="closeBottleAlbum">
-  <view class="gallery-deck-wrap" catchtap="noop">
+<view wx:if="{{greetingBoxOpen}}" class="ai-card-backdrop is-gallery {{themeClass}}" catchtap="closeGreetingBox">
+  <view class="gallery-deck-wrap greeting-box-wrap" catchtap="noop">
     <view class="gallery-deck-head">
       <view class="gallery-head-left">
-        <text class="gallery-deck-title">瓶中纪念册</text>
-        <text class="gallery-deck-count">{{bottleAlbumIndex + 1}} / {{bottleAlbum.length}}</text>
+        <text class="gallery-deck-title">gooddays 贺卡箱</text>
       </view>
-      <text class="gallery-deck-close" aria-role="button" bindtap="closeBottleAlbum">×</text>
+      <text class="gallery-deck-close" aria-role="button" bindtap="closeGreetingBox">×</text>
     </view>
 
-    <swiper class="gallery-swiper" current="{{bottleAlbumIndex}}" previous-margin="36rpx" next-margin="36rpx" bindchange="onBottleAlbumChange">
-      <swiper-item wx:for="{{bottleAlbum}}" wx:key="id" class="gallery-swiper-item">
-        <view class="art-ticket-card {{bottleAlbumIndex === index ? 'is-active' : 'is-side'}}">
-          <view class="art-ticket-frame">
-            <image wx:if="{{item.imageUrl}}" class="art-ticket-img" src="{{item.imageUrl}}" mode="aspectFill" data-src="{{item.imageUrl}}" bindtap="previewBottleArt" />
-            <view wx:elif="{{bottleArtFailedMap[item.id]}}" class="art-ticket-empty" data-id="{{item.id}}" bindtap="onGenerateCardArt">
-              <text class="art-paint-pill">轻点重新绘制插画</text>
-            </view>
-            <view wx:else class="art-ticket-painting">
+    <view class="greeting-box-tabs">
+      <view class="greeting-tab {{greetingBoxTab === 'today' ? 'is-active' : ''}}" data-tab="today" bindtap="switchGreetingTab">今日贺卡</view>
+      <view class="greeting-tab {{greetingBoxTab === 'received' ? 'is-active' : ''}}" data-tab="received" bindtap="switchGreetingTab">
+        <text>我收到的</text>
+        <text wx:if="{{receivedCards.length}}" class="greeting-tab-badge">{{receivedCards.length}}</text>
+      </view>
+    </view>
+
+    <!-- Tab 1: Today's Async Daily Greeting Card -->
+    <view wx:if="{{greetingBoxTab === 'today'}}" class="greeting-today-stage">
+      <view class="art-ticket-card is-single">
+        <view wx:if="{{dailyCardLoading && !dailyCard}}" class="ai-card-loading">
+          <view class="ai-breathe-dot"></view>
+          <text class="ai-loading-text">正在异步绘制今日专属贺卡…</text>
+        </view>
+        <block wx:elif="{{dailyCard}}">
+          <view class="art-ticket-frame curated-art-{{dailyCard.artStyle || 'twilight'}}">
+            <image wx:if="{{dailyCard.imageUrl}}" class="art-ticket-img" src="{{dailyCard.imageUrl}}" mode="aspectFill" data-src="{{dailyCard.imageUrl}}" bindtap="previewGreetingArt" />
+            <view wx:elif="{{dailyCardLoading}}" class="art-ticket-painting">
               <view class="ai-breathe-dot"></view>
-              <text class="art-painting-copy">正在异步绘制专属水彩插画…</text>
+              <text class="art-painting-copy">正在重绘专属贺卡…</text>
             </view>
-            <text class="art-stamp-code">{{item.bottleCode}}</text>
-            <text wx:if="{{item.tag}}" class="art-stamp-seal">{{item.tag}}</text>
+            <text class="art-stamp-code">{{dailyCard.day || 'TODAY'}}</text>
+            <text class="art-stamp-seal">{{dailyCard.tag || '今日限定'}}</text>
           </view>
           <view class="art-ticket-seam"><view class="art-seam-line"></view></view>
           <view class="art-ticket-body">
             <view class="sb-accent-bar"></view>
-            <text class="sb-quote">{{item.text}}</text>
-            <text class="sb-sign">— {{item.title || item.eventTitle}} · {{item.day}}</text>
+            <text wx:if="{{dailyCard.title}}" class="greeting-card-title">「{{dailyCard.title}}」</text>
+            <text class="sb-quote">{{dailyCard.text}}</text>
+            <text class="sb-sign">— gooddays · 今日专属贺卡</text>
           </view>
-          <view class="art-ticket-foot">
-            <text wx:if="{{item.imageUrl}}" class="sb-link" aria-role="button" data-src="{{item.imageUrl}}" bindtap="previewBottleArt">保存大图</text>
-            <text wx:else class="sb-mark">gooddays 藏书票</text>
-            <text wx:if="{{item.imageUrl}}" class="sb-link is-brand" aria-role="button" data-id="{{item.id}}" data-force="1" bindtap="onGenerateCardArt">{{bottleArtLoadingId === item.id ? '重绘中…' : '重绘插画'}}</text>
-            <text wx:else class="sb-link">{{bottleArtFailedMap[item.id] ? '等待重试' : '自动绘制中…'}}</text>
-          </view>
-        </view>
-      </swiper-item>
-    </swiper>
 
-    <view wx:if="{{bottleAlbum.length > 1}}" class="gallery-dots">
-      <view wx:for="{{bottleAlbum}}" wx:key="id" class="gallery-dot {{bottleAlbumIndex === index ? 'is-active' : ''}}"></view>
+          <view class="greeting-peer-section">
+            <text class="greeting-peer-label">选择收件搭子（备注优先）</text>
+            <scroll-view wx:if="{{memberPeers.length}}" class="greeting-peer-scroll" scroll-x show-scrollbar="{{false}}">
+              <view class="greeting-peer-row">
+                <view wx:for="{{memberPeers}}" wx:key="id" class="greeting-peer-chip {{cardTargetId === item.id ? 'is-selected' : ''}}" data-id="{{item.id}}" bindtap="selectCardTarget">
+                  <text class="greeting-peer-initial">{{item.initial}}</text>
+                  <text class="greeting-peer-name">{{item.name}}</text>
+                </view>
+              </view>
+            </scroll-view>
+            <text wx:else class="greeting-peer-empty">邀请搭子加入这场相聚后，就可以把今日贺卡装进信封寄给 TA 啦</text>
+          </view>
+
+          <view class="art-ticket-foot">
+            <text class="sb-link" aria-role="button" bindtap="refreshDailyCard">{{dailyCardLoading ? '绘图中…' : '换一张'}}</text>
+            <button wx:if="{{memberPeers.length}}" class="sb-pill-btn is-brand" loading="{{cardSending}}" disabled="{{cardSending || dailyCardLoading}}" bindtap="sendDailyGreetingCard">💌 寄给 {{selectedCardTargetName}}</button>
+            <button wx:else class="sb-pill-btn" bindtap="closeGreetingBox">收好</button>
+          </view>
+        </block>
+        <view wx:else class="ai-card-loading">
+          <text class="ai-loading-text">今日贺卡准备中</text>
+          <button class="sb-pill-btn is-brand" bindtap="refreshDailyCard">生成今日贺卡</button>
+        </view>
+      </view>
     </view>
+
+    <!-- Tab 2: Received Greeting Cards Gallery -->
+    <block wx:else>
+      <view wx:if="{{!receivedCards.length}}" class="greeting-empty-card">
+        <text class="greeting-empty-icon">✉</text>
+        <text class="greeting-empty-title">还没有收到搭子的贺卡</text>
+        <text class="greeting-empty-copy">先寄一封今日贺卡给搭子吧，对方打开屏幕时会收到带火漆印的温暖信封，收到的每一张贺卡都会永久珍藏在这里。</text>
+        <button class="sb-pill-btn is-brand" data-tab="today" bindtap="switchGreetingTab">去寄今日贺卡</button>
+      </view>
+      <block wx:else>
+        <swiper class="gallery-swiper greeting-received-swiper" current="{{receivedIndex}}" previous-margin="36rpx" next-margin="36rpx" bindchange="onReceivedCardChange">
+          <swiper-item wx:for="{{receivedCards}}" wx:key="id" class="gallery-swiper-item">
+            <view class="art-ticket-card {{receivedIndex === index ? 'is-active' : 'is-side'}}">
+              <view class="art-ticket-frame curated-art-{{item.artStyle || 'twilight'}}">
+                <image wx:if="{{item.imageUrl}}" class="art-ticket-img" src="{{item.imageUrl}}" mode="aspectFill" data-src="{{item.imageUrl}}" bindtap="previewGreetingArt" />
+                <text class="art-stamp-code">来自 {{item.fromName}}</text>
+                <text class="art-stamp-seal">{{item.openedAt ? (item.tag || '暖心贺卡') : '未拆封 ✦'}}</text>
+              </view>
+              <view class="art-ticket-seam"><view class="art-seam-line"></view></view>
+              <view class="art-ticket-body">
+                <view class="sb-accent-bar"></view>
+                <text wx:if="{{item.title}}" class="greeting-card-title">「{{item.title}}」</text>
+                <text class="sb-quote">{{item.text}}</text>
+                <text class="sb-sign">— {{item.fromName}} 寄给 {{item.toName || '我'}} · {{item.day}}</text>
+              </view>
+              <view class="art-ticket-foot">
+                <text class="sb-link" aria-role="button" data-index="{{index}}" bindtap="reopenReceivedEnvelope">✉ 拆信封重温</text>
+                <text wx:if="{{item.imageUrl}}" class="sb-link is-brand" aria-role="button" data-src="{{item.imageUrl}}" bindtap="previewGreetingArt">保存大图</text>
+                <text wx:else class="sb-link is-brand" aria-role="button" data-id="{{item.fromUserId}}" bindtap="replyToReceivedCard">回寄一张 ›</text>
+              </view>
+            </view>
+          </swiper-item>
+        </swiper>
+        <view wx:if="{{receivedCards.length > 1}}" class="gallery-dots">
+          <view wx:for="{{receivedCards}}" wx:key="id" class="gallery-dot {{receivedIndex === index ? 'is-active' : ''}}"></view>
+        </view>
+      </block>
+    </block>
   </view>
 </view>
 

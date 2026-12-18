@@ -74,8 +74,8 @@ Page({
     this.setData({ loadState: 'ready' })
     invitation.prepare(this, this.eventId)
   },
-  onHide() { this.coverHidden = true; this.stopTimer(); this.stopEventVoice() },
-  onUnload() { deletion.dispose(this); this.stopTimer(); this.destroyEventVoice() },
+  onHide() { this.coverHidden = true; this.stopTimer() },
+  onUnload() { deletion.dispose(this); this.stopTimer() },
   loadEvent() {
     const event = store.getMemberEvent(this.eventId)
     if (!event) {
@@ -435,7 +435,6 @@ Page({
   async openRecapAI(forceRefresh = false) {
     if (!this.eventId || this.data.aiRecapLoading) return
     const tone = this.data.aiRecapTone || 'editorial'
-    this.stopEventVoice()
     this.setData({ aiRecapOpen: true, aiRecapLoading: true })
     const res = await ai.getEventRecap({ eventId: this.eventId, tone, forceRefresh: forceRefresh === true })
     if (!res.ok) {
@@ -454,7 +453,6 @@ Page({
     this.openRecapAI(true)
   },
   closeRecapAI() {
-    this.stopEventVoice()
     this.setData({ aiRecapOpen: false })
   },
   useRecapAsMoment() {
@@ -471,50 +469,6 @@ Page({
       selectedStopId: ''
     }, () => wx.pageScrollTo({ selector: '#timeline-composer', duration: 200 }))
     this.loadStopOptions()
-  },
-  async playEventRecapVoice() {
-    const text = this.data.aiRecap?.text || ''
-    if (!text || !this.eventId || this.data.aiVoiceLoading) return
-    if (this.data.aiVoicePlaying) {
-      this.stopEventVoice()
-      return
-    }
-    this.setData({ aiVoiceLoading: true })
-    const res = await ai.getRecapVoice({ eventId: this.eventId, text, voiceKey: this.data.aiVoiceKey })
-    if (!res.ok) {
-      this.setData({ aiVoiceLoading: false })
-      wx.showToast({ title: res.error || '语音合成失败', icon: 'none' })
-      return
-    }
-    const src = await ai.resolvePlayableAudioSrc(res.data)
-    if (!src || typeof wx.createInnerAudioContext !== 'function') {
-      this.setData({ aiVoiceLoading: false })
-      wx.showToast({ title: '当前设备暂不支持播放语音', icon: 'none' })
-      return
-    }
-    this.destroyEventVoice()
-    const audio = wx.createInnerAudioContext()
-    audio.src = src
-    audio.onPlay(() => this.setData({ aiVoicePlaying: true, aiVoiceLoading: false }))
-    audio.onEnded(() => this.setData({ aiVoicePlaying: false }))
-    audio.onStop(() => this.setData({ aiVoicePlaying: false }))
-    audio.onError(() => {
-      this.setData({ aiVoicePlaying: false, aiVoiceLoading: false })
-      wx.showToast({ title: '语音播放失败，请重试', icon: 'none' })
-    })
-    this.eventAudio = audio
-    this.setData({ aiVoiceDuration: ai.formatDuration(res.data?.durationMs) })
-    audio.play()
-  },
-  stopEventVoice() {
-    try { this.eventAudio?.stop() } catch (_) {}
-    if (this.data.aiVoicePlaying || this.data.aiVoiceLoading) {
-      this.setData({ aiVoicePlaying: false, aiVoiceLoading: false })
-    }
-  },
-  destroyEventVoice() {
-    try { this.eventAudio?.stop(); this.eventAudio?.destroy() } catch (_) {}
-    this.eventAudio = null
   },
   openDuring() { navigation.openPage(navigation.eventUrl('during', this.eventId)) },
   goBack() {

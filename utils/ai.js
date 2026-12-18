@@ -223,6 +223,26 @@ function assistantDrawArt({ eventId = '', prompt = '' }) {
   return callAI('assistantDrawArt', { eventId, prompt }, { force: true })
 }
 
+function getDailyGreetingCard({ eventId = '', skin = 'default', day = '', forceRefresh = false }) {
+  return callAI('dailyGreetingCard', { eventId, skin, forceRefresh }, {
+    cacheKey: `dailyCard:${eventId}:${day}`,
+    ttlMs: 6 * 60 * 60 * 1000,
+    force: forceRefresh
+  })
+}
+
+function sendGreetingCard({ eventId, toUserId, title, text, tag, imageFileID = '', artStyle = 'twilight', artSource = 'curated', day = '' }) {
+  return callAI('sendGreetingCard', { eventId, toUserId, title, text, tag, imageFileID, artStyle, artSource, day }, { force: true })
+}
+
+function getGreetingBox({ eventId = '' } = {}) {
+  return callAI('getGreetingBox', { eventId }, { force: true })
+}
+
+function openGreetingCard(cardId) {
+  return callAI('openGreetingCard', { cardId }, { force: true })
+}
+
 async function resolvePlayableAudioSrc(voiceData) {
   if (!voiceData) return ''
   const key = voiceData.fileID || voiceData.tempUrl || (voiceData.audioBase64 || '').slice(0, 32)
@@ -335,6 +355,10 @@ module.exports = {
   drawGroupQuest,
   completeGroupQuest,
   assistantDrawArt,
+  getDailyGreetingCard,
+  sendGreetingCard,
+  getGreetingBox,
+  openGreetingCard,
   resolvePlayableAudioSrc,
   getSavedChallenges,
   saveChallenges,

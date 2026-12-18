@@ -84,19 +84,6 @@
             <text class="sb-postcard-quote">{{aiRecap ? aiRecap.text : selectedEvent.reflection.text}}</text>
             <text class="sb-postcard-sign">— {{aiRecap ? (aiRecap.title || selectedEvent.title) : (selectedEvent.reflection.authorName || 'gooddays')}}</text>
           </view>
-          <view class="sb-voice-strip">
-            <view class="sb-voice-play" role="button" bindtap="toggleMemoryVoice">
-              <view class="vinyl-disc {{voicePlaying ? 'is-spinning' : ''}}"><view class="vinyl-core"></view></view>
-              <text class="sb-voice-label">{{voiceLoading ? '合成中…' : voicePlaying ? '暂停朗读' : '听听这句话'}}</text>
-              <view class="vinyl-wave {{voicePlaying ? 'is-active' : ''}}">
-                <view class="wave-bar b1"></view><view class="wave-bar b2"></view><view class="wave-bar b3"></view>
-              </view>
-              <text wx:if="{{voiceDuration}}" class="vinyl-duration">{{voiceDuration}}</text>
-            </view>
-            <view class="sb-voice-presets">
-              <text wx:for="{{voicePresets}}" wx:key="key" class="sb-voice-tab {{voiceKey === item.key ? 'active' : ''}}" data-key="{{item.key}}" bindtap="selectVoicePreset">{{item.label}}</text>
-            </view>
-          </view>
         </view>
         <view wx:else class="memory-empty">还没有明信片，轻点右上角「写一句明信片」，为这场相聚留下一句话。</view>
       </view>

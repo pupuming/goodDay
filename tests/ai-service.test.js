@@ -435,6 +435,73 @@ test('minimax.callAsr builds multipart payload and shiguangAI handles multiplaye
   assert.equal(c1.data.quest.mineCompleted, true)
 })
 
+test('dailyGreetingCard, sendGreetingCard, getGreetingBox, and openGreetingCard support multiplayer remarks + art fallback', async () => {
+  const env = createMockEnv()
+  const aliceUid = uidOf('openid-alice')
+  const bobUid = uidOf('openid-bob')
+  env.seed('users', aliceUid, { displayName: 'Alice' })
+  env.seed('users', bobUid, { displayName: 'Bob' })
+  env.seed('companion_links', 'link-ab', { ownerId: bobUid, peerId: aliceUid, nickname: '小爱备注' })
+  env.seed('events', 'evt-card', { title: '圣诞迪士尼', memberIds: [aliceUid, bobUid], startAt: Date.now() + 86400000 })
+
+  // 1) Test graceful fallback to curated watercolor art when MiniMax image-01 fails
+  const fallbackHandler = createHandler({
+    cloud: env.cloud,
+    db: env.db,
+    minimax: {
+      extractJson: minimax.extractJson,
+      async callText() {
+        return { text: '{"title":"星河寄语","text":"愿这一程的晚风与烟火，都替我提前抱抱你。","tag":"暖心贺卡","artStyle":"castle","artPrompt":"pastel castle twilight"}' }
+      },
+      async callImage() {
+        const err = new Error('insufficient balance')
+        err.upstreamCode = 1008
+        throw err
+      }
+    }
+  })
+
+  const gen = await fallbackHandler({ action: 'dailyGreetingCard', params: { eventId: 'evt-card', skin: 'disney', day: '2026-12-19' } })
+  assert.equal(gen.ok, true)
+  assert.equal(gen.data.card.title, '星河寄语')
+  assert.equal(gen.data.card.artStyle, 'castle')
+  assert.equal(gen.data.card.artSource, 'curated')
+
+  // Alice sends today's greeting card to Bob
+  const sent = await fallbackHandler({
+    action: 'sendGreetingCard',
+    params: {
+      eventId: 'evt-card',
+      toUserId: bobUid,
+      cardId: gen.data.card.id,
+      title: gen.data.card.title,
+      text: gen.data.card.text,
+      tag: gen.data.card.tag,
+      artStyle: gen.data.card.artStyle,
+      day: '2026-12-19'
+    }
+  })
+  assert.equal(sent.ok, true)
+  assert.equal(sent.data.card.toUserId, bobUid)
+
+  // Bob opens Home -> gets unopened greeting card with remark-first sender name!
+  env.setOpenId('openid-bob')
+  const box = await fallbackHandler({ action: 'getGreetingBox', params: { eventId: 'evt-card' } })
+  assert.equal(box.ok, true)
+  assert.equal(box.data.unopened.length, 1)
+  assert.equal(box.data.received.length, 1)
+  assert.equal(box.data.unopened[0].fromName, '小爱备注')
+
+  // Bob taps the wax seal to open the envelope -> card marked opened and stays in received gallery
+  const opened = await fallbackHandler({ action: 'openGreetingCard', params: { cardId: box.data.unopened[0].id } })
+  assert.equal(opened.ok, true)
+  assert.ok(opened.data.openedAt > 0)
+
+  const boxAfter = await fallbackHandler({ action: 'getGreetingBox', params: { eventId: 'evt-card' } })
+  assert.equal(boxAfter.data.unopened.length, 0)
+  assert.equal(boxAfter.data.received.length, 1)
+})
+
 test('new AI styles follow 色彩规范.md (no green hex values introduced)', () => {
   const files = ['pages/home/index.wxss', 'pages/event/index.wxss', 'pages/memories/index.wxss']
   for (const rel of files) {

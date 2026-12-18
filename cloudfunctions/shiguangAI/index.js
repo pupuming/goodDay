@@ -1129,43 +1129,223 @@ function createHandler(deps = {}) {
 
     if (!reply) reply = '我在呢，随时可以问我相聚进度，或者让我放烟花、放噗噗、换皮肤哦。'
 
-    // Synthesize natural voice reply via Speech 2.8 (best-effort)
-    let voice = null
-    if (params.enableVoice !== false) {
-      try {
-        const speech = await ai.callSpeech({ text: reply, voiceKey: params.voiceKey || 'warm_female' })
-        let fileID = ''
-        let tempUrl = ''
-        try {
-          const uploaded = await getCloud().uploadFile({
-            cloudPath: `ai-voice/assistant/${uid}/${cacheId('av', uid, now, reply)}.mp3`,
-            fileContent: speech.buffer
-          })
-          fileID = uploaded?.fileID || ''
-          if (fileID) {
-            const urlRes = await getCloud().getTempFileURL({ fileList: [fileID] })
-            tempUrl = urlRes?.fileList?.[0]?.tempFileURL || ''
-          }
-        } catch (_) {}
-        voice = {
-          fileID,
-          tempUrl,
-          durationMs: speech.audioLengthMs,
-          ...(fileID ? {} : { audioBase64: speech.buffer.toString('base64') })
-        }
-      } catch (_) {}
-    }
-
     return {
       transcript: userText,
       reply,
       intent,
-      voice,
+      voice: null,
       easterEgg,
       uiAction,
       artwork,
       quest
     }
+  }
+
+  async function resolveUserRemarkMap(uid) {
+    const links = uid ? await safeQuery('companion_links', { ownerId: uid }, 80) : []
+    const map = new Map()
+    for (const link of links) {
+      if (link?.peerId && link?.nickname) {
+        const clean = String(link.nickname).trim()
+        if (clean && clean !== fallbackLabel(link.peerId)) map.set(link.peerId, clean)
+      }
+    }
+    return map
+  }
+
+  async function resolveDisplayNameForViewer(targetId, viewerId, remarkMap) {
+    if (!targetId) return '搭子'
+    if (targetId !== viewerId && remarkMap?.has(targetId)) return remarkMap.get(targetId)
+    const user = await safeRead('users', targetId)
+    const nick = String(user?.displayName || user?.name || '').trim()
+    return nick || fallbackLabel(targetId)
+  }
+
+  async function hydrateCardImageUrls(cards) {
+    const list = Array.isArray(cards) ? cards : []
+    const fileIds = [...new Set(list.map(c => c?.imageFileID).filter(Boolean))]
+    if (!fileIds.length) return list
+    const urlMap = new Map()
+    try {
+      const res = await getCloud().getTempFileURL({ fileList: fileIds })
+      for (const item of res?.fileList || []) {
+        if (item?.fileID && item?.tempFileURL) urlMap.set(item.fileID, item.tempFileURL)
+      }
+    } catch (_) {}
+    return list.map(card => ({
+      ...card,
+      imageUrl: (card.imageFileID && urlMap.get(card.imageFileID)) || card.imageUrl || ''
+    }))
+  }
+
+  async function handleDailyGreetingCard(uid, params, now, day) {
+    const event = params.eventId ? await requireMemberEvent(params.eventId, uid) : null
+    const eventId = event?.id || 'global'
+    const skin = VALID_SKINS.has(params.skin) ? params.skin : 'default'
+    const docId = cacheId('dailyGreetingCard', uid, eventId, day)
+
+    if (!params.forceRefresh) {
+      const existing = await safeRead('ai_daily_cards', docId)
+      if (existing?.text) {
+        const [hydrated] = await hydrateCardImageUrls([existing])
+        return { card: hydrated, cached: true }
+      }
+    }
+
+    const profiles = event ? await loadMemberProfiles(event, uid) : []
+    const self = profiles.find(p => p.isSelf)
+    const peerNames = profiles.filter(p => !p.isSelf).map(p => p.name)
+    await checkAndBumpQuota(uid, day, 'text')
+
+    const textPrompt = prompts.greetingCardPrompt({
+      selfName: self?.name || fallbackLabel(uid),
+      eventTitle: event?.title || '',
+      placeName: placeSummary(event),
+      skin,
+      day,
+      memberNames: peerNames
+    })
+    let parsed = null
+    let rawText = ''
+    try {
+      const res = await ai.callText({ ...textPrompt, maxTokens: 240, temperature: 0.9 })
+      rawText = res.text
+      parsed = ai.extractJson(res.text)
+    } catch (_) {}
+
+    const validStyles = new Set(['twilight', 'sakura', 'castle', 'christmas', 'birthday', 'seaside'])
+    const defaultStyle = skin === 'christmas' ? 'christmas' : skin === 'disney' ? 'castle' : skin === 'birthday' ? 'birthday' : 'twilight'
+    const artStyle = validStyles.has(parsed?.artStyle) ? parsed.artStyle : defaultStyle
+    const title = String(parsed?.title || '今日来信').trim().slice(0, 14)
+    const text = String(parsed?.text || rawText || '把今天最柔软的一束光折进信封里，寄给想念的人。').replace(/^[“"「『]+|[”"」』]+$/g, '').trim().slice(0, 72)
+    const tag = String(parsed?.tag || '今日份温柔').trim().slice(0, 8)
+    const artScene = String(parsed?.artScene || '').trim()
+
+    let imageFileID = ''
+    let imageUrl = ''
+    let artSource = 'curated'
+    let artError = ''
+    try {
+      await checkAndBumpQuota(uid, day, 'image')
+      const artPrompt = prompts.greetingCardArtPrompt({
+        artScene,
+        eventTitle: event?.title || '',
+        placeName: placeSummary(event),
+        skin
+      })
+      const art = await ai.callImage({ prompt: artPrompt, aspectRatio: '4:3' })
+      const cloudPath = `ai-greeting-cards/${eventId}/${docId}-${now}.jpg`
+      const uploaded = await getCloud().uploadFile({ cloudPath, fileContent: art.buffer })
+      imageFileID = uploaded?.fileID || ''
+      if (imageFileID) {
+        const res = await getCloud().getTempFileURL({ fileList: [imageFileID] })
+        imageUrl = res?.fileList?.[0]?.tempFileURL || ''
+        artSource = 'minimax'
+      }
+    } catch (err) {
+      artError = err?.upstreamMessage || err?.message || 'minimax_image_unavailable'
+      console.warn('shiguangAI dailyGreetingCard image fallback:', artError)
+    }
+
+    const record = {
+      id: docId,
+      userId: uid,
+      eventId,
+      eventTitle: event?.title || '',
+      day,
+      title,
+      text,
+      tag,
+      artStyle,
+      artSource,
+      ...(artError ? { artError: String(artError).slice(0, 120) } : {}),
+      ...(imageFileID ? { imageFileID } : {}),
+      createdAt: now
+    }
+    await safePut('ai_daily_cards', docId, record)
+    return {
+      card: { ...record, imageUrl },
+      cached: false
+    }
+  }
+
+  async function handleSendGreetingCard(uid, params, now, day) {
+    const event = await requireMemberEvent(params.eventId, uid)
+    const profiles = await loadMemberProfiles(event, uid)
+    const self = profiles.find(p => p.isSelf)
+    const targetId = validId(params.toUserId || '')
+    check(targetId && targetId !== uid && event.memberIds.includes(targetId), '请选择要寄送的同行搭子')
+
+    const text = String(params.text || '').trim().slice(0, 80)
+    check(text, '贺卡内容不能为空')
+    const cardId = cacheId('rcvdCard', event.id, uid, targetId, now, Math.random())
+    const record = {
+      id: cardId,
+      eventId: event.id,
+      eventTitle: event.title || '',
+      fromUserId: uid,
+      fromName: self?.name || fallbackLabel(uid),
+      toUserId: targetId,
+      title: String(params.title || '今日来信').trim().slice(0, 16),
+      text,
+      tag: String(params.tag || '暖心贺卡').trim().slice(0, 10),
+      artStyle: String(params.artStyle || 'twilight').slice(0, 20),
+      artSource: String(params.artSource || 'curated').slice(0, 20),
+      imageFileID: String(params.imageFileID || params.imageFileId || ''),
+      day: String(params.day || day),
+      createdAt: now,
+      openedAt: 0
+    }
+    await safePut('ai_received_cards', cardId, record)
+    const target = profiles.find(p => p.id === targetId)
+    return {
+      delivered: true,
+      card: record,
+      toName: target?.name || '搭子'
+    }
+  }
+
+  async function handleGetGreetingBox(uid, params) {
+    const [receivedRaw, sentRaw, remarkMap] = await Promise.all([
+      safeQuery('ai_received_cards', { toUserId: uid }, 50),
+      safeQuery('ai_received_cards', { fromUserId: uid }, 30),
+      resolveUserRemarkMap(uid)
+    ])
+
+    const enrich = async (rows, peerField) => {
+      const sorted = rows
+        .slice()
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+        .slice(0, 30)
+      const named = await Promise.all(sorted.map(async row => {
+        const peerId = row[peerField]
+        const peerName = await resolveDisplayNameForViewer(peerId, uid, remarkMap)
+        return {
+          ...row,
+          id: row.id || row._id,
+          ...(peerField === 'fromUserId' ? { fromName: peerName } : { toName: peerName })
+        }
+      }))
+      return hydrateCardImageUrls(named)
+    }
+
+    const [received, sent] = await Promise.all([
+      enrich(receivedRaw, 'fromUserId'),
+      enrich(sentRaw, 'toUserId')
+    ])
+    const unopened = received.filter(card => !card.openedAt)
+    return { unopened, received, sent }
+  }
+
+  async function handleOpenGreetingCard(uid, params, now) {
+    const cardId = validId(params.cardId || '')
+    const doc = await safeRead('ai_received_cards', cardId)
+    check(doc && doc.toUserId === uid, '未找到这张贺卡')
+    if (!doc.openedAt) {
+      await safePut('ai_received_cards', cardId, { ...doc, _id: undefined, openedAt: now })
+    }
+    const [hydrated] = await hydrateCardImageUrls([{ ...doc, id: cardId, openedAt: doc.openedAt || now }])
+    return { card: hydrated, openedAt: hydrated.openedAt }
   }
 
   return async function main(request = {}) {
@@ -1202,6 +1382,10 @@ function createHandler(deps = {}) {
         case 'drawGroupQuest': data = await handleDrawGroupQuest(uid, params, now, day); break
         case 'completeGroupQuest': data = await handleCompleteGroupQuest(uid, params, now, day); break
         case 'assistantDrawArt': data = await handleAssistantDrawArt(uid, params, now, day); break
+        case 'dailyGreetingCard': data = await handleDailyGreetingCard(uid, params, now, day); break
+        case 'sendGreetingCard': data = await handleSendGreetingCard(uid, params, now, day); break
+        case 'getGreetingBox': data = await handleGetGreetingBox(uid, params); break
+        case 'openGreetingCard': data = await handleOpenGreetingCard(uid, params, now); break
         default: check(false, '未知的 AI 操作')
       }
       return { ok: true, data }

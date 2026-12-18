@@ -228,14 +228,36 @@ async function callSpeech({
   }
 }
 
+function downloadUrlBuffer(urlStr, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(urlStr, { timeout: timeoutMs }, res => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        return downloadUrlBuffer(res.headers.location, timeoutMs).then(resolve, reject)
+      }
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        return reject(new Error(`Image download HTTP ${res.statusCode}`))
+      }
+      const chunks = []
+      res.on('data', chunk => chunks.push(chunk))
+      res.on('end', () => resolve(Buffer.concat(chunks)))
+    })
+    req.on('timeout', () => {
+      req.destroy()
+      reject(new Error('Image download timeout'))
+    })
+    req.on('error', reject)
+  })
+}
+
 async function callImage({
   prompt,
   aspectRatio = '4:3',
   model,
-  timeoutMs = 22000,
+  timeoutMs = 20000,
   apiKey,
   baseUrl,
-  transport = defaultTransport
+  transport = defaultTransport,
+  downloader = downloadUrlBuffer
 }) {
   const key = resolveApiKey(apiKey)
   const root = resolveBaseUrl(baseUrl)
@@ -248,38 +270,68 @@ async function callImage({
     })
   }
 
-  const endpoint = `${root}/v1/image_generation`
-  const body = {
-    model: targetModel,
-    prompt: cleanPrompt,
-    aspect_ratio: aspectRatio,
-    response_format: 'base64',
-    n: 1,
-    prompt_optimizer: true
+  const attempts = [
+    { root, format: 'base64' },
+    { root, format: 'url' }
+  ]
+  if (root === DEFAULT_BASE_URL && transport === defaultTransport) {
+    attempts.push({ root: 'https://api.minimaxi.com', format: 'url' })
   }
 
-  const res = await transport(endpoint, {
-    Authorization: `Bearer ${key}`
-  }, body, timeoutMs)
+  let lastErr = null
+  for (const attempt of attempts) {
+    const endpoint = `${attempt.root}/v1/image_generation`
+    const body = {
+      model: targetModel,
+      prompt: cleanPrompt,
+      aspect_ratio: aspectRatio,
+      response_format: attempt.format,
+      n: 1,
+      prompt_optimizer: false
+    }
+    try {
+      const res = await transport(endpoint, {
+        Authorization: `Bearer ${key}`
+      }, body, timeoutMs)
 
-  const statusCode = res.data?.base_resp?.status_code
-  const base64List = res.data?.data?.image_base64
-  const firstBase64 = Array.isArray(base64List) ? base64List[0] : ''
-  if (res.statusCode < 200 || res.statusCode >= 300 || statusCode !== 0 || !firstBase64) {
-    const errMsg = res.data?.base_resp?.status_msg || res.raw?.slice(0, 200) || `HTTP ${res.statusCode}`
-    throw Object.assign(new Error(`MiniMax image error (${res.statusCode}/${statusCode}): ${errMsg}`), {
-      code: 'AI_IMAGE_UPSTREAM',
-      publicMessage: '插画绘制暂时开小差了，稍后再试一次吧'
-    })
-  }
+      const statusCode = res.data?.base_resp?.status_code
+      const base64List = res.data?.data?.image_base64
+      const urlList = res.data?.data?.image_urls
+      const firstBase64 = Array.isArray(base64List) ? base64List[0] : ''
+      const firstUrl = Array.isArray(urlList) ? urlList[0] : ''
 
-  const buffer = Buffer.from(firstBase64, 'base64')
-  return {
-    buffer,
-    model: targetModel,
-    mimeType: 'image/jpeg',
-    imageSize: buffer.length
+      if (res.statusCode >= 200 && res.statusCode < 300 && (statusCode === 0 || statusCode === undefined)) {
+        if (firstBase64) {
+          const buffer = Buffer.from(firstBase64, 'base64')
+          return { buffer, model: targetModel, mimeType: 'image/jpeg', imageSize: buffer.length }
+        }
+        if (firstUrl) {
+          const buffer = await downloader(firstUrl, 12000)
+          if (buffer && buffer.length > 100) {
+            return { buffer, model: targetModel, mimeType: 'image/jpeg', imageSize: buffer.length }
+          }
+        }
+      }
+
+      const errMsg = res.data?.base_resp?.status_msg || res.data?.error?.message || res.raw?.slice(0, 200) || `HTTP ${res.statusCode}`
+      lastErr = Object.assign(new Error(`MiniMax image error (${res.statusCode}/${statusCode}): ${errMsg}`), {
+        code: 'AI_IMAGE_UPSTREAM',
+        upstreamCode: statusCode,
+        upstreamMessage: errMsg,
+        publicMessage: '插画绘制暂时不可用'
+      })
+      // If auth/balance/plan explicitly rejected, no need to retry alternate formats
+      if (statusCode === 1004 || statusCode === 1008 || statusCode === 2049) break
+      if (transport !== defaultTransport) break
+    } catch (err) {
+      lastErr = err
+      if (transport !== defaultTransport) break
+    }
   }
+  throw lastErr || Object.assign(new Error('MiniMax image generation failed'), {
+    code: 'AI_IMAGE_UPSTREAM',
+    publicMessage: '插画绘制暂时不可用'
+  })
 }
 
 function buildMultipartForm(fields, file) {

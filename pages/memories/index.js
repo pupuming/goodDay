@@ -51,12 +51,7 @@ Page({
     aiRecapLoading: false,
     aiRecapTone: 'editorial',
     aiRecapTones: ai.RECAP_TONE_OPTIONS,
-    aiRecap: null,
-    voicePresets: ai.VOICE_OPTIONS,
-    voiceKey: 'warm_female',
-    voiceLoading: false,
-    voicePlaying: false,
-    voiceDuration: ''
+    aiRecap: null
   },
 
   onLoad() {
@@ -66,14 +61,6 @@ Page({
   onReady() {
     this.mapContext = wx.createMapContext('memory-map', this)
     this.fitMap()
-  },
-
-  onHide() {
-    this.stopMemoryVoice()
-  },
-
-  onUnload() {
-    this.destroyMemoryVoice()
   },
 
   async onPullDownRefresh() {
@@ -130,10 +117,7 @@ Page({
       mapNote: memoryMap.eventMapNote(event),
       ...(event?.id !== this.data.selectedEventId ? {
         aiRecap: null,
-        aiRecapLoading: false,
-        voicePlaying: false,
-        voiceLoading: false,
-        voiceDuration: ''
+        aiRecapLoading: false
       } : {})
     }
   },
@@ -141,7 +125,6 @@ Page({
   selectEvent(eventId, scrollToMap = false) {
     const event = this.data.events.find(item => item.id === eventId)
     if (!event) return
-    if (event.id !== this.data.selectedEventId) this.stopMemoryVoice()
     invitation.prepare(this, event.id)
     this.loadSelectedPhotos(event)
     this.setData({ ...this.selectionData(event), mapOverview: false }, () => {
@@ -225,7 +208,6 @@ Page({
   async generateMemoryRecap(forceRefresh = false) {
     const eventId = this.data.selectedEventId
     if (!eventId || this.data.aiRecapLoading) return
-    this.stopMemoryVoice()
     this.setData({ aiRecapLoading: true })
     const res = await ai.getEventRecap({
       eventId,
@@ -249,68 +231,5 @@ Page({
 
   refreshMemoryRecap() {
     this.generateMemoryRecap(true)
-  },
-
-  selectVoicePreset(event) {
-    const key = event.currentTarget.dataset.key
-    if (!key || key === this.data.voiceKey) return
-    const wasPlaying = this.data.voicePlaying
-    this.stopMemoryVoice()
-    this.setData({ voiceKey: key, voiceDuration: '' }, () => {
-      if (wasPlaying) this.toggleMemoryVoice()
-    })
-  },
-
-  async toggleMemoryVoice() {
-    const eventId = this.data.selectedEventId
-    const text = this.data.aiRecap?.text || this.data.selectedEvent?.reflection?.text || ''
-    if (!eventId || !text || this.data.voiceLoading) return
-    if (this.data.voicePlaying) {
-      this.stopMemoryVoice()
-      return
-    }
-    this.setData({ voiceLoading: true })
-    const res = await ai.getRecapVoice({
-      eventId,
-      text,
-      voiceKey: this.data.voiceKey || 'warm_female'
-    })
-    if (this.data.selectedEventId !== eventId) return
-    if (!res.ok) {
-      this.setData({ voiceLoading: false })
-      wx.showToast({ title: res.error || '有声明信片合成失败', icon: 'none' })
-      return
-    }
-    const src = await ai.resolvePlayableAudioSrc(res.data)
-    if (!src || typeof wx.createInnerAudioContext !== 'function') {
-      this.setData({ voiceLoading: false })
-      wx.showToast({ title: '当前设备暂不支持播放语音', icon: 'none' })
-      return
-    }
-    this.destroyMemoryVoice()
-    const audio = wx.createInnerAudioContext()
-    audio.src = src
-    audio.onPlay(() => this.setData({ voicePlaying: true, voiceLoading: false }))
-    audio.onEnded(() => this.setData({ voicePlaying: false }))
-    audio.onStop(() => this.setData({ voicePlaying: false }))
-    audio.onError(() => {
-      this.setData({ voicePlaying: false, voiceLoading: false })
-      wx.showToast({ title: '语音播放失败，请重试', icon: 'none' })
-    })
-    this.memoryAudio = audio
-    this.setData({ voiceDuration: ai.formatDuration(res.data?.durationMs) })
-    audio.play()
-  },
-
-  stopMemoryVoice() {
-    try { this.memoryAudio?.stop() } catch (_) {}
-    if (this.data.voicePlaying || this.data.voiceLoading) {
-      this.setData({ voicePlaying: false, voiceLoading: false })
-    }
-  },
-
-  destroyMemoryVoice() {
-    try { this.memoryAudio?.stop(); this.memoryAudio?.destroy() } catch (_) {}
-    this.memoryAudio = null
   }
 })

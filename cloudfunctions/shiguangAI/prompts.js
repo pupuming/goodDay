@@ -223,6 +223,36 @@ function groupQuestPrompt({ eventTitle, placeName, phase, memberCount = 2, moods
   }
 }
 
+function greetingCardPrompt({ selfName, eventTitle, placeName, skin = 'default', day = '', memberNames = [] }) {
+  const skinHint = skin === 'christmas' ? '圣诞夜飘雪与香槟烛光' : skin === 'disney' ? '童话城堡星光与烟花' : skin === 'birthday' ? '生日蜡烛与暖色礼花' : '温柔晴日与微风花影'
+  return {
+    system: BASE_STYLE_SYSTEM,
+    user: [
+      `日期：${day || '今天'}；写卡人：${selfName || '朋友'}；相聚：「${eventTitle || '美好日常'}」${placeName ? `（${placeName}）` : ''}；氛围：${skinHint}`,
+      memberNames.length ? `同行搭子：${memberNames.slice(0, 5).join('、')}` : '',
+      '请创作一张今天可以送给搭子的「gooddays 每日温暖贺卡」，严格返回 JSON（不要 Markdown 代码块）：',
+      '{"title":"3-6字极简卡名，如：冬夜来信","text":"一句 16-32 字温柔有画面感的贺卡寄语，不要外层引号","tag":"2-4字印章词，如：今日份温柔","artStyle":"从 twilight|sakura|castle|christmas|birthday|seaside 中选一个最契合的画面风格","artScene":"1句简洁英文水彩画面描述，用于生图，无绿色霓虹、无文字"}'
+    ].filter(Boolean).join('\n')
+  }
+}
+
+function greetingCardArtPrompt({ artScene, eventTitle, placeName, skin = 'default' }) {
+  const defaultScene = skin === 'christmas'
+    ? 'snowy Parisian balcony with warm champagne candlelight and crimson winter berries'
+    : skin === 'disney'
+      ? 'fairytale castle spires under twilight periwinkle sky with golden shooting stars and pink fireworks'
+      : skin === 'birthday'
+        ? 'warm pastel candlelight cake table with floating rose and champagne balloons'
+        : 'sunlit boutique café window with blush rose petals, coffee cup and soft twilight sky'
+  return [
+    'Minimalist luxury gallery greeting card illustration in delicate French watercolor and luminous gouache on warm cotton paper,',
+    `${artScene || defaultScene},`,
+    eventTitle ? `inspired by "${eventTitle}",` : '',
+    placeName ? `atmosphere of ${placeName},` : '',
+    'soft rose blush, warm champagne cream, twilight periwinkle palette, airy editorial negative space, no text, no letters, no watermark.'
+  ].filter(Boolean).join(' ')
+}
+
 module.exports = {
   RECAP_TONES,
   moodNotePrompt,
@@ -235,5 +265,7 @@ module.exports = {
   captionIdeasPrompt,
   assistantTurnPrompt,
   assistantArtPrompt,
-  groupQuestPrompt
+  groupQuestPrompt,
+  greetingCardPrompt,
+  greetingCardArtPrompt
 }

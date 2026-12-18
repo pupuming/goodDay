@@ -98,15 +98,8 @@
         <text class="ai-recap-text">{{aiRecap.text}}</text>
       </view>
       <view class="ai-recap-toolbar">
-        <view class="ai-voice-chip {{aiVoicePlaying ? 'is-playing' : ''}} {{aiVoiceLoading ? 'is-loading' : ''}}" aria-role="button" bindtap="playEventRecapVoice">
-          <view wx:if="{{aiVoicePlaying}}" class="ai-wave-bars" aria-hidden="true"><view class="ai-wave-bar b1"></view><view class="ai-wave-bar b2"></view><view class="ai-wave-bar b3"></view></view>
-          <text wx:else class="ai-voice-icon">{{aiVoiceLoading ? '···' : '▶'}}</text>
-          <text class="ai-voice-label">{{aiVoiceLoading ? '合成中' : aiVoicePlaying ? '暂停' : '朗读'}}{{aiVoiceDuration ? ' ' + aiVoiceDuration : ''}}</text>
-        </view>
-        <view class="ai-recap-right-ops">
-          <text class="ai-recap-refresh-link" aria-role="button" bindtap="refreshRecapAI">换一句</text>
-          <view class="ai-recap-use-btn" aria-role="button" bindtap="useRecapAsMoment">✦ 填入回味</view>
-        </view>
+        <text class="ai-recap-refresh-link" aria-role="button" bindtap="refreshRecapAI">换一句</text>
+        <view class="ai-recap-use-btn" aria-role="button" bindtap="useRecapAsMoment">✦ 填入回味</view>
       </view>
     </block>
   </view>

@@ -1,8 +1,7 @@
 <view class="ai-assist-root {{themeClass}}">
   <!-- Floating Always-On Luminous AI Orb (above + FAB) -->
-  <view wx:if="{{!hidden && !drawerOpen}}" class="ai-orb {{recording ? 'is-recording' : ''}} {{thinking ? 'is-thinking' : ''}}"
-    aria-role="button" aria-label="打开 gooddays AI 语音助手，长按直接说话"
-    bindtap="openDrawer" bindlongpress="startQuickVoice" bindtouchend="onOrbTouchEnd" bindtouchcancel="cancelVoice">
+  <view wx:if="{{!hidden && !drawerOpen}}" class="ai-orb {{thinking ? 'is-thinking' : ''}}"
+    aria-role="button" aria-label="打开 gooddays AI 搭子" bindtap="openDrawer">
     <view class="ai-orb-halo"></view>
     <view class="ai-orb-core">
       <text class="ai-orb-star">✦</text>
@@ -10,15 +9,7 @@
     </view>
   </view>
 
-  <!-- Quick Voice HUD when long-pressing the floating orb -->
-  <view wx:if="{{quickVoiceHud}}" class="ai-quick-hud">
-    <view class="ai-hud-wave">
-      <view class="hud-bar b1"></view><view class="hud-bar b2"></view><view class="hud-bar b3"></view><view class="hud-bar b4"></view>
-    </view>
-    <text class="ai-hud-text">{{recording ? '松开发送给 gooddays AI…' : '正在聆听与思考…'}}</text>
-  </view>
-
-  <!-- Half-Screen AI Voice Companion Drawer -->
+  <!-- Half-Screen AI Companion Drawer (Pure Text & Quick Rituals, Zero Voice) -->
   <view wx:if="{{drawerOpen}}" class="ai-drawer-backdrop" bindtap="closeDrawer">
     <view class="ai-drawer-sheet" style="padding-bottom: {{keyboardHeight ? (keyboardHeight + 12) + 'px' : ''}}" catchtap="noop">
       <view class="ai-drawer-handle"></view>
@@ -27,7 +18,7 @@
           <view class="ai-mini-orb">✦</view>
           <view>
             <text class="ai-drawer-title">gooddays AI 搭子</text>
-            <text class="ai-drawer-sub">{{eventTitle ? eventTitle + ' · ' + memberCount + '人相聚' : 'MiniMax 语音问答 · 彩蛋 · 换肤'}}</text>
+            <text class="ai-drawer-sub">{{eventTitle ? eventTitle + ' · ' + memberCount + '人相聚' : '问答 · 跨端彩蛋 · 换肤 · 画封面'}}</text>
           </view>
         </view>
         <text class="ai-drawer-close" aria-role="button" bindtap="closeDrawer">×</text>
@@ -48,9 +39,6 @@
           <view wx:for="{{messages}}" wx:key="id" id="{{item.id}}" class="ai-msg-row {{item.role === 'user' ? 'is-user' : 'is-ai'}}">
             <view class="ai-msg-bubble">
               <text class="ai-msg-text">{{item.text}}</text>
-              <view wx:if="{{item.voiceSrc}}" class="ai-msg-voice {{playingMsgId === item.id ? 'is-playing' : ''}}" data-id="{{item.id}}" bindtap="replayVoice">
-                <text>{{playingMsgId === item.id ? '❚❚ 播报中' : '▶ 重听语音'}}</text>
-              </view>
               <view wx:if="{{item.artwork && item.artwork.imageUrl}}" class="ai-art-card">
                 <image class="ai-art-img" src="{{item.artwork.imageUrl}}" mode="aspectFill" data-src="{{item.artwork.imageUrl}}" bindtap="previewArt" />
                 <view class="ai-art-actions">
@@ -94,20 +82,11 @@
         </view>
       </scroll-view>
 
-      <!-- Voice Hold-to-Talk & Keyboard Switcher -->
+      <!-- Clean Text Input Bar -->
       <view class="ai-input-bar">
-        <view class="ai-mode-btn" aria-role="button" bindtap="toggleInputMode">
-          <text>{{inputMode === 'voice' ? '⌨' : '🎙'}}</text>
-        </view>
-        <view wx:if="{{inputMode === 'voice'}}" class="ai-hold-btn {{recording ? 'is-recording' : ''}} {{cancelPending ? 'is-cancel' : ''}}"
-          catchtouchstart="onHoldStart" catchtouchmove="onHoldMove" catchtouchend="onHoldEnd" catchtouchcancel="cancelVoice">
-          <text>{{recording ? (cancelPending ? '松开取消发送' : '正在聆听 · 松开发送') : '按住 说话（支持放烟花 / 噗噗 / 问答）'}}</text>
-        </view>
-        <block wx:else>
-          <input class="ai-text-input" value="{{textDraft}}" maxlength="200" placeholder="说点什么，或输入“放烟花 / 噗噗”…" placeholder-class="input-placeholder"
-            adjust-position="{{false}}" bindkeyboardheightchange="onKeyboardChange" bindblur="onInputBlur" bindinput="onTextDraft" confirm-type="send" bindconfirm="sendTextMessage" />
-          <view class="ai-send-btn {{!textDraft || thinking ? 'is-disabled' : ''}}" aria-role="button" bindtap="sendTextMessage">发送</view>
-        </block>
+        <input class="ai-text-input" value="{{textDraft}}" maxlength="200" placeholder="问相聚进度，或输入“放烟花 / 噗噗 / 换圣诞皮肤”…" placeholder-class="input-placeholder"
+          adjust-position="{{false}}" bindkeyboardheightchange="onKeyboardChange" bindblur="onInputBlur" bindinput="onTextDraft" confirm-type="send" bindconfirm="sendTextMessage" />
+        <view class="ai-send-btn {{!textDraft || thinking ? 'is-disabled' : ''}}" aria-role="button" bindtap="sendTextMessage">发送</view>
       </view>
     </view>
   </view>

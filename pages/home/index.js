@@ -99,10 +99,11 @@ Page({
     statusPresets: ['很幸福', '期待见面', '今天也在想你', '准备出发啦', '忙里偷闲中', '保持好心情'],
     createModalOpen: false, createKeyboardHeight: 0, createTitle: '', createStartDate: '', createEndDate: '', createDateError: '', createPlace: null, choosingPlace: false, creating: false,
     inviteModalOpen: false, inviteEvent: {}, inviteMembers: [], inviteMemberCount: 1, inviteFull: false, shareCode: '',
-    moodNoteOpen: false, moodNoteLoading: false, moodNote: null, moodNoteSent: false, moodNoteSending: false, moodNoteFace: 'daily',
-    chemistryLoading: false, chemistryNote: null, chemistryError: '',
-    inboxNote: null, inboxChemistryReady: false,
-    bottleCardOpen: false, bottleCardLoading: false, bottleCard: null, bottleAlbumOpen: false, bottleAlbum: [], bottleAlbumIndex: 0, bottleArtLoadingId: '', bottleArtFailedMap: {}
+    memberPeers: [], dailyCard: null, dailyCardLoading: false,
+    greetingBoxOpen: false, greetingBoxTab: 'today',
+    receivedCards: [], receivedIndex: 0, unopenedCards: [],
+    cardTargetId: '', selectedCardTargetName: '搭子', cardSending: false,
+    envelopeOpen: false
   },
   onLoad() { this.updateHeaderMetrics() },
   onResize() { this.updateHeaderMetrics() },
@@ -207,7 +208,7 @@ Page({
   syncTabBarCover() {
     this.getTabBar()?.setCovered(this.data.coverEditorOpen || this.data.createModalOpen ||
       this.data.inviteModalOpen || this.data.entryVisible || this.data.statusEditorOpen ||
-      this.data.skinSheetOpen || this.data.moodNoteOpen || this.data.bottleCardOpen || this.data.bottleAlbumOpen)
+      this.data.skinSheetOpen || this.data.greetingBoxOpen || this.data.envelopeOpen)
   },
   onHide() { this.coverHidden = true;
     this.homeRefresh = null
@@ -321,6 +322,11 @@ Page({
         ? '轻点头像拍一拍 · 为心愿瓶攒满心意'
         : '邀请搭子一起拍一拍 · 攒满心愿瓶'
     const memberNames = memberAvatars.map(item => item.name).join('、')
+    const memberPeers = memberAvatars.filter(item => !item.isSelf)
+    const activeTargetId = memberPeers.some(item => item.id === this.data.cardTargetId)
+      ? this.data.cardTargetId
+      : (memberPeers[0]?.id || '')
+    const selectedCardTargetName = memberPeers.find(item => item.id === activeTargetId)?.name || '搭子'
     const lastEvent = events.filter(item => item.id !== current.id && item.endAt <= Date.now() && item.memberIds.some(id => id !== state.user.id && current.memberIds.includes(id))).sort((left, right) => right.endAt - left.endAt)[0]
     const lastSeenLabel = lastEvent ? `上次相聚 · ${Math.max(0, Math.floor((Date.now() - lastEvent.endAt) / 86400000))}天前` : '新的故事，从这次开始'
     const prepItems = current.prepItems || []
@@ -340,7 +346,7 @@ Page({
       cardDragging: false, cardDragStyle: '', backCard1Style: '', backCard2Style: '',
       phaseCopy: PHASE_COPY[eventPhase],
       event: { ...current, moments: [] }, eventTitleDisplay: renderEmoji(current.subtitle && current.subtitle !== current.title ? current.subtitle : current.title || ''),
-      hasEvent: true, countdown, eventPhase, approachOffset, memberAvatars, memberNames, groupPosition: `${groupIndex + 1} / ${events.length}`,
+      hasEvent: true, countdown, eventPhase, approachOffset, memberAvatars, memberPeers, cardTargetId: activeTargetId, selectedCardTargetName, memberNames, groupPosition: `${groupIndex + 1} / ${events.length}`,
       eventDate: date.formatDate(current.startAt, { year: true }), eventPlace: renderEmoji(current.stops?.[0]?.name || '地点待定'),
       eventRange: `${date.formatDate(current.startAt, { year: true })} — ${date.formatDate(current.endAt, { year: true })}`, eventRoute: renderedRoute,
       eventBuddy: memberAvatars.slice(1).map(item => item.name).join('、') || '大家', lastSeenLabel, monthLabel: date.businessDateLabel().split('月')[0] + '月', prepItems,
@@ -396,6 +402,7 @@ Page({
     this.moodEntry = null
     this.setData({ entryVisible: false, entrySaving: false, entryError: '', selectedEntryMood: '', entryMoodShared: true })
     this.syncTabBarCover()
+    setTimeout(() => this.maybeShowPendingEnvelope(), 260)
   },
   removeEntryMood() { return this.submitEntryMood('remove') },
   selectEntryMood(event) { return this.submitEntryMood('save', event.currentTarget.dataset.mood) },
@@ -438,7 +445,6 @@ Page({
       this.setData({ todayMood: mood, todayMoodDisplay: mood, hasOwnDailyMood: true })
       if (getCurrentPages().slice(-1)[0] === this) {
         this.load()
-        this.openMoodNoteCard(mood, entry.day, this.data.entryMoodShared)
       }
     } else if (action === 'remove' && getCurrentPages().slice(-1)[0] === this) this.load()
   },
@@ -456,24 +462,8 @@ Page({
     if (this.homeAISyncedKey === token) return
     this.homeAISyncedKey = token
     ai.preloadPatEchoes(eventId)
-    ai.checkInboxNote({ eventId, day }).then(res => {
-      if (!res.ok || this.data.event?.id !== eventId) return
-      const rawInbox = res.data?.inboxNote || null
-      const inboxNote = rawInbox ? {
-        ...rawInbox,
-        fromName: this.resolveMemberDisplayName(rawInbox.fromUserId, rawInbox.fromName)
-      } : null
-      this.setData({
-        inboxNote,
-        inboxChemistryReady: Boolean(res.data?.chemistryAvailable)
-      })
-    })
-    ai.getBottleAlbum(eventId).then(res => {
-      if (!res.ok || this.data.event?.id !== eventId) return
-      const album = Array.isArray(res.data?.album) ? res.data.album : []
-      this.setData({ bottleAlbum: album })
-      this.ensureBottleAlbumArt(eventId, album)
-    })
+    this.loadDailyGreetingCard(eventId, day, false)
+    this.refreshGreetingBox(eventId, true)
     ai.getGroupQuest(eventId, day).then(res => {
       if (!res.ok || this.data.event?.id !== eventId) return
       this.setData({ groupQuest: res.data?.quest || null })
@@ -483,7 +473,7 @@ Page({
       const egg = res.data.egg
       const fromName = this.resolveMemberDisplayName(egg.fromUserId, egg.fromName)
       setTimeout(() => {
-        if (getCurrentPages().slice(-1)[0] !== this || this.data.entryVisible) return
+        if (getCurrentPages().slice(-1)[0] !== this || this.data.entryVisible || this.data.envelopeOpen) return
         this.playHomeEasterEgg({ ...egg, fromName, isRemote: true })
       }, 420)
     })
@@ -532,145 +522,207 @@ Page({
       this.setData({ groupQuestBusy: false })
     }
   },
-  async openMoodNoteCard(mood, day = date.localDay(), shared = true) {
-    if (typeof wx === 'undefined' || !wx.cloud?.callFunction) return
-    const eventId = this.data.event?.id || ''
-    const reqId = (this.moodNoteReqId || 0) + 1
-    this.moodNoteReqId = reqId
-    this.setData({
-      moodNoteOpen: true,
-      moodNoteLoading: true,
-      moodNote: { mood, day, noteCode: 'NO.···', text: '', keyword: mood },
-      moodNoteSent: false,
-      moodNoteSending: false,
-      moodNoteFace: 'daily',
-      chemistryNote: null,
-      chemistryLoading: false,
-      chemistryError: ''
-    })
-    this.syncTabBarCover()
-    const res = await ai.getMoodNote({ mood, eventId, shared, day })
-    if (this.moodNoteReqId !== reqId) return
-    if (!res.ok || !res.data?.text) {
-      this.closeMoodNoteCard()
-      return
-    }
-    const partner = res.data.primaryPartner
-      ? { ...res.data.primaryPartner, name: this.resolveMemberDisplayName(res.data.primaryPartner.id, res.data.primaryPartner.name) }
-      : null
-    this.setData({
-      moodNoteLoading: false,
-      moodNote: { ...res.data, primaryPartner: partner },
-      inboxChemistryReady: Boolean(res.data.chemistryAvailable || this.data.inboxChemistryReady)
-    })
-  },
-  closeMoodNoteCard() {
-    this.moodNoteReqId = (this.moodNoteReqId || 0) + 1
-    this.setData({ moodNoteOpen: false, moodNoteLoading: false, moodNoteFace: 'daily', chemistryError: '' })
-    this.syncTabBarCover()
-  },
-  acceptMoodNoteCard() {
-    const face = this.data.moodNoteFace
-    const text = face === 'chemistry'
-      ? (this.data.chemistryNote?.text || '')
-      : (this.data.moodNote?.text || '')
-    const eventId = this.data.event?.id || this.data.moodNote?.eventId || ''
-    this.closeMoodNoteCard()
-    if (text && this.data.hasEvent) {
-      this.reciteOnSelfAvatar(text, eventId)
-    }
-  },
   stopAvatarRituals() {
-    this.reciteSeq = (this.reciteSeq || 0) + 1
-    clearTimeout(this.reciteTimer)
+    this.ritualSeq = (this.ritualSeq || 0) + 1
     clearTimeout(this.dialogueArriveTimer)
     clearTimeout(this.dialogueEndTimer)
     clearTimeout(this.patResetTimer)
     clearTimeout(this.patSpeechTimer)
-    try { this.homeAudio?.stop(); this.homeAudio?.destroy() } catch (_) {}
-    this.homeAudio = null
     if (this.data.selfSpeechText || this.data.noteFlying || this.data.dialogueActive) {
       this.setData({ selfSpeechText: '', selfSpeechMode: '', noteFlying: false, dialogueActive: false })
     }
   },
-  async reciteOnSelfAvatar(text, eventId) {
-    this.stopAvatarRituals()
-    const seq = (this.reciteSeq || 0) + 1
-    this.reciteSeq = seq
-    const selfMember = (this.data.memberAvatars || []).find(item => item.isSelf) || this.data.memberAvatars?.[0]
-    const cleanText = String(text || '').trim()
-    if (!cleanText) return
-    this.setData({
-      selfSpeechText: cleanText,
-      selfSpeechMode: 'recite',
-      pattedMemberId: selfMember?.id || ''
-    })
-    this.patResetTimer = setTimeout(() => {
-      if (this.reciteSeq === seq) this.setData({ pattedMemberId: '' })
-    }, 820)
-    const scheduleClear = delay => {
-      clearTimeout(this.reciteTimer)
-      this.reciteTimer = setTimeout(() => {
-        if (this.reciteSeq !== seq) return
-        this.setData({ selfSpeechText: '', selfSpeechMode: '' })
-      }, delay)
-    }
-    scheduleClear(4800)
+  async loadDailyGreetingCard(eventId = this.data.event?.id, day = date.localDay(), forceNew = false) {
     if (!eventId || typeof wx === 'undefined' || !wx.cloud?.callFunction) return
+    if (this.dailyCardReqBusy && !forceNew) return
+    const reqId = (this.dailyCardReqId || 0) + 1
+    this.dailyCardReqId = reqId
+    this.dailyCardReqBusy = true
+    this.setData({ dailyCardLoading: true })
     try {
-      const res = await ai.getRecapVoice({ eventId, text: cleanText, voiceKey: 'warm_female' })
-      if (this.reciteSeq !== seq || !res.ok) return
-      const src = await ai.resolvePlayableAudioSrc(res.data)
-      if (this.reciteSeq !== seq || !src || typeof wx.createInnerAudioContext !== 'function') return
-      const audio = wx.createInnerAudioContext()
-      audio.src = src
-      const finish = () => {
-        if (this.reciteSeq !== seq) return
-        scheduleClear(420)
-      }
-      audio.onPlay(() => {
-        if (this.reciteSeq !== seq) return
-        const ms = Number(res.data?.durationMs) || 6500
-        scheduleClear(Math.min(18000, ms + 1600))
+      const res = await ai.getDailyGreetingCard({
+        eventId,
+        skin: this.data.skin || 'default',
+        day,
+        forceRefresh: forceNew
       })
-      audio.onEnded(finish)
-      audio.onError(finish)
-      this.homeAudio = audio
-      audio.play()
-    } catch (_) {}
+      if (this.dailyCardReqId !== reqId) return
+      if (res.ok && res.data?.card) {
+        this.setData({ dailyCard: res.data.card, dailyCardLoading: false })
+      } else {
+        this.setData({ dailyCardLoading: false })
+        if (forceNew) wx.showToast({ title: res.error || '贺卡生成失败，请稍后重试', icon: 'none' })
+      }
+    } finally {
+      if (this.dailyCardReqId === reqId) this.dailyCardReqBusy = false
+    }
   },
-  playNoteDialogue(text, partnerId, partnerName) {
+  decorateGreetingCards(cards = []) {
+    return (Array.isArray(cards) ? cards : []).map(item => ({
+      ...item,
+      fromName: this.resolveMemberDisplayName(item.fromUserId, item.fromName || '搭子'),
+      toName: item.toUserId === this.data.currentUserId ? '我' : this.resolveMemberDisplayName(item.toUserId, item.toName || '我')
+    }))
+  },
+  async refreshGreetingBox(eventId = this.data.event?.id, autoOpen = false) {
+    if (typeof wx === 'undefined' || !wx.cloud?.callFunction) return
+    const res = await ai.getGreetingBox({ eventId: eventId || '' })
+    if (!res.ok || !res.data) return
+    const received = this.decorateGreetingCards(res.data.received)
+    const unopened = this.decorateGreetingCards(res.data.unopened)
+    this.setData({
+      receivedCards: received,
+      unopenedCards: unopened
+    })
+    if (autoOpen && unopened.length) {
+      this.maybeShowPendingEnvelope()
+    }
+  },
+  maybeShowPendingEnvelope() {
+    if (getCurrentPages().slice(-1)[0] !== this) return
+    if (this.data.entryVisible || this.data.greetingBoxOpen || this.data.envelopeOpen ||
+      this.data.createModalOpen || this.data.inviteModalOpen || this.data.coverEditorOpen ||
+      this.data.statusEditorOpen || this.data.skinSheetOpen) return
+    const nextCard = (this.data.unopenedCards || [])[0]
+    if (!nextCard?.id) return
+    this.shownEnvelopeIds = this.shownEnvelopeIds || new Set()
+    if (this.shownEnvelopeIds.has(nextCard.id)) return
+    this.shownEnvelopeIds.add(nextCard.id)
+    setTimeout(() => {
+      if (getCurrentPages().slice(-1)[0] !== this || this.data.entryVisible || this.data.envelopeOpen) return
+      this.openEnvelopeForCard(nextCard)
+    }, 340)
+  },
+  openEnvelopeForCard(card) {
+    if (!card) return
+    const envelope = this.selectComponent?.('#greeting-envelope')
+    if (!envelope?.show) return
+    this.setData({ envelopeOpen: true })
+    this.syncTabBarCover()
+    envelope.show(card)
+  },
+  onEnvelopeOpened(event) {
+    const openedCard = event.detail?.card
+    if (!openedCard?.id) return
+    const now = Date.now()
+    const receivedCards = (this.data.receivedCards || []).map(item =>
+      item.id === openedCard.id ? { ...item, openedAt: item.openedAt || now } : item
+    )
+    const unopenedCards = (this.data.unopenedCards || []).filter(item => item.id !== openedCard.id)
+    this.setData({ receivedCards, unopenedCards })
+  },
+  onEnvelopeClose() {
+    this.setData({ envelopeOpen: false })
+    this.syncTabBarCover()
+  },
+  onEnvelopeReply(event) {
+    const fromUserId = event.detail?.fromUserId || ''
+    this.setData({ envelopeOpen: false })
+    this.openGreetingBox('today', fromUserId)
+  },
+  openGreetingBox(tabOrEvent = 'today', targetUserId = '') {
+    const tab = typeof tabOrEvent === 'string'
+      ? tabOrEvent
+      : (this.data.unopenedCards.length ? 'received' : 'today')
+    const peers = this.data.memberPeers || []
+    let nextTargetId = this.data.cardTargetId
+    if (targetUserId && peers.some(item => item.id === targetUserId)) {
+      nextTargetId = targetUserId
+    } else if (!nextTargetId && peers.length) {
+      nextTargetId = peers[0].id
+    }
+    const selectedCardTargetName = peers.find(item => item.id === nextTargetId)?.name || '搭子'
+    this.setData({
+      greetingBoxOpen: true,
+      greetingBoxTab: tab,
+      receivedIndex: 0,
+      cardTargetId: nextTargetId,
+      selectedCardTargetName
+    })
+    this.syncTabBarCover()
+    if (!this.data.dailyCard && !this.data.dailyCardLoading && this.data.event?.id) {
+      this.loadDailyGreetingCard(this.data.event.id, date.localDay(), false)
+    }
+    this.refreshGreetingBox(this.data.event?.id, false)
+  },
+  closeGreetingBox() {
+    this.setData({ greetingBoxOpen: false })
+    this.syncTabBarCover()
+  },
+  switchGreetingTab(event) {
+    const tab = event.currentTarget.dataset.tab
+    if (tab !== 'today' && tab !== 'received') return
+    this.setData({ greetingBoxTab: tab })
+  },
+  selectCardTarget(event) {
+    const id = event.currentTarget.dataset.id
+    const peer = (this.data.memberPeers || []).find(item => item.id === id)
+    if (!peer) return
+    this.setData({ cardTargetId: peer.id, selectedCardTargetName: peer.name })
+  },
+  refreshDailyCard() {
+    if (this.data.dailyCardLoading || !this.data.event?.id) return
+    this.loadDailyGreetingCard(this.data.event.id, date.localDay(), true)
+  },
+  async sendDailyGreetingCard() {
+    const card = this.data.dailyCard
+    const eventId = this.data.event?.id || ''
+    const toUserId = this.data.cardTargetId || this.data.memberPeers?.[0]?.id || ''
+    if (!card || !eventId || !toUserId || this.data.cardSending) return
+    this.setData({ cardSending: true })
+    try {
+      const res = await ai.sendGreetingCard({
+        eventId,
+        toUserId,
+        title: card.title,
+        text: card.text,
+        tag: card.tag,
+        artStyle: card.artStyle,
+        artSource: card.artSource || (card.imageFileID ? 'minimax' : 'curated'),
+        imageFileID: card.imageFileID || '',
+        day: card.day || date.localDay()
+      })
+      if (!res.ok) {
+        wx.showToast({ title: res.error || '寄出失败，请稍后再试', icon: 'none' })
+        return
+      }
+      const partnerName = this.resolveMemberDisplayName(toUserId, this.data.selectedCardTargetName)
+      this.closeGreetingBox()
+      this.playCardSentRitual(toUserId, partnerName)
+      wx.showToast({ title: `已封进信封寄给 ${partnerName}`, icon: 'none' })
+    } finally {
+      this.setData({ cardSending: false })
+    }
+  },
+  playCardSentRitual(partnerId, partnerName) {
     this.stopAvatarRituals()
-    const seq = (this.reciteSeq || 0) + 1
-    this.reciteSeq = seq
+    const seq = (this.ritualSeq || 0) + 1
+    this.ritualSeq = seq
     const members = this.data.memberAvatars || []
     const selfMember = members.find(item => item.isSelf) || members[0]
     const partner = members.find(item => item.id === partnerId) || members.find(item => !item.isSelf)
-    const cleanText = String(text || '').trim()
-    const replies = ['收到你的 gooddays 签啦 ✦', '嗯，这就好好收进心里', '我也正好在想你呢']
-    const replyText = replies[seq % replies.length]
     this.setData({
-      selfSpeechText: cleanText || `送给${partnerName || '你'}一句今日签`,
+      selfSpeechText: `寄给 ${partnerName || '搭子'} 一封今日贺卡 ✉`,
       selfSpeechMode: 'send',
       pattedMemberId: selfMember?.id || '',
       noteFlying: Boolean(partner),
       dialogueActive: true
     })
     this.dialogueArriveTimer = setTimeout(() => {
-      if (this.reciteSeq !== seq) return
+      if (this.ritualSeq !== seq) return
       this.getStringComponent()?.pluckOnce(-16)
       this.setData({
         noteFlying: false,
         pattedMemberId: partner?.id || '',
         patSpeechMemberId: partner?.id || '',
-        patSpeechText: partner ? replyText : ''
+        patSpeechText: partner ? '信封已飞到 TA 的屏幕 ✦' : ''
       })
       this.patResetTimer = setTimeout(() => {
-        if (this.reciteSeq === seq) this.setData({ pattedMemberId: '' })
+        if (this.ritualSeq === seq) this.setData({ pattedMemberId: '' })
       }, 900)
     }, 680)
     this.dialogueEndTimer = setTimeout(() => {
-      if (this.reciteSeq !== seq) return
+      if (this.ritualSeq !== seq) return
       this.setData({
         selfSpeechText: '',
         selfSpeechMode: '',
@@ -679,188 +731,35 @@ Page({
         patSpeechMemberId: '',
         patSpeechText: ''
       })
-    }, 3600)
+    }, 3400)
   },
-  async sendMoodNoteToPartner() {
-    const note = this.data.moodNote
-    const eventId = this.data.event?.id || note?.eventId || ''
-    if (!note?.text || !eventId || this.data.moodNoteSent || this.data.moodNoteSending) return
-    this.setData({ moodNoteSending: true })
-    const res = await ai.sendMoodNote({
-      eventId,
-      toUserId: note.primaryPartner?.id || '',
-      text: note.text,
-      mood: note.mood || this.data.todayMood || '',
-      noteCode: note.noteCode || ''
-    })
-    if (!res.ok) {
-      this.setData({ moodNoteSending: false })
-      wx.showToast({ title: res.error || '寄出失败，稍后再试', icon: 'none' })
-      return
-    }
-    const partnerId = note.primaryPartner?.id || res.data?.toUserId || ''
-    const partnerName = this.resolveMemberDisplayName(partnerId, note.primaryPartner?.name || res.data?.toName || '搭子')
-    const sentText = note.text
-    this.setData({ moodNoteSending: false, moodNoteSent: true })
-    this.closeMoodNoteCard()
-    this.playNoteDialogue(sentText, partnerId, partnerName)
+  onReceivedCardChange(event) {
+    this.setData({ receivedIndex: Number(event.detail.current) || 0 })
   },
-  async openChemistryFace() {
-    const eventId = this.data.event?.id || this.data.moodNote?.eventId || ''
-    if (!eventId) return
-    if (!this.data.moodNoteOpen) {
-      this.setData({ moodNoteOpen: true, moodNoteLoading: false, moodNoteFace: 'chemistry', chemistryError: '' })
-      this.syncTabBarCover()
-    } else {
-      this.setData({ moodNoteFace: 'chemistry', chemistryError: '' })
-    }
-    if (this.data.chemistryNote?.text) return
-    this.setData({ chemistryLoading: true })
-    const res = await ai.getChemistryNote({
-      eventId,
-      selfMood: this.data.todayMood || this.data.moodNote?.mood || '',
-      day: date.localDay()
-    })
-    if (!res.ok || !res.data?.text) {
-      this.setData({ chemistryLoading: false, chemistryError: res.error || '暂时无法解锁双人化学反应' })
-      return
-    }
-    this.setData({ chemistryLoading: false, chemistryNote: res.data, chemistryError: '' })
+  reopenReceivedEnvelope(event) {
+    const idx = Number(event.currentTarget.dataset.index) || 0
+    const card = (this.data.receivedCards || [])[idx]
+    if (!card) return
+    this.setData({ greetingBoxOpen: false })
+    this.openEnvelopeForCard(card)
   },
-  showDailyNoteFace() {
-    if (this.data.moodNote?.text) this.setData({ moodNoteFace: 'daily' })
-    else this.closeMoodNoteCard()
-  },
-  openInboxNoteBanner() {
-    const inbox = this.data.inboxNote
-    if (!inbox?.text) return
+  replyToReceivedCard(event) {
+    const fromUserId = event.currentTarget.dataset.id || ''
+    const peers = this.data.memberPeers || []
+    const nextTargetId = peers.some(item => item.id === fromUserId) ? fromUserId : (peers[0]?.id || '')
+    const selectedCardTargetName = peers.find(item => item.id === nextTargetId)?.name || '搭子'
     this.setData({
-      moodNoteOpen: true,
-      moodNoteLoading: false,
-      moodNoteFace: 'inbox',
-      moodNote: {
-        ...inbox,
-        fromInbox: true
-      }
+      greetingBoxTab: 'today',
+      cardTargetId: nextTargetId,
+      selectedCardTargetName
     })
-    this.syncTabBarCover()
   },
-  async revealBottleCard(forceNew = false) {
-    const eventId = this.data.event?.id || ''
-    if (!eventId || typeof wx === 'undefined' || !wx.cloud?.callFunction) return
-    const reqId = (this.bottleReqId || 0) + 1
-    this.bottleReqId = reqId
-    this.setData({ bottleCardOpen: true, bottleCardLoading: true })
-    this.syncTabBarCover()
-    const res = await ai.getBottleCard({ eventId, forceNew })
-    if (this.bottleReqId !== reqId) return
-    if (!res.ok || !res.data?.card) {
-      this.setData({ bottleCardOpen: false, bottleCardLoading: false })
-      this.syncTabBarCover()
-      if (forceNew) wx.showToast({ title: res.error || '纪念签生成失败', icon: 'none' })
-      return
-    }
-    const album = Array.isArray(res.data.album) ? res.data.album : this.data.bottleAlbum
-    this.setData({
-      bottleCardLoading: false,
-      bottleCard: res.data.card,
-      bottleAlbum: album
-    })
-    if (!res.data.card.imageUrl) {
-      this.ensureBottleAlbumArt(eventId, [res.data.card, ...album.filter(item => item.id !== res.data.card.id)])
-    }
-  },
-  async ensureBottleAlbumArt(eventId, album = this.data.bottleAlbum) {
-    if (!eventId || !Array.isArray(album) || !album.length) return
-    if (typeof wx === 'undefined' || !wx.cloud?.callFunction) return
-    if (this.bottleArtAutoRunning) return
-    this.autoArtAttempted = this.autoArtAttempted || new Set()
-    const pending = album.filter(item => item?.id && !item.imageUrl && !this.autoArtAttempted.has(`${eventId}:${item.id}`))
-    if (!pending.length) return
-    this.bottleArtAutoRunning = true
-    try {
-      for (const item of pending) {
-        if (this.data.event?.id !== eventId) break
-        const key = `${eventId}:${item.id}`
-        if (this.autoArtAttempted.has(key)) continue
-        this.autoArtAttempted.add(key)
-        await this.generateBottleArtFor(item.id, false)
-      }
-    } finally {
-      this.bottleArtAutoRunning = false
-    }
-  },
-  async generateBottleArtFor(cardId, forceRefresh = false) {
-    const eventId = this.data.event?.id || ''
-    if (!eventId || !cardId) return
-    if (this.data.bottleArtLoadingId && this.data.bottleArtLoadingId !== cardId) return
-    if (typeof wx === 'undefined' || !wx.cloud?.callFunction) return
-    this.setData({
-      bottleArtLoadingId: cardId,
-      [`bottleArtFailedMap.${cardId}`]: false
-    })
-    const res = await ai.getBottleArt({ eventId, cardId, forceRefresh })
-    if (this.data.event?.id !== eventId) {
-      this.setData({ bottleArtLoadingId: '' })
-      return
-    }
-    if (!res.ok || !res.data?.card) {
-      this.setData({
-        bottleArtLoadingId: '',
-        [`bottleArtFailedMap.${cardId}`]: true
-      })
-      if (forceRefresh) wx.showToast({ title: res.error || '插画绘制失败，请稍后重试', icon: 'none' })
-      return
-    }
-    const updatedCard = res.data.card
-    const nextAlbum = Array.isArray(res.data.album) ? res.data.album : this.data.bottleAlbum
-    const patch = {
-      bottleArtLoadingId: '',
-      bottleAlbum: nextAlbum,
-      [`bottleArtFailedMap.${cardId}`]: false
-    }
-    if (this.data.bottleCard?.id === updatedCard.id) {
-      patch.bottleCard = updatedCard
-    }
-    this.setData(patch)
-  },
-  onGenerateCardArt(event) {
-    const cardId = event.currentTarget.dataset.id || this.data.bottleCard?.id || this.data.bottleAlbum[this.data.bottleAlbumIndex]?.id
-    const force = event.currentTarget.dataset.force === '1'
-    if (cardId) this.generateBottleArtFor(cardId, force)
-  },
-  previewBottleArt(event) {
+  previewGreetingArt(event) {
     const src = event.currentTarget.dataset.src
     if (!src) return
-    const urls = (this.data.bottleAlbum || []).map(item => item.imageUrl).filter(Boolean)
+    const urls = [this.data.dailyCard?.imageUrl, ...(this.data.receivedCards || []).map(item => item.imageUrl)].filter(Boolean)
     if (!urls.includes(src)) urls.unshift(src)
     wx.previewImage({ current: src, urls })
-  },
-  onBottleAlbumChange(event) {
-    const idx = Number(event.detail.current) || 0
-    this.setData({ bottleAlbumIndex: idx })
-    const current = this.data.bottleAlbum[idx]
-    if (current && !current.imageUrl && this.data.event?.id) {
-      this.ensureBottleAlbumArt(this.data.event.id, [current, ...this.data.bottleAlbum])
-    }
-  },
-  refreshBottleCard() {
-    if (!this.data.bottleCardLoading) this.revealBottleCard(true)
-  },
-  closeBottleCard() {
-    this.bottleReqId = (this.bottleReqId || 0) + 1
-    this.setData({ bottleCardOpen: false, bottleCardLoading: false })
-    this.syncTabBarCover()
-  },
-  openBottleAlbum() {
-    if (!this.data.bottleAlbum.length) return
-    this.setData({ bottleAlbumOpen: true, bottleAlbumIndex: 0 })
-    this.syncTabBarCover()
-    if (this.data.event?.id) this.ensureBottleAlbumArt(this.data.event.id, this.data.bottleAlbum)
-  },
-  closeBottleAlbum() {
-    this.setData({ bottleAlbumOpen: false })
-    this.syncTabBarCover()
   },
   handleAddAction(action) {
     if (action.type !== 'event') return
@@ -1126,14 +1025,10 @@ Page({
   onHeartRainDone() {
     this.finishHeartRain(this.data.event?.id || '')
   },
-  finishHeartRain(eventId) {
+  finishHeartRain() {
     clearTimeout(this.bottleRevealTimer)
     if (!this.rainPlaying) return
     this.rainPlaying = false
-    if (getCurrentPages().slice(-1)[0] === this && eventId && this.data.event?.id === eventId &&
-        !this.data.bottleCardOpen && !this.data.bottleAlbumOpen && !this.data.moodNoteOpen) {
-      this.revealBottleCard(false)
-    }
   },
   startAnticipationMotion() {
     if (this.motionListening || this.motionStarting || !this.data.hasEvent) return
@@ -1531,7 +1426,8 @@ Page({
   canChangeGroup() {
     const data = this.data
     return data.loadState === 'ready' && !data.groupChanging && !data.groupRefreshing &&
-      !data.entryVisible && !data.statusEditorOpen && !data.coverEditorOpen && !data.inviteModalOpen && !data.createModalOpen
+      !data.entryVisible && !data.statusEditorOpen && !data.coverEditorOpen && !data.inviteModalOpen &&
+      !data.createModalOpen && !data.greetingBoxOpen && !data.envelopeOpen
   },
   changeGroup(direction) {
     if (!this.canChangeGroup() || (direction !== -1 && direction !== 1)) return
