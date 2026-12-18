@@ -69,44 +69,36 @@
     <block wx:else>
       <view class="memory-section">
         <view class="memory-section-heading">
-          <text class="memory-section-title">事件回忆</text>
-          <text class="memory-ai-pill" role="button" bindtap="generateMemoryRecap">{{aiRecapLoading ? '✦ 生成中…' : (aiRecap ? '✦ 换一版手记' : '✦ AI 回顾手记')}}</text>
+          <text class="memory-section-title">拾光明信片</text>
+          <text class="memory-ai-pill" role="button" bindtap="generateMemoryRecap">{{aiRecapLoading ? '落笔中…' : (aiRecap ? '换一句' : '写一句明信片')}}</text>
         </view>
-        <view wx:if="{{aiRecap}}" class="ai-memory-card">
-          <view class="ai-memory-tones">
-            <text wx:for="{{aiRecapTones}}" wx:key="key" class="ai-memory-tone {{aiRecapTone === item.key ? 'active' : ''}}" data-tone="{{item.key}}" bindtap="switchMemoryTone">{{item.label}}</text>
-            <text class="ai-memory-refresh" bindtap="refreshMemoryRecap">换一版</text>
-          </view>
-          <text wx:if="{{aiRecap.title}}" class="ai-memory-title">「{{aiRecap.title}}」</text>
-          <text class="reflection-text">“{{aiRecap.text}}”</text>
-          <text class="ai-memory-tag">由 AI 辅助生成 · {{aiRecap.toneLabel}}</text>
-        </view>
-        <view wx:elif="{{selectedEvent.reflection}}" class="reflection-card">
-          <text class="reflection-text">“{{selectedEvent.reflection.text}}”</text>
-          <text wx:if="{{selectedEvent.reflection.authorName}}" class="reflection-author">— {{selectedEvent.reflection.authorName}}</text>
-        </view>
-        <view wx:else class="memory-empty">这场相聚还没有写下回顾，轻点上方「✦ AI 回顾手记」一键生成，或去事件动态补一段吧。</view>
-
-        <view wx:if="{{aiRecap || selectedEvent.reflection}}" class="vinyl-postcard">
-          <view class="vinyl-top" role="button" bindtap="toggleMemoryVoice">
-            <view class="vinyl-disc {{voicePlaying ? 'is-spinning' : ''}}">
-              <view class="vinyl-core"></view>
+        <view wx:if="{{aiRecap || selectedEvent.reflection}}" class="sb-memory-postcard">
+          <view class="sb-postcard-top">
+            <text class="sb-postcard-stamp">{{selectedEvent.dateLabel || selectedEvent.title}}</text>
+            <view wx:if="{{aiRecap}}" class="sb-postcard-tones">
+              <text wx:for="{{aiRecapTones}}" wx:key="key" class="sb-tone-dot {{aiRecapTone === item.key ? 'active' : ''}}" data-tone="{{item.key}}" bindtap="switchMemoryTone">{{item.label}}</text>
             </view>
-            <view class="vinyl-meta">
-              <text class="vinyl-kicker">VOICE POSTCARD · 有声回忆明信片</text>
-              <text class="vinyl-title">{{voiceLoading ? '正在合成温柔人声…' : voicePlaying ? '正在为你朗读这段拾光' : '轻点播放这段回忆语音'}}</text>
+          </view>
+          <view class="sb-postcard-body">
+            <view class="sb-postcard-rule"></view>
+            <text class="sb-postcard-quote">{{aiRecap ? aiRecap.text : selectedEvent.reflection.text}}</text>
+            <text class="sb-postcard-sign">— {{aiRecap ? (aiRecap.title || selectedEvent.title) : (selectedEvent.reflection.authorName || '拾光')}}</text>
+          </view>
+          <view class="sb-voice-strip">
+            <view class="sb-voice-play" role="button" bindtap="toggleMemoryVoice">
+              <view class="vinyl-disc {{voicePlaying ? 'is-spinning' : ''}}"><view class="vinyl-core"></view></view>
+              <text class="sb-voice-label">{{voiceLoading ? '合成中…' : voicePlaying ? '暂停朗读' : '听听这句话'}}</text>
               <view class="vinyl-wave {{voicePlaying ? 'is-active' : ''}}">
-                <view class="wave-bar b1"></view><view class="wave-bar b2"></view><view class="wave-bar b3"></view><view class="wave-bar b4"></view><view class="wave-bar b5"></view>
-                <text wx:if="{{voiceDuration}}" class="vinyl-duration">{{voiceDuration}}</text>
+                <view class="wave-bar b1"></view><view class="wave-bar b2"></view><view class="wave-bar b3"></view>
               </view>
+              <text wx:if="{{voiceDuration}}" class="vinyl-duration">{{voiceDuration}}</text>
             </view>
-            <view class="vinyl-play-btn {{voicePlaying ? 'is-playing' : ''}}">{{voiceLoading ? '…' : voicePlaying ? '❚❚' : '▶'}}</view>
+            <view class="sb-voice-presets">
+              <text wx:for="{{voicePresets}}" wx:key="key" class="sb-voice-tab {{voiceKey === item.key ? 'active' : ''}}" data-key="{{item.key}}" bindtap="selectVoicePreset">{{item.label}}</text>
+            </view>
           </view>
-          <view class="vinyl-voices">
-            <text wx:for="{{voicePresets}}" wx:key="key" class="vinyl-voice-chip {{voiceKey === item.key ? 'active' : ''}}" data-key="{{item.key}}" bindtap="selectVoicePreset">{{item.label}}</text>
-          </view>
-          <text class="vinyl-footnote">MiniMax Speech 2.8 · 同场回忆全员永久复用</text>
         </view>
+        <view wx:else class="memory-empty">还没有明信片，轻点右上角「写一句明信片」，为这场相聚留下一句话。</view>
       </view>
 
       <view class="memory-section">

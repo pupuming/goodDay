@@ -40,7 +40,7 @@
   transition: transform .22s cubic-bezier(.22,1,.36,1);
 }
 .tab-label { display: block; }
-.tab.selected { color: var(--color-brand); font-weight: 650; }
+.tab.selected { color: var(--color-brand); font-weight: 600; }
 .tab.selected .tab-icon { animation: tab-pop .26s cubic-bezier(.22,1,.36,1); }
 
 /* 浅色模式未选中图标 (#737373) */
@@ -117,14 +117,14 @@
 .add-fab::after, .add-option::after { border: 0; }
 .add-fab-pressed { transform: scale(.93); opacity: .9; }
 .add-fab-open .add-fab-plus { transform: rotate(45deg); }
-.add-fab-plus { position: relative; width: 40rpx; height: 40rpx; transition: transform .24s cubic-bezier(.22,1,.36,1); }
+.add-fab-plus { position: relative; width: 34rpx; height: 34rpx; transition: transform .24s cubic-bezier(.22,1,.36,1); }
 .add-fab-plus::before,
 .add-fab-plus::after {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 40rpx;
-  height: 4rpx;
+  width: 34rpx;
+  height: 4.5rpx;
   border-radius: 999rpx;
   background: var(--color-inverse);
   content: "";

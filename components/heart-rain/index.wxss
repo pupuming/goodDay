@@ -1,0 +1,73 @@
+.heart-rain-layer {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity .45s ease;
+}
+.heart-rain-layer.is-fading {
+  opacity: 0;
+}
+
+/* Barely-there warm rose-champagne romantic vignette while raining */
+.rain-veil {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 76% 20%, rgba(242,156,183,.16) 0%, rgba(216,59,104,.04) 42%, rgba(255,255,255,0) 74%);
+  animation: veil-breathe 4.6s ease-in-out both;
+}
+
+.rain-particle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transition: transform 64ms linear, opacity 160ms linear;
+  will-change: transform, opacity;
+}
+
+/* Shimmering rose-champagne light motes */
+.rain-mote {
+  border-radius: 50%;
+}
+.rain-mote.mote-0 {
+  background: radial-gradient(circle, rgba(255,244,248,.96) 0%, rgba(242,156,183,.55) 48%, rgba(242,156,183,0) 76%);
+}
+.rain-mote.mote-1 {
+  background: radial-gradient(circle, rgba(255,247,236,.96) 0%, rgba(244,184,150,.55) 48%, rgba(244,184,150,0) 76%);
+}
+
+/* 3-Depth Romantic Rose-Quartz Crystal Hearts */
+.rain-heart {
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
+.rain-heart.depth-0 {
+  filter: blur(1px);
+}
+.rain-heart.depth-2 {
+  filter: blur(1.6px);
+}
+.rain-heart.tone-0 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='r0' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23F792B0'/%3E%3Cstop offset='55%25' stop-color='%23D83B68'/%3E%3Cstop offset='100%25' stop-color='%23A8244D'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23r0)'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.2' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.60'/%3E%3C/svg%3E");
+}
+.rain-heart.tone-1 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='r1' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23FDB1C9'/%3E%3Cstop offset='58%25' stop-color='%23E5648A'/%3E%3Cstop offset='100%25' stop-color='%23C63E68'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23r1)'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.2' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.64'/%3E%3C/svg%3E");
+}
+.rain-heart.tone-2 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='r2' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23FFDAE6'/%3E%3Cstop offset='58%25' stop-color='%23F29CB7'/%3E%3Cstop offset='100%25' stop-color='%23DA6D90'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23r2)'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.2' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.70'/%3E%3C/svg%3E");
+}
+.rain-heart.tone-3 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='r3' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23FFE5D1'/%3E%3Cstop offset='58%25' stop-color='%23F4B48C'/%3E%3Cstop offset='100%25' stop-color='%23DC8557'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23r3)'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.2' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.66'/%3E%3C/svg%3E");
+}
+.rain-heart.tone-4 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='r4' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23CED3FF'/%3E%3Cstop offset='58%25' stop-color='%238E97FA'/%3E%3Cstop offset='100%25' stop-color='%23636EE6'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23r4)'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.2' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.64'/%3E%3C/svg%3E");
+}
+
+@keyframes veil-breathe {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  78% { opacity: .88; }
+  100% { opacity: 0; }
+}

@@ -1,8 +1,8 @@
 const BASE_STYLE_SYSTEM = [
-  '你是亲密关系共同记忆小程序「拾光」的文字编辑。',
-  '你的风格像高级胶片杂志与小红书/Ins极简手账：克制、有画面感、温柔、偶尔带一点熟人间的轻幽默。',
-  '严格禁止使用油腻鸡汤、客服腔、网络烂梗或“亲爱的/宝宝/加油呀/一定要开心哦/祝你”等廉价套话。',
-  '所有输出必须使用简体中文，标点自然，不堆砌感叹号，不输出任何思考过程或多余解释。'
+  '你是「拾光」的文案主编，风格类似星巴克手冲明信片、Aesop 与东京美术馆藏书票。',
+  '只写极简、克制、有画面与留白的一句文艺短句，像印在纸卡正面的一行诗。',
+  '严格禁止鸡汤、说教、客服腔、网络热梗、感叹号堆砌或“亲爱的/宝宝/加油呀/祝你”等廉价套话。',
+  '简体中文，标点克制，不输出思考过程或多余解释。'
 ].join('\n')
 
 function moodNotePrompt({ mood, timeSlot, eventTitle, placeName, daysLeft, phase, partnerNames }) {
@@ -26,9 +26,9 @@ function moodNotePrompt({ mood, timeSlot, eventTitle, placeName, daysLeft, phase
     system: BASE_STYLE_SYSTEM,
     user: [
       contextParts.join('；') + '。',
-      '请写一张「今日拾光签」，严格返回 JSON（不要 Markdown 代码块）：',
-      '{"text":"一句 18-36 字的温柔克制短句，不要外层引号","keyword":"2-4字今日关键词"}',
-      '要求：若距离见面有明确天数或地点/搭子，自然融进句中，但不要生硬报菜名。'
+      '请写一张像星巴克杯套/明信片那样极简文艺的「今日拾光签」，严格返回 JSON（不要 Markdown 代码块）：',
+      '{"text":"仅一句 14-28 字的文艺短句，克制有画面感，不要外层引号","keyword":"2-4字今日关键词"}',
+      '要求：若距离见面有明确天数或地点/搭子，轻描淡写融进句中，绝不生硬罗列。'
     ].join('\n')
   }
 }
@@ -46,8 +46,8 @@ function chemistryNotePrompt({ moodsList, eventTitle, placeName, daysLeft, phase
     user: [
       `${moodLines}；${eventLine}。`,
       '你们今天都打卡了心情，解锁了隐藏的「今日双人/同行化学反应签」。',
-      '请严格返回 JSON（不要 Markdown 代码块）：',
-      '{"title":"4-8字默契注脚标题，如：电量互补局","text":"24-46字有画面感、让人会心一笑的相处注脚，不要外层引号"}'
+      '请写一句像手写明信片落款那样耐人寻味的「今日默契签」，严格返回 JSON（不要 Markdown 代码块）：',
+      '{"title":"3-6字克制短签，如：同频时刻","text":"仅一句 16-30 字的文艺短句，留白感强，不要外层引号"}'
     ].join('\n')
   }
 }
@@ -77,8 +77,8 @@ function bottleCardPrompt({ eventTitle, placeName, bottleNo, memberNames, moodsS
       `同行成员：${(memberNames || []).join('、') || '我们'}`,
       moodsSummary ? `近期心情：${moodsSummary}` : '',
       statusesSummary ? `成员状态：${statusesSummary}` : '',
-      '请生成一张值得截屏珍藏的「满瓶限定纪念签」，严格返回 JSON（不要 Markdown 代码块）：',
-      '{"title":"5-9字关系关键词，如：互相充电型搭子","text":"24-44字克制有温度的纪念语，不要外层引号","tag":"2-4字印章词，如：满瓶心意"}'
+      '请写一句像星巴克典藏明信片那样值得珍藏的「满瓶短句」，严格返回 JSON（不要 Markdown 代码块）：',
+      '{"title":"3-6字极简落款，如：满瓶风月","text":"仅一句 16-30 字的克制文艺短句，有光影或风物画面，不要外层引号","tag":"2-4字印章词"}'
     ].filter(Boolean).join('\n')
   }
 }
@@ -117,9 +117,9 @@ function eventRecapPrompt({ eventTitle, placeName, dateRange, memberNames, momen
       `同行成员：${(memberNames || []).join('、') || '我们'}`,
       momentsText ? `大家留下的动态与心情片段：\n${momentsText}` : '大家还没写太多文字，请结合主题、日期和地点留白成文。',
       `指定语气：「${toneMeta.label}」——${toneMeta.guide}。`,
-      '请写一段 60–115 字的中文「相聚回顾手记」，适合直接发在事后回味，也适合朗读成 20 秒语音明信片。',
+      '请写一句 20-40 字的星巴克明信片风格「文艺短句」，像印在美术馆明信片正面的一句话，也适合 8 秒轻声朗读。',
       '严格返回 JSON（不要 Markdown 代码块）：',
-      '{"title":"4-10字手记小标题","text":"60-115字正文，不分多段，不要外层引号"}'
+      '{"title":"3-6字极简落款，如：晚风手记","text":"仅一句 20-40 字的文艺短句，不写长段落，不要外层引号"}'
     ].filter(Boolean).join('\n')
   }
 }

@@ -102,7 +102,7 @@
 }
 .memory-event-card.event-pending.is-selected::before { background: var(--color-brand); }
 .event-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12rpx; }
-.event-card-title { font-size: 27rpx; font-weight: 690; line-height: 1.4; overflow-wrap: anywhere; }
+.event-card-title { font-size: 27rpx; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .event-status { flex: none; padding: 3rpx 12rpx; border-radius: 999rpx; font-size: 19rpx; font-weight: 600; line-height: 29rpx; }
 .status-completed { background: var(--color-success-soft); color: var(--color-success); }
 .status-pending { background: var(--color-surface); color: var(--color-secondary); }
@@ -144,38 +144,34 @@
 
 .memory-detail-link { display: inline-block; margin-top: 16rpx; padding: 8rpx 0; }
 
-/* AI Memory Recap & Speech 2.8 Vinyl Postcard */
-.memory-ai-pill { padding: 8rpx 18rpx; border: 1rpx solid var(--color-brand-soft); border-radius: 999rpx; background: var(--color-brand-subtle); color: var(--color-brand); font-size: 21rpx; font-weight: 500; white-space: nowrap; }
-.ai-memory-card { display: flex; flex-direction: column; gap: 14rpx; padding: 24rpx; border: 1rpx solid var(--color-brand-soft); border-radius: 24rpx; background: var(--color-card); box-shadow: 0 8rpx 26rpx rgba(216,59,104,.05); }
-.ai-memory-tones { display: flex; align-items: center; gap: 10rpx; }
-.ai-memory-tone { padding: 6rpx 16rpx; border-radius: 999rpx; background: var(--color-surface); color: var(--color-secondary); font-size: 21rpx; }
-.ai-memory-tone.active { background: var(--color-brand-soft); color: var(--color-brand); font-weight: 600; }
-.ai-memory-refresh { margin-left: auto; font-size: 21rpx; color: var(--color-brand); }
-.ai-memory-title { font-size: 28rpx; font-weight: 650; color: var(--color-text); }
-.ai-memory-tag { align-self: flex-end; font-size: 19rpx; color: var(--color-muted); }
+/* AI Memory Recap & Starbucks-Style Minimalist Literary Postcard */
+.memory-ai-pill { padding: 8rpx 20rpx; border: 1rpx solid var(--color-border); border-radius: 999rpx; background: var(--color-card); color: var(--color-text); font-size: 21rpx; font-weight: 500; white-space: nowrap; }
+.sb-memory-postcard { padding: 38rpx 36rpx 26rpx; border: 1rpx solid var(--color-border); border-radius: 26rpx; background: var(--color-card); box-shadow: 0 14rpx 40rpx rgba(17,17,17,.05), inset 0 0 0 10rpx var(--color-card), inset 0 0 0 11rpx var(--color-divider); }
+.sb-postcard-top { display: flex; align-items: center; justify-content: space-between; gap: 14rpx; }
+.sb-postcard-stamp { font-size: 20rpx; color: var(--color-muted); letter-spacing: 1.5rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-postcard-tones { display: flex; flex: none; align-items: center; gap: 16rpx; }
+.sb-tone-dot { font-size: 20rpx; color: var(--color-muted); transition: color .2s ease; }
+.sb-tone-dot.active { color: var(--color-brand); font-weight: 600; }
+.sb-postcard-body { display: flex; flex-direction: column; align-items: flex-start; padding: 40rpx 6rpx 38rpx; }
+.sb-postcard-rule { width: 34rpx; height: 3rpx; margin-bottom: 26rpx; border-radius: 999rpx; background: var(--color-brand); opacity: .62; }
+.sb-postcard-quote { display: block; color: var(--color-text); font-size: 32rpx; font-weight: 500; line-height: 1.88; letter-spacing: 1.2rpx; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sb-postcard-sign { align-self: flex-end; margin-top: 26rpx; color: var(--color-secondary); font-size: 21rpx; letter-spacing: 1.5rpx; }
 
-.vinyl-postcard { margin-top: 18rpx; padding: 24rpx; border: 1rpx solid var(--color-border); border-radius: 26rpx; background: var(--color-card); box-shadow: 0 10rpx 30rpx rgba(0,0,0,.04); }
-.vinyl-top { display: flex; align-items: center; gap: 20rpx; }
-.vinyl-disc { position: relative; width: 92rpx; height: 92rpx; flex: none; border-radius: 50%; background: radial-gradient(circle at center, var(--color-brand) 0 18%, var(--color-text) 19% 40%, var(--color-secondary) 41% 43%, var(--color-text) 44% 72%, var(--color-secondary) 73% 75%, var(--color-text) 76% 100%); box-shadow: 0 8rpx 20rpx rgba(0,0,0,.14); }
-.vinyl-disc.is-spinning { animation: vinylSpin 6s linear infinite; }
-.vinyl-core { position: absolute; top: 50%; left: 50%; width: 16rpx; height: 16rpx; transform: translate(-50%,-50%); border-radius: 50%; background: var(--color-card); }
-.vinyl-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6rpx; }
-.vinyl-kicker { font-size: 18rpx; letter-spacing: 2rpx; color: var(--color-brand); font-weight: 600; }
-.vinyl-title { font-size: 25rpx; font-weight: 600; color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vinyl-wave { display: flex; align-items: flex-end; gap: 6rpx; height: 24rpx; margin-top: 4rpx; }
-.wave-bar { width: 5rpx; height: 10rpx; border-radius: 999rpx; background: var(--color-muted); opacity: .55; }
+.sb-voice-strip { display: flex; align-items: center; justify-content: space-between; gap: 14rpx; padding-top: 20rpx; border-top: 1rpx solid var(--color-divider); }
+.sb-voice-play { display: inline-flex; align-items: center; gap: 12rpx; min-width: 0; }
+.vinyl-disc { position: relative; width: 44rpx; height: 44rpx; flex: none; border-radius: 50%; background: radial-gradient(circle at center, var(--color-brand) 0 22%, var(--color-text) 24% 100%); }
+.vinyl-disc.is-spinning { animation: vinylSpin 5s linear infinite; }
+.vinyl-core { position: absolute; top: 50%; left: 50%; width: 10rpx; height: 10rpx; transform: translate(-50%,-50%); border-radius: 50%; background: var(--color-card); }
+.sb-voice-label { font-size: 22rpx; color: var(--color-text); font-weight: 500; white-space: nowrap; }
+.vinyl-wave { display: flex; align-items: flex-end; gap: 4rpx; height: 18rpx; }
+.wave-bar { width: 4rpx; height: 7rpx; border-radius: 999rpx; background: var(--color-muted); opacity: .45; }
 .vinyl-wave.is-active .wave-bar { background: var(--color-brand); opacity: 1; animation: waveBounce 0.9s ease-in-out infinite; }
-.vinyl-wave.is-active .b2 { animation-delay: .15s; }
-.vinyl-wave.is-active .b3 { animation-delay: .3s; }
-.vinyl-wave.is-active .b4 { animation-delay: .45s; }
-.vinyl-wave.is-active .b5 { animation-delay: .6s; }
-.vinyl-duration { margin-left: 10rpx; font-size: 20rpx; color: var(--color-secondary); }
-.vinyl-play-btn { width: 64rpx; height: 64rpx; flex: none; border-radius: 50%; background: var(--color-surface); color: var(--color-text); font-size: 24rpx; line-height: 64rpx; text-align: center; }
-.vinyl-play-btn.is-playing { background: var(--color-brand); color: var(--color-inverse); }
-.vinyl-voices { display: flex; gap: 12rpx; margin-top: 18rpx; padding-top: 16rpx; border-top: 1rpx solid var(--color-divider); }
-.vinyl-voice-chip { padding: 6rpx 18rpx; border-radius: 999rpx; background: var(--color-surface); color: var(--color-secondary); font-size: 21rpx; }
-.vinyl-voice-chip.active { background: var(--color-brand-soft); color: var(--color-brand); font-weight: 600; }
-.vinyl-footnote { display: block; margin-top: 14rpx; font-size: 19rpx; color: var(--color-muted); }
+.vinyl-wave.is-active .b2 { animation-delay: .18s; }
+.vinyl-wave.is-active .b3 { animation-delay: .36s; }
+.vinyl-duration { font-size: 19rpx; color: var(--color-muted); }
+.sb-voice-presets { display: flex; flex: none; align-items: center; gap: 12rpx; }
+.sb-voice-tab { font-size: 20rpx; color: var(--color-muted); }
+.sb-voice-tab.active { color: var(--color-brand); font-weight: 600; }
 
 @keyframes vinylSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-@keyframes waveBounce { 0%, 100% { height: 8rpx; } 50% { height: 22rpx; } }
+@keyframes waveBounce { 0%, 100% { height: 6rpx; } 50% { height: 18rpx; } }

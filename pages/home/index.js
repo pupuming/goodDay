@@ -713,6 +713,9 @@ Page({
   getJarComponent() {
     return typeof this.selectComponent === 'function' ? this.selectComponent('#wishing-jar') : null
   },
+  getRainComponent() {
+    return typeof this.selectComponent === 'function' ? this.selectComponent('#heart-rain') : null
+  },
   enableAnticipationMotion() {
     this.startAnticipationMotion()
   },
@@ -736,15 +739,11 @@ Page({
     const color = member.memberColor || '#D83B68'
     const nextPercent = Math.min(100, (Number(this.data.displayAnticipation) || 0) + 5)
     this.patEchoCursor = (this.patEchoCursor || 0) + 1
-    const aiEcho = ai.pickPatEcho(this.data.event.id, member.name, this.patEchoCursor)
-    const notice = nextPercent >= 100
-      ? `满瓶啦 · 点击瓶身下心心雨解锁本瓶限定纪念签`
-      : aiEcho
     this.getJarComponent()?.dropHeart(color)
     this.setData({
       pattedMemberId: member.id,
-      patActive: true,
-      patNotice: notice,
+      patActive: false,
+      patNotice: '',
       displayAnticipation: nextPercent
     })
     this.patResetTimer = setTimeout(() => {
@@ -763,22 +762,27 @@ Page({
     const current = Number(this.data.displayAnticipation) || 0
     if (current >= 100) {
       this.pourHearts()
-      this.setData({ patActive: true, patNotice: '心意满溢 · 正在下起一场心心雨' })
     } else {
       this.getJarComponent()?.shake(5.2)
-      this.setData({ patActive: true, patNotice: `还差 ${100 - current}% 满瓶 · 轻拍搭子头像装满它` })
     }
   },
   pourHearts() {
     const now = Date.now()
-    if (this.lastPourAt && now - this.lastPourAt < 1200) return
+    if (this.lastPourAt && now - this.lastPourAt < 1400) return
     this.lastPourAt = now
     clearTimeout(this.pourPoseTimer)
     clearTimeout(this.showerTimer)
     clearTimeout(this.bottleRevealTimer)
-    this.getJarComponent()?.shake(7.5)
-    const showerHearts = buildHeartShower(this.data.memberAvatars, 24)
-    this.setData({ jarPouring: true, showerHearts })
+    this.getJarComponent()?.shake(7.2)
+    const rainComp = this.getRainComponent()
+    if (rainComp) {
+      rainComp.start({ originX: 565, originY: 255 })
+    } else {
+      const showerHearts = buildHeartShower(this.data.memberAvatars, 24)
+      this.setData({ showerHearts })
+      this.showerTimer = setTimeout(() => this.setData({ showerHearts: [] }), 4600)
+    }
+    this.setData({ jarPouring: true })
     this.pourPoseTimer = setTimeout(() => {
       this.setData({ jarPouring: false })
     }, 640)
@@ -786,10 +790,7 @@ Page({
       if (getCurrentPages().slice(-1)[0] === this && this.data.event?.id) {
         this.revealBottleCard(false)
       }
-    }, 1850)
-    this.showerTimer = setTimeout(() => {
-      this.setData({ showerHearts: [] })
-    }, 4600)
+    }, 2400)
   },
   startAnticipationMotion() {
     if (this.motionListening || this.motionStarting || !this.data.hasEvent) return
@@ -857,6 +858,7 @@ Page({
     this.data.sensorOffset = offsetX
     this.data.sensorOffsetY = offsetY
     this.getJarComponent()?.setTilt(xDegrees, yDegrees)
+    this.getRainComponent()?.setTilt(xDegrees)
     if (!this.data.jarDragging) {
       this.setData({ heartOffset: offsetX, heartX: offsetX, heartY: offsetY })
     }

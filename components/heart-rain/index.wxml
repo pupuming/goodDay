@@ -1,0 +1,7 @@
+<view wx:if="{{visible}}" class="heart-rain-layer {{fading ? 'is-fading' : ''}}" aria-hidden="true">
+  <view class="rain-veil"></view>
+  <view wx:for="{{rendered}}" wx:key="id"
+    class="rain-particle {{item.kind === 'mote' ? 'rain-mote mote-' + item.tone : 'rain-heart depth-' + item.depth + ' tone-' + item.tone}}"
+    style="{{item.style}}">
+  </view>
+</view>

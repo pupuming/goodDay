@@ -490,58 +490,54 @@
 .cover-editor-sources .cover-remove { color: var(--color-danger); }
 .cover-restore { width: 100%; height: 74rpx; margin: 16rpx 0 0; padding: 0; border: 0; border-radius: 16rpx; font-size: 24rpx; line-height: 74rpx; color: var(--color-secondary); }
 
-/* AI Editorial Rituals (Strict Theme Vars, Zero Green) */
+/* AI Editorial Rituals (Starbucks Reserve / Gallery Postcard — Strict Theme Vars, Zero Green) */
 .ai-whisper-strip { margin: 8rpx 28rpx 0; }
 .ai-whisper-pill { display: flex; align-items: center; gap: 10rpx; padding: 14rpx 22rpx; border: 1rpx solid var(--color-border); border-radius: 999rpx; background: var(--color-card); color: var(--color-text); font-size: 24rpx; box-shadow: 0 8rpx 24rpx rgba(23,23,23,.04); }
 .ai-whisper-pill.is-chemistry { background: var(--color-brand-subtle); border-color: var(--color-brand-soft); }
-.ai-spark { color: var(--color-brand); font-size: 24rpx; line-height: 1; }
+.ai-spark { color: var(--color-brand); font-size: 22rpx; line-height: 1; }
 .ai-whisper-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); }
 .ai-whisper-arrow { color: var(--color-muted); font-size: 28rpx; }
 
-.ai-pat-echo { margin-top: 12rpx; padding: 8rpx 20rpx; border-radius: 999rpx; background: var(--color-brand-subtle); color: var(--color-brand); font-size: 22rpx; line-height: 1.45; text-align: center; animation: aiFadeIn .24s ease-out; }
-.bottle-album-trigger { display: inline-flex; align-items: center; gap: 8rpx; margin-top: 10rpx; padding: 8rpx 20rpx; border: 1rpx solid var(--color-border); border-radius: 999rpx; background: var(--color-surface); color: var(--color-secondary); font-size: 22rpx; }
+.bottle-album-trigger { display: inline-flex; align-items: center; gap: 8rpx; margin-top: 12rpx; padding: 7rpx 18rpx; border: 1rpx solid var(--color-border); border-radius: 999rpx; background: var(--color-card); color: var(--color-secondary); font-size: 21rpx; }
 .bottle-album-arrow { color: var(--color-muted); }
 
-.ai-card-backdrop { position: fixed; z-index: 40; inset: 0; display: flex; align-items: center; justify-content: center; padding: 40rpx; background: rgba(17,17,17,.42); backdrop-filter: blur(10px); animation: aiFadeIn .26s ease-out; }
-.ai-editorial-card { width: 100%; max-width: 630rpx; padding: 40rpx 36rpx 30rpx; border: 1rpx solid var(--color-border); border-radius: 36rpx; background: var(--color-card); color: var(--color-text); box-shadow: 0 28rpx 80rpx rgba(17,17,17,.16); animation: aiRiseIn .32s cubic-bezier(.22,1,.36,1); }
-.ai-editorial-card.is-chemistry { background: var(--color-card); border-color: var(--color-brand-soft); }
-.ai-editorial-card.is-bottle { border-color: var(--color-brand-soft); }
+.ai-card-backdrop { position: fixed; z-index: 40; inset: 0; display: flex; align-items: center; justify-content: center; padding: 48rpx; background: rgba(17,17,17,.48); backdrop-filter: blur(12px); animation: aiFadeIn .26s ease-out; }
+.sb-card { position: relative; width: 100%; max-width: 600rpx; padding: 44rpx 44rpx 34rpx; border: 1rpx solid var(--color-border); border-radius: 28rpx; background: var(--color-card); color: var(--color-text); box-shadow: 0 32rpx 88rpx rgba(17,17,17,.20), inset 0 0 0 12rpx var(--color-card), inset 0 0 0 13rpx var(--color-divider); box-sizing: border-box; animation: aiRiseIn .36s cubic-bezier(.16,1,.3,1); }
+.sb-card-head { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.sb-card-date { font-size: 21rpx; letter-spacing: 2rpx; color: var(--color-muted); font-weight: 500; }
+.ai-card-close { width: 48rpx; height: 48rpx; text-align: right; line-height: 44rpx; font-size: 36rpx; color: var(--color-muted); }
+.ai-card-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20rpx; padding: 84rpx 0; }
+.ai-breathe-dot { width: 20rpx; height: 20rpx; border-radius: 999rpx; background: var(--color-brand); opacity: .65; animation: aiBreathe 1.5s ease-in-out infinite; }
+.ai-loading-text { font-size: 24rpx; color: var(--color-muted); letter-spacing: 2rpx; }
+
+.sb-card-body { display: flex; flex-direction: column; align-items: flex-start; padding: 54rpx 6rpx 58rpx; }
+.sb-accent-bar { width: 40rpx; height: 3rpx; margin-bottom: 32rpx; border-radius: 999rpx; background: var(--color-brand); opacity: .65; }
+.sb-quote { display: block; font-size: 35rpx; line-height: 1.9; color: var(--color-text); font-weight: 500; letter-spacing: 1.4rpx; }
+.sb-sign { display: block; margin-top: 34rpx; align-self: flex-end; font-size: 22rpx; color: var(--color-secondary); letter-spacing: 1.5rpx; }
+.sb-chemistry-link { display: inline-block; margin-top: 28rpx; font-size: 23rpx; color: var(--color-brand); font-weight: 500; letter-spacing: .5rpx; }
+
+.sb-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; padding-top: 24rpx; border-top: 1rpx solid var(--color-divider); }
+.sb-link { font-size: 24rpx; color: var(--color-secondary); padding: 8rpx 4rpx; }
+.sb-link.is-brand { color: var(--color-brand); font-weight: 500; }
+.sb-mark { font-size: 21rpx; color: var(--color-muted); letter-spacing: 4rpx; }
+.sb-pill-btn { width: auto !important; min-width: 156rpx; height: 68rpx; margin: 0; padding: 0 32rpx; border: 0; border-radius: 999rpx; background: var(--color-text); color: var(--color-inverse); font-size: 24rpx; line-height: 68rpx; font-weight: 500; }
+.sb-pill-btn::after { border: 0; }
+.sb-pill-btn.is-brand { background: var(--color-brand); color: var(--color-inverse); }
+.sb-pill-btn.is-done { background: var(--color-success); color: var(--color-inverse); }
+
+.ai-album-sheet { width: 100%; max-width: 640rpx; max-height: 78vh; display: flex; flex-direction: column; padding: 38rpx 34rpx 28rpx; border: 1rpx solid var(--color-border); border-radius: 32rpx; background: var(--color-card); color: var(--color-text); box-shadow: 0 28rpx 80rpx rgba(17,17,17,.18); }
 .ai-card-kicker-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
 .ai-card-kicker { font-size: 20rpx; letter-spacing: 3rpx; color: var(--color-brand); font-weight: 600; }
-.ai-card-close { width: 52rpx; height: 52rpx; text-align: center; line-height: 50rpx; font-size: 38rpx; color: var(--color-muted); }
-.ai-card-meta { display: block; margin-top: 10rpx; font-size: 23rpx; color: var(--color-secondary); }
-.ai-card-divider { height: 1rpx; margin: 24rpx 0; background: var(--color-divider); }
-.ai-card-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20rpx; padding: 56rpx 0; }
-.ai-breathe-dot { width: 28rpx; height: 28rpx; border-radius: 999rpx; background: var(--color-brand); opacity: .7; animation: aiBreathe 1.4s ease-in-out infinite; }
-.ai-loading-text { font-size: 25rpx; color: var(--color-secondary); letter-spacing: 1rpx; }
-.ai-card-body-wrap { padding: 12rpx 0 28rpx; }
-.ai-chemistry-moods { display: flex; flex-wrap: wrap; gap: 10rpx; margin-bottom: 18rpx; }
-.ai-mood-chip { display: inline-block; padding: 6rpx 16rpx; border-radius: 999rpx; background: var(--color-brand-subtle); color: var(--color-brand); font-size: 22rpx; }
-.ai-bottle-tag { display: inline-block; margin-bottom: 16rpx; padding: 6rpx 18rpx; border-radius: 999rpx; background: var(--color-brand-soft); color: var(--color-brand); font-size: 22rpx; font-weight: 500; }
-.ai-card-title { display: block; margin-bottom: 16rpx; font-size: 36rpx; font-weight: 600; color: var(--color-text); letter-spacing: 1rpx; }
-.ai-card-quote { display: block; font-size: 32rpx; line-height: 1.72; color: var(--color-text); font-weight: 400; letter-spacing: .5rpx; }
-.ai-bottle-date { display: block; margin-top: 20rpx; font-size: 22rpx; color: var(--color-muted); }
-.ai-chemistry-unlock { display: flex; align-items: center; justify-content: center; gap: 8rpx; margin-top: 28rpx; padding: 16rpx 22rpx; border-radius: 20rpx; background: var(--color-brand-subtle); color: var(--color-brand); font-size: 24rpx; font-weight: 500; }
-.ai-card-actions { display: flex; flex-direction: column; gap: 14rpx; margin-top: 8rpx; }
-.ai-btn-brand, .ai-btn-primary, .ai-btn-ghost { width: 100%; height: 82rpx; margin: 0; padding: 0 24rpx; border-radius: 999rpx; font-size: 27rpx; line-height: 82rpx; font-weight: 500; }
-.ai-btn-brand::after, .ai-btn-primary::after, .ai-btn-ghost::after { border: 0; }
-.ai-btn-brand { background: var(--color-brand); color: var(--color-inverse); }
-.ai-btn-brand.is-done { background: var(--color-success); color: var(--color-inverse); }
-.ai-btn-primary { background: var(--color-text); color: var(--color-inverse); }
-.ai-btn-ghost { background: var(--color-surface); color: var(--color-secondary); }
-.ai-card-footnote { display: block; margin-top: 20rpx; text-align: center; font-size: 20rpx; color: var(--color-muted); letter-spacing: 1rpx; }
-
-.ai-album-sheet { width: 100%; max-width: 650rpx; max-height: 78vh; display: flex; flex-direction: column; padding: 36rpx 32rpx 28rpx; border: 1rpx solid var(--color-border); border-radius: 36rpx; background: var(--color-card); color: var(--color-text); box-shadow: 0 28rpx 80rpx rgba(17,17,17,.18); }
-.ai-album-sub { display: block; margin: 10rpx 0 22rpx; font-size: 23rpx; color: var(--color-secondary); }
+.ai-album-sub { display: block; margin: 10rpx 0 22rpx; font-size: 22rpx; color: var(--color-secondary); }
 .ai-album-list { max-height: 56vh; }
-.ai-album-item { padding: 24rpx; margin-bottom: 16rpx; border: 1rpx solid var(--color-border); border-radius: 24rpx; background: var(--color-surface); }
-.ai-album-item-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10rpx; }
-.ai-album-code { font-size: 20rpx; letter-spacing: 2rpx; color: var(--color-brand); font-weight: 600; }
-.ai-album-tag { padding: 4rpx 14rpx; border-radius: 999rpx; background: var(--color-brand-subtle); color: var(--color-brand); font-size: 20rpx; }
-.ai-album-title { display: block; font-size: 29rpx; font-weight: 600; color: var(--color-text); margin-bottom: 8rpx; }
-.ai-album-copy { display: block; font-size: 25rpx; line-height: 1.65; color: var(--color-secondary); }
-.ai-album-date { display: block; margin-top: 12rpx; font-size: 20rpx; color: var(--color-muted); }
+.ai-album-item { padding: 26rpx 24rpx; margin-bottom: 16rpx; border: 1rpx solid var(--color-divider); border-radius: 22rpx; background: var(--color-page); }
+.ai-album-item-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12rpx; }
+.ai-album-code { font-size: 19rpx; letter-spacing: 2rpx; color: var(--color-muted); font-weight: 500; }
+.ai-album-tag { font-size: 20rpx; color: var(--color-brand); }
+.ai-album-title { display: block; font-size: 23rpx; font-weight: 500; color: var(--color-secondary); margin-top: 12rpx; text-align: right; }
+.ai-album-copy { display: block; font-size: 28rpx; line-height: 1.75; color: var(--color-text); letter-spacing: .8rpx; }
+.ai-album-date { display: block; margin-top: 8rpx; font-size: 19rpx; color: var(--color-muted); text-align: right; }
 
 @keyframes aiFadeIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes aiRiseIn { from { opacity: 0; transform: translateY(24rpx) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
-@keyframes aiBreathe { 0%, 100% { transform: scale(.86); opacity: .45; } 50% { transform: scale(1.18); opacity: .95; } }
+@keyframes aiRiseIn { from { opacity: 0; transform: translate3d(0, 20rpx, 0) scale(.97); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes aiBreathe { 0%, 100% { transform: scale(.86); opacity: .4; } 50% { transform: scale(1.16); opacity: .92; } }
