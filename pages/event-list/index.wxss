@@ -1,5 +1,24 @@
-.event-list-page { padding-top: 28rpx; padding-bottom: 150rpx; }.page-heading { font-family: "Songti SC",serif; font-size: 42rpx; }.subtitle { display: block; margin-top: 8rpx; color: var(--color-secondary); font-size: 21rpx; }.event-list-tabs { display: flex; gap: 38rpx; margin: 34rpx 0 22rpx; color: var(--color-secondary); font-size: 22rpx; }.event-list-tabs text { padding-bottom: 10rpx; }.event-list-tabs .active { border-bottom: 4rpx solid var(--color-brand); color: var(--color-brand); }.event-list-card { display: flex; gap: 20rpx; margin-bottom: 18rpx; padding: 20rpx; }.event-art { position: relative; width: 150rpx; height: 160rpx; flex: none; overflow: hidden; border-radius: 22rpx; background: var(--color-surface); }.art-sun { position: absolute; top: 22rpx; right: 20rpx; width: 36rpx; height: 36rpx; border-radius: 50%; background: var(--color-surface); }.art-hill { position: absolute; right: 0; bottom: -16rpx; left: -18rpx; height: 80rpx; border-radius: 50% 50% 0 0; background: var(--color-border); transform: rotate(-12deg); }.art-hill.second { right: -28rpx; bottom: -28rpx; left: 36rpx; background: var(--color-brand); transform: rotate(10deg); }.event-list-info { min-width: 0; flex: 1; }.event-list-title,.event-list-meta,.event-list-phase { display: block; }.event-list-title { margin: 5rpx 0 10rpx; font-size: 25rpx; font-weight: 600; }.event-list-meta { color: var(--color-secondary); font-size: 18rpx; line-height: 1.8; }.event-list-phase { display: inline-block; margin-top: 12rpx; padding: 7rpx 12rpx; border-radius: 14rpx; background: var(--color-surface); color: var(--color-brand); font-size: 17rpx; }.empty-state { display: flex; align-items: center; flex-direction: column; gap: 20rpx; padding: 60rpx 28rpx; color: var(--color-secondary); font-size: 22rpx; }.empty-symbol { color: var(--color-brand); font-size: 42rpx; }.create-empty { border-radius: 18rpx; background: var(--color-surface); color: var(--color-brand); font-size: 20rpx; }
-.event-art-photo { width: 150rpx; height: 160rpx; flex: none; border-radius: 16rpx; background: var(--color-surface); }
-.dark-theme { background: var(--color-page); color: var(--color-text); }.dark-theme .event-list-card { border-color: var(--color-border); background: var(--color-card); }.dark-theme .event-list-meta,.dark-theme .subtitle { color: var(--color-secondary); }.dark-theme .event-list-tabs { border-color: var(--color-border); }.dark-theme .empty-state { color: var(--color-secondary); }
-
+.event-list-page { min-height: 100vh; padding-top: 24rpx; padding-bottom: calc(80rpx + env(safe-area-inset-bottom)); background: var(--color-page); color: var(--color-text); }
+.page-heading { font-family: "Songti SC", "Noto Serif CJK SC", serif; font-size: 42rpx; font-weight: 650; }
+.subtitle { display: block; margin-top: 8rpx; color: var(--color-secondary); font-size: 22rpx; }
+.event-list-tabs { display: flex; gap: 36rpx; margin: 30rpx 0 24rpx; border-bottom: 1rpx solid var(--color-divider); color: var(--color-secondary); font-size: 24rpx; }
+.event-list-tabs text { padding: 14rpx 4rpx 16rpx; }
+.event-list-tabs .active { border-bottom: 4rpx solid var(--color-brand); color: var(--color-text); font-weight: 650; }
+.event-list-card { display: flex; gap: 22rpx; margin-bottom: 20rpx; padding: 22rpx; }
+.event-art-photo { width: 156rpx; height: 168rpx; flex: none; border-radius: 18rpx; background: var(--color-surface); }
+.event-list-info { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+.event-list-title, .event-list-meta, .event-list-phase { display: block; }
+.event-list-title { margin: 2rpx 0 10rpx; font-size: 28rpx; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+.event-list-meta { overflow: hidden; color: var(--color-secondary); font-size: 21rpx; line-height: 1.65; text-overflow: ellipsis; white-space: nowrap; }
+.event-list-phase { align-self: flex-start; margin-top: auto; padding: 6rpx 16rpx; border-radius: 999rpx; background: var(--color-brand-soft); color: var(--color-brand); font-size: 19rpx; font-weight: 500; }
 .event-list-phase.is-completed { color: var(--color-success); background: var(--color-success-soft); }
+.empty-state { display: flex; align-items: center; flex-direction: column; gap: 20rpx; padding: 72rpx 28rpx; color: var(--color-secondary); font-size: 24rpx; }
+.empty-symbol { color: var(--color-brand); font-size: 42rpx; }
+.create-empty { width: auto !important; min-width: 240rpx; height: 78rpx; margin: 6rpx 0 0; padding: 0 34rpx; border: 0; border-radius: 999rpx; background: var(--color-brand); color: var(--color-inverse); font-size: 24rpx; font-weight: 600; line-height: 78rpx; }
+.create-empty::after { border: 0; }
+
+.dark-theme { background: var(--color-page); color: var(--color-text); }
+.dark-theme .event-list-card, .dark-theme .empty-state { border-color: var(--color-border); background: var(--color-card); box-shadow: none; }
+.dark-theme .event-list-meta, .dark-theme .subtitle, .dark-theme .empty-state { color: var(--color-secondary); }
+.dark-theme .event-list-tabs { border-color: var(--color-border); }
+.dark-theme .event-list-tabs .active { color: var(--color-text); }

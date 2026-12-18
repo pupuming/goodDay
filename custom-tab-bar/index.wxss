@@ -44,13 +44,13 @@
   position: fixed;
   right: 36rpx;
   bottom: calc(128rpx + env(safe-area-inset-bottom));
-  z-index: 11;
+  z-index: 14;
   display: flex;
-  width: 100rpx !important;
-  min-width: 100rpx !important;
-  max-width: 100rpx !important;
-  height: 100rpx !important;
-  flex: 0 0 100rpx;
+  width: 102rpx !important;
+  min-width: 102rpx !important;
+  max-width: 102rpx !important;
+  height: 102rpx !important;
+  flex: 0 0 102rpx;
   align-items: center;
   justify-content: center;
   margin: 0;
@@ -60,11 +60,13 @@
   border: 0;
   border-radius: 50%;
   background: linear-gradient(140deg, #833AB4, #D83B68, #F77737, #FCAF45);
-  box-shadow: 0 12rpx 32rpx rgba(0,0,0,.28);
+  box-shadow: 0 12rpx 28rpx rgba(216,59,104,.26);
+  transition: transform .2s ease;
 }
 .add-fab::after, .add-option::after { border: 0; }
-.add-fab-pressed { opacity: .85; }
-.add-fab-plus { position: relative; width: 40rpx; height: 40rpx; }
+.add-fab-pressed { opacity: .88; }
+.add-fab-open .add-fab-plus { transform: rotate(45deg); }
+.add-fab-plus { position: relative; width: 40rpx; height: 40rpx; transition: transform .2s ease; }
 .add-fab-plus::before,
 .add-fab-plus::after {
   position: absolute;
@@ -88,29 +90,30 @@
   position: fixed;
   z-index: 13;
   right: 36rpx;
-  bottom: calc(128rpx + env(safe-area-inset-bottom));
-  width: 250rpx;
+  bottom: calc(248rpx + env(safe-area-inset-bottom));
+  width: 260rpx;
   overflow: hidden;
   border: 1rpx solid var(--color-border);
   border-radius: 26rpx;
   background: var(--color-card);
-  box-shadow: 0 12rpx 36rpx rgba(0,0,0,.18);
+  box-shadow: 0 16rpx 44rpx rgba(0,0,0,.14);
 }
 .add-option {
   width: 100%;
   min-width: 0;
   max-width: none;
   margin: 0;
-  padding: 0 26rpx;
+  padding: 0 28rpx;
   border-radius: 0;
   background: transparent;
-  color: var(--color-brand);
+  color: var(--color-text);
   font-size: 27rpx;
+  font-weight: 500;
   line-height: 92rpx;
   text-align: left;
 }
 .add-option + .add-option { border-top: 1rpx solid var(--color-divider); }
 .add-option-pressed { background: var(--color-surface); }
-.add-menu.dark-theme { border-color: var(--color-border); background: var(--color-card); }
-.dark-theme .add-option { border-color: var(--color-border); color: var(--color-secondary); }
+.add-menu.dark-theme { border-color: var(--color-border); background: var(--color-card); box-shadow: 0 16rpx 44rpx rgba(0,0,0,.38); }
+.dark-theme .add-option { border-color: var(--color-border); color: var(--color-text); }
 .dark-theme .add-option-pressed { background: var(--color-surface); }

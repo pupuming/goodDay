@@ -5,8 +5,19 @@ function leave(page, message) {
   wx.switchTab({
     url: '/pages/home/index',
     success: () => wx.showToast({ title: message, icon: 'none' }),
-    fail: () => page.setData({ deleteStage: 'pending' })
+    fail: () => wx.reLaunch({
+      url: '/pages/home/index',
+      success: () => wx.showToast({ title: message, icon: 'none' }),
+      fail: () => page.setData({ deleteStage: 'pending' })
+    })
   })
+}
+
+function dismiss() {
+  if (this.data.deleteStage !== 'pending') return
+  clearListener(this)
+  this.setData({ deleteStage: '' })
+  wx.switchTab({ url: '/pages/home/index', fail: () => wx.navigateBack({ fail: () => {} }) })
 }
 
 function clearListener(page) {
@@ -70,4 +81,4 @@ function dispose(page) {
   clearListener(page)
 }
 
-module.exports = { request, verify, dispose }
+module.exports = { request, verify, dispose, dismiss }

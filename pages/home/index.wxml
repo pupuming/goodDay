@@ -1,5 +1,5 @@
 <view wx:if="{{loadState === 'loading'}}" class="entry-loading {{themeClass}}">正在加载相聚…</view>
-<view wx:elif="{{loadState === 'error'}}" class="retry-sync"><text>{{accountDeleted ? '账号已删除' : signedOut ? '已退出当前设备' : '同步失败，请检查网络后重试'}}</text><button wx:if="{{signedOut}}" class="relogin-button" bindtap="resumeAccount">重新开始</button><text wx:else bindtap="onShow">点此重试</text></view>
+<view wx:elif="{{loadState === 'error'}}" class="retry-sync {{themeClass}}"><text class="retry-sync-title">{{accountDeleted ? '账号已删除' : signedOut ? '已退出当前设备' : '同步失败，请检查网络后重试'}}</text><button wx:if="{{signedOut}}" class="relogin-button" bindtap="resumeAccount">重新开始</button><text wx:elif="{{!accountDeleted}}" class="retry-sync-link" bindtap="onShow">点此重试</text></view>
 <block wx:else>
 <view wx:if="{{hasEvent && !entryVisible}}" class="page-shell home-page {{themeClass}}">
   <view class="home-capsule-space" style="height: {{topInset}}px;"></view>
@@ -11,6 +11,7 @@
     <view class="home-today-mood" aria-role="button" aria-label="编辑今日心情" bindtap="editTodayMood">
       <text class="home-today-mood-label">今日心情 ·</text>
       <text class="home-today-mood-value">{{todayMoodDisplay}}</text>
+      <text class="home-today-mood-arrow" aria-hidden="true">⌄</text>
     </view>
     <view class="group-nav">
       <button class="group-arrow" aria-label="上一场相聚" disabled="{{!hasPreviousGroup || groupChanging || groupRefreshing}}" bindtap="moveGroup" data-direction="-1">
@@ -46,9 +47,8 @@
         <text wx:else>{{item.initial || item.name[0]}}</text>
       </view></view><text class="person-name">{{item.name}}</text><text wx:if="{{item.dailyMood}}" class="person-daily-mood">今日心情 · <text class="person-daily-mood-value">{{item.dailyMood}}</text></text></view></view>
     </view>
-    <view class="hero-photo-frame"><event-cover slides="{{coverSlides}}" identity="{{coverKey}}" fallback="{{heroImage}}" paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen}}" bind:failed="onHeroImageError" bind:selected="onCoverSelected"/><button class="hero-cover-edit" aria-label="管理相聚封面" catchtap="openCoverEditor">管理封面</button></view>
-    <view class="hero-caption"><text class="hero-caption-kicker">{{phaseCopy.chapter}}</text><text class="hero-caption-title">{{event.subtitle || event.title}}</text><text class="hero-caption-place">{{eventRoute}}</text></view>
-    <view class="count-footer"><text>{{lastSeenLabel}}</text><text class="arrow-link">{{phaseCopy.action}}　↗</text></view>
+    <view class="hero-photo-frame"><event-cover slides="{{coverSlides}}" identity="{{coverKey}}" fallback="{{heroImage}}" paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen}}" bind:failed="onHeroImageError" bind:selected="onCoverSelected"/><button class="hero-cover-edit" aria-label="管理相聚封面" catchtap="openCoverEditor">管理封面</button><view class="hero-caption"><text class="hero-caption-kicker">{{phaseCopy.chapter}}</text><text class="hero-caption-title">{{event.subtitle || event.title}}</text><text class="hero-caption-place">{{eventRoute}}</text></view></view>
+    <view class="count-footer"><text>{{lastSeenLabel}}</text><text class="arrow-link">{{phaseCopy.action}} ↗</text></view>
   </view>
 
   </view>
@@ -59,28 +59,34 @@
   </view>
 </view>
 
-<view wx:if="{{!hasEvent && !entryVisible}}" class="page-shell empty-home {{themeClass}}">
+<view wx:if="{{!hasEvent && !entryVisible}}" class="page-shell empty-home {{themeClass}}" style="padding-top: {{topInset}}px;">
   <view class="welcome-brand">
-    <text class="wordmark">拾光</text>
     <view class="settings-entry" aria-role="button" aria-label="头像，进入设置" bindtap="openSettings">
       <image wx:if="{{avatarSrc}}" class="user-portrait" src="{{avatarSrc}}" mode="aspectFill" />
       <view wx:else class="user-portrait default-portrait"></view>
     </view>
+    <text class="wordmark">拾光</text>
   </view>
-  <view class="home-today-mood empty-home-mood" aria-role="button" aria-label="编辑今日心情" bindtap="editTodayMood">
-    <text class="home-today-mood-label">今日心情 ·</text>
-    <text class="home-today-mood-value">{{todayMoodDisplay}}</text>
+  <view class="empty-home-body">
+    <view class="home-today-mood empty-home-mood" aria-role="button" aria-label="编辑今日心情" bindtap="editTodayMood">
+      <text class="home-today-mood-label">今日心情 ·</text>
+      <text class="home-today-mood-value">{{todayMoodDisplay}}</text>
+      <text class="home-today-mood-arrow" aria-hidden="true">⌄</text>
+    </view>
+    <text class="empty-title">把想念的日子，过成值得记住的日子。</text>
+    <text class="empty-copy">创建第一场相聚，或输入好友发来的邀请码一起记录。</text>
+    <view class="empty-home-actions">
+      <button class="primary-button empty-create-button" bindtap="openCreateFromEmpty">创建第一次相聚</button>
+      <button class="home-tool empty-invite-button" bindtap="enterInvite">输入邀请码</button>
+    </view>
   </view>
-  <text class="empty-title">把想念的日子，过成值得记住的日子。</text>
-  <text class="empty-copy">点击右下角的「＋」创建第一次相聚。</text>
-  <view class="home-tools"><button class="home-tool" bindtap="enterInvite">输入邀请码</button></view>
 </view>
 
-<view wx:if="{{statusEditorOpen}}" class="status-editor-backdrop {{themeClass}}" style="bottom: {{statusKeyboardHeight}}px" catchtap="closeStatusEditor">
+<view wx:if="{{statusEditorOpen}}" class="status-editor-backdrop {{themeClass}}" style="padding-bottom: {{statusKeyboardHeight}}px" catchtap="closeStatusEditor">
   <view class="status-editor-sheet {{themeClass}} {{statusEditMode ? 'is-editing' : 'is-preset-list'}}" catchtap="noop">
     <view class="status-editor-head"><view><text class="status-editor-title">我的状态</text><text class="status-editor-copy">选择一个状态，或点击编辑输入自定义内容</text></view><text class="status-editor-close" aria-role="button" bindtap="closeStatusEditor">×</text></view>
-    <view wx:if="{{!statusEditMode}}" class="status-preset-list"><view wx:for="{{statusPresets}}" wx:key="*this" class="status-preset {{item === ownStatus ? 'selected' : ''}}" data-status="{{item}}" bindtap="chooseStatusPreset"><text>{{item}}</text><text wx:if="{{item === ownStatus}}" class="status-preset-check">✓</text></view><view class="status-preset status-preset-edit" bindtap="editStatusText"><text>编辑我的状态</text><text>›</text></view><view class="status-preset status-preset-clear" bindtap="clearOwnStatus"><text>清除我的状态</text></view></view>
-    <view wx:if="{{statusEditMode}}" class="status-editor-field"><input class="status-editor-input" value="{{statusDraft}}" maxlength="32" focus="{{statusEditMode}}" placeholder="例如：今天也在期待" placeholder-class="input-placeholder" bindinput="onStatusDraft" bindconfirm="saveOwnStatus" bindkeyboardheightchange="onStatusKeyboardChange" adjust-position="{{true}}" confirm-type="done" /><text class="status-editor-counter">{{statusLength}}/8</text><text class="status-editor-edit-hint">输入完成后可按键盘“完成”保存</text><button class="status-save-inline" loading="{{statusSaving}}" disabled="{{statusSaving}}" bindtap="saveOwnStatus">保存状态</button></view>
+    <view wx:if="{{!statusEditMode}}" class="status-preset-list"><view wx:for="{{statusPresets}}" wx:key="*this" class="status-preset {{item === ownStatus ? 'selected' : ''}}" data-status="{{item}}" bindtap="chooseStatusPreset"><text>{{item}}</text><text wx:if="{{item === ownStatus}}" class="status-preset-check">✓</text></view><view class="status-preset status-preset-edit" bindtap="editStatusText"><text>编辑我的状态</text><text>›</text></view><view wx:if="{{ownStatus}}" class="status-preset status-preset-clear" bindtap="clearOwnStatus"><text>清除我的状态</text></view></view>
+    <view wx:if="{{statusEditMode}}" class="status-editor-field"><text class="status-back-preset" aria-role="button" bindtap="backToStatusPresets">‹ 返回预设</text><view class="status-input-wrap"><input class="status-editor-input" value="{{statusDraft}}" maxlength="32" focus="{{statusEditMode}}" placeholder="例如：今天也在期待" placeholder-class="input-placeholder" bindinput="onStatusDraft" bindconfirm="saveOwnStatus" bindkeyboardheightchange="onStatusKeyboardChange" bindblur="onStatusBlur" adjust-position="{{false}}" confirm-type="done" /><text class="status-editor-counter">{{statusLength}}/8</text></view><text class="status-editor-edit-hint">输入完成后可按键盘“完成”保存</text><button class="status-save-inline" loading="{{statusSaving}}" disabled="{{statusSaving}}" bindtap="saveOwnStatus">保存状态</button></view>
     <text wx:if="{{statusError}}" class="status-editor-error">{{statusError}}</text>
   </view>
 </view>
@@ -133,7 +139,7 @@
   </view>
 </view>
 
-<view wx:if="{{inviteModalOpen}}" class="home-modal invite-modal" bindtap="closeInviteOverlay">
+<view wx:if="{{inviteModalOpen}}" class="home-modal invite-modal {{themeClass}}" bindtap="closeInviteOverlay">
   <view class="home-modal-sheet invite-sheet" catchtap="noop">
     <view class="home-modal-header"><view><text class="home-modal-title">邀请搭子</text><text class="home-modal-subtitle">{{inviteEvent.title}}</text></view><text class="home-modal-close" bindtap="closeInviteOverlay">×</text></view>
     <text class="invite-local-caption">{{invitationEnded ? '相聚已结束，无法邀请新成员' : '好友点击卡片即可加入 · 邀请码最长有效 24 小时'}}</text><text class="invite-modal-count">{{inviteMemberCount}} / 8 人{{inviteFull ? ' · 人数已满' : ''}}</text>

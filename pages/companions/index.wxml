@@ -1,19 +1,22 @@
-<view wx:if="{{syncFailed}}" class="retry-sync" bindtap="onShow">同步失败，点此重试</view>
+<view wx:if="{{syncFailed}}" class="page-shell companions-page {{themeClass}}" style="padding-top:{{topInset}}px">
+  <view class="route-back-row"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text></view>
+  <view class="retry-sync" bindtap="onShow">同步失败，点此重试</view>
+</view>
 <block wx:else>
 <view class="page-shell companions-page {{themeClass}}" style="padding-top:{{topInset}}px">
   <view class="route-back-row"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text></view>
   <view class="page-heading">我的搭子</view>
-  <view class="invite-card"><text class="invite-copy">通过相聚邀请加入的好友会显示在这里。也可以单独记录搭子昵称。</text><button class="invite-button" bindtap="editCompanion">添加搭子备注</button></view>
+  <text class="subtitle">一起参与过相聚的好友会自动出现在这里，可为对方设置备注名</text>
   <view class="section-heading"><text>搭子名单</text></view>
   <view class="companion-card card" wx:for="{{companions}}" wx:key="id">
     <view class="companion-avatar">
       <image wx:if="{{profileAvatars['u' + item.id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.id]}}" mode="aspectFill" />
-      <text wx:else>{{item.name[0]}}</text>
+      <text wx:else>{{item.avatarLabel}}</text>
     </view>
     <view class="companion-info"><text class="companion-name">{{item.name}}</text><text class="companion-meta">共同事件 {{item.eventCount}} 场</text></view>
-    <view class="companion-controls"><text aria-role="button" data-id="{{item.id}}" bindtap="editCompanion">编辑</text><text aria-role="button" data-id="{{item.id}}" bindtap="removeCompanion">移除</text></view>
+    <view class="companion-controls"><text class="companion-edit" aria-role="button" data-id="{{item.id}}" bindtap="editCompanion">备注</text><text class="companion-remove" aria-role="button" data-id="{{item.id}}" bindtap="removeCompanion">移除</text></view>
   </view>
-  <text wx:if="{{loaded && !companions.length}}" class="subtitle">还没有添加搭子</text>
+  <view wx:if="{{loaded && !companions.length}}" class="empty-companions card"><text class="empty-companions-title">还没有共同相聚的搭子</text><text class="subtitle">邀请好友加入任意一场相聚后，就会自动出现在名单里。</text></view>
 </view>
 
 </block>

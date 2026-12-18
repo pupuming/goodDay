@@ -13,7 +13,7 @@
       <text>记忆</text>
     </view>
   </view>
-  <button wx:if="{{!addMenuOpen}}" class="add-fab" hover-class="add-fab-pressed" bindtap="openAddMenu" aria-label="添加新事件或动态">
+  <button class="add-fab {{addMenuOpen ? 'add-fab-open' : ''}}" hover-class="add-fab-pressed" bindtap="{{addMenuOpen ? 'closeAddMenu' : 'openAddMenu'}}" aria-label="{{addMenuOpen ? '关闭添加菜单' : '添加新事件或动态'}}">
     <view class="add-fab-plus"></view>
   </button>
   <view wx:if="{{addMenuOpen}}" class="add-backdrop" bindtap="closeAddMenu"></view>

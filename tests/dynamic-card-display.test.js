@@ -22,3 +22,39 @@ test('动态 Tab 最新有效评论显示在互动行下方并可打开评论面
   assert.match(template, /comment-preview-name/)
   assert.match(styles, /\.comment-preview\s*\{[^}]*font-size:\s*18rpx;[^}]*white-space:\s*nowrap;/)
 })
+
+test('0 评论动态不渲染空评论占位块，本人动态保留时间，相聚顶部操作横排不挤压', () => {
+  for (const page of ['dynamic', 'event', 'during']) {
+    const template = read(`../pages/${page}/index.wxml`)
+    assert.doesNotMatch(template, /还没有评论，来聊聊/)
+    assert.match(template, /wx:if="\{\{item\.commentRows\.length\}\}" class="post-comments-preview"/)
+  }
+  const eventWxml = read('../pages/event/index.wxml')
+  const eventWxss = read('../pages/event/index.wxss')
+  assert.match(eventWxml, /class="post-right"[\s\S]*class="time"/)
+  assert.match(eventWxss, /\.top-actions\s*\{[^}]*display:\s*flex/)
+  assert.match(eventWxss, /\.more-button\s*\{[^}]*width:\s*auto/)
+})
+
+test('动态详情禁止回复自己的评论，且删除主评论后子回复保持占位归属', () => {
+  const detailWxml = read('../pages/moment-detail/index.wxml')
+  const detailJs = read('../pages/moment-detail/index.js')
+  const dynamicJs = read('../pages/dynamic/index.js')
+  const commentView = require('../utils/comment-view')
+  assert.match(detailWxml, /wx:if="\{\{!item\.mine\}\}"[^>]*data-mode="reply"/)
+  assert.match(detailJs, /mode === 'reply' && comment\.mine/)
+  assert.doesNotMatch(dynamicJs, /selectedStopId: moment\.stopId \|\| ''[\s\S]*selectedStopId: ''/)
+  const rows = commentView.commentRows({
+    authorId: 'a',
+    comments: [
+      { id: 'c1', authorId: 'a', authorName: '甲', text: '第一条', createdAt: 1 },
+      { id: 'c2', authorId: 'b', authorName: '乙', text: '被删主评', deletedAt: 5, createdAt: 2 },
+      { id: 'c3', authorId: 'a', authorName: '甲', text: '子回复', parentId: 'c2', replyToId: 'c2', createdAt: 3 }
+    ]
+  }, 'a')
+  assert.equal(rows.length, 3)
+  assert.equal(rows[1].id, 'c2')
+  assert.equal(rows[1].deletedAt, true)
+  assert.equal(rows[2].id, 'c3')
+  assert.equal(rows[2].isReply, true)
+})

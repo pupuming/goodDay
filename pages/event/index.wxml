@@ -1,15 +1,18 @@
 <view wx:if="{{loadState === 'loading'}}" class="entry-loading {{themeClass}}">正在加载相聚…</view>
-<view wx:elif="{{loadState === 'error'}}" class="retry-sync" bindtap="onShow">同步失败，点此重试</view>
+<view wx:elif="{{loadState === 'error'}}" class="page-shell event-page {{themeClass}}" style="padding-top:{{topInset}}px">
+  <view class="route-back-row"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text></view>
+  <view class="retry-sync" bindtap="onShow">同步失败，点此重试</view>
+</view>
 <block wx:else>
 <view class="page-shell event-page {{themeClass}}" style="padding-top:{{topInset}}px">
   <view class="route-back-row"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text><text wx:if="{{event.id && isCreator}}" class="timeline-delete" aria-role="button" bindtap="deleteEvent">删除事件</text></view>
   <block wx:if="{{event.id}}">
-  <view class="event-topbar"><view><text class="eyebrow">{{phaseCaption}} · {{countdownText}}</text><text class="page-heading">{{event.title || '共同时间线'}}</text></view><view class="top-actions"><button class="more-button" bindtap="openInvite">成员</button><button class="more-button" wx:if="{{isCreator}}" bindtap="editEvent">编辑</button></view></view>
+  <view class="event-topbar"><view class="event-heading-block"><text class="eyebrow">{{phaseCaption}} · {{countdownText}}</text><text class="page-heading">{{event.title || '共同时间线'}}</text></view><view class="top-actions"><button class="more-button" bindtap="openInvite">成员</button><button class="more-button" wx:if="{{isCreator}}" bindtap="editEvent">编辑</button></view></view>
   <view class="event-cover" bindtap="openDuring">
     <event-cover slides="{{coverSlides}}" identity="{{coverKey}}" fallback="{{heroImage}}" paused="{{composerOpen || inviteModalOpen}}" bind:failed="onEventCoverError"/>
     <view class="cover-scrim"></view>
-    <view class="cover-caption"><text class="cover-title">{{event.subtitle || event.title}}</text><text>{{memberNames}}　·　{{eventRange}}</text><text class="cover-route">{{routeLabel || place.name || '地点待添加'}}<text wx:if="{{event.stops.length < 2 && place.address && place.name !== place.address}}"> · {{place.address}}</text></text></view>
-    <text class="cover-action" aria-role="button" catchtap="openDuring">{{actualPhase === 'before' ? '一起期待' : actualPhase === 'during' ? '见面中' : '回味这次相聚'}}　↗</text>
+    <view class="cover-caption"><text wx:if="{{event.subtitle}}" class="cover-title">{{event.subtitle}}</text><text class="cover-meta">{{memberNames}}　·　{{eventRange}}</text><text class="cover-route">{{routeLabel || place.name || '地点待添加'}}<text wx:if="{{event.stops.length < 2 && place.address && place.name !== place.address}}"> · {{place.address}}</text></text></view>
+    <text class="cover-action" aria-role="button" catchtap="openDuring">{{actualPhase === 'before' ? '一起期待' : actualPhase === 'during' ? '见面中' : '回味这次相聚'}} ↗</text>
   </view>
   <view wx:if="{{canInvite && shareEventId === event.id}}"><button wx:if="{{shareFailed}}" class="memory-share" bindtap="retryInvite">重新生成邀请</button><button wx:else class="memory-share" open-type="share" disabled="{{!shareCode}}">微信邀请好友</button></view>
   <view class="phase-tabs"><view wx:for="{{phases}}" wx:key="key" class="phase-tab {{selectedPhase === item.key ? 'active' : ''}}" data-phase="{{item.key}}" bindtap="selectPhase">{{item.label}}</view></view>
@@ -22,7 +25,7 @@
     </view>
     <text wx:if="{{!event.prepItems.length}}" class="prep-empty">还没有准备事项</text>
   </view>
-  <view class="timeline-head"><view><text class="timeline-title">{{selectedPhase === 'before' ? '共同期待' : selectedPhase === 'during' ? '现场足迹' : '相聚回味'}}</text><text class="privacy-label">仅成员可见</text></view><text class="list-link" bindtap="openDuring">{{actualPhase === 'before' ? '准备见面　›' : actualPhase === 'during' ? '见面中　›' : '打开回顾　›'}}</text></view>
+  <view class="timeline-head"><view><text class="timeline-title">{{selectedPhase === 'before' ? '共同期待' : selectedPhase === 'during' ? '现场足迹' : '相聚回味'}}</text><text class="privacy-label">仅成员可见</text></view></view>
   <button wx:if="{{selectedPhase === actualPhase && !composerOpen}}" class="event-fab" aria-label="添加动态" bindtap="openComposer">＋</button>
   <view id="timeline-composer" class="composer" wx:if="{{composerOpen}}">
     <view class="composer-heading"><text>{{editingMomentId ? '编辑动态' : '添加动态'}}</text><text class="composer-close" aria-role="button" bindtap="cancelComposer">取消</text></view>
@@ -40,10 +43,10 @@
       <view class="post-header">
         <view class="post-avatar">
           <image wx:if="{{!item.authorRemoved && profileAvatars['u' + item.authorId]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.authorId]}}" mode="aspectFill" />
-          <text wx:else>{{item.authorName[0]}}</text>
+          <text wx:else>{{item.avatarLabel}}</text>
         </view>
         <view class="post-author"><text class="author-name">{{item.authorName}}</text><text class="post-meta">{{item.locationName || ''}}</text></view>
-        <view class="post-menu" wx:if="{{item.canEdit}}" data-id="{{item.id}}" bindtap="manageMoment">···</view><text class="time" wx:if="{{!item.canEdit}}">{{item.timeLabel}}</text>
+        <view class="post-right"><text class="time">{{item.timeLabel}}</text><view class="post-menu" wx:if="{{item.canEdit}}" data-id="{{item.id}}" bindtap="manageMoment">···</view></view>
       </view>
       <view wx:if="{{item.images.length}}" class="post-gallery">
         <image wx:if="{{item.images.length === 1}}" class="post-photo" src="{{item.images[0]}}" mode="aspectFill" bindtap="previewImage" data-current="{{item.images[0]}}" data-moment="{{item.id}}" />
@@ -54,14 +57,13 @@
           <view class="carousel-dots" aria-hidden="{{true}}"><view wx:for="{{item.images}}" wx:for-item="photo" wx:for-index="photoIndex" wx:key="*this" class="carousel-dot {{item.imageIndex === photoIndex ? 'current' : ''}}"></view></view>
         </block>
       </view>
-      <view wx:if="{{item.text}}" class="post-caption"><text class="caption-text">{{item.text}}</text></view>
-      <view class="post-actions"><text class="heart-action {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}}　{{item.likeCount}}</text><text class="comment-action" data-id="{{item.id}}" bindtap="openMomentDetail">评论 {{item.commentCount}}</text><text class="mood-tag" wx:if="{{item.mood}}">{{item.mood}}</text></view>
-      <view class="post-comments-preview" data-id="{{item.id}}" bindtap="openMomentDetail">
-        <block wx:if="{{item.commentRows.length}}"><view wx:for="{{item.commentRows}}" wx:for-item="comment" wx:key="id" class="comment-preview-row {{comment.isReply ? 'reply' : ''}}">
+      <view wx:if="{{item.text}}" class="post-caption" data-id="{{item.id}}" bindtap="openMomentDetail"><text class="caption-text">{{item.text}}</text></view>
+      <view class="post-actions"><text class="heart-action {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}} {{item.likeCount}}</text><text class="comment-action" data-id="{{item.id}}" bindtap="openMomentDetail">评论 {{item.commentCount}}</text><text class="mood-tag" wx:if="{{item.mood}}">{{item.mood}}</text></view>
+      <view wx:if="{{item.commentRows.length}}" class="post-comments-preview" data-id="{{item.id}}" bindtap="openMomentDetail">
+        <view wx:for="{{item.previewComments}}" wx:for-item="comment" wx:key="id" class="comment-preview-row {{comment.isReply ? 'reply' : ''}}">
           <text class="comment-preview-name">{{comment.authorName || '朋友'}}<text wx:if="{{comment.replyName}}"> 回复 {{comment.replyName}}</text>：</text><text>{{comment.previewText}}</text>
-        </view></block>
-        <text wx:else class="comment-empty-prompt">还没有评论，来聊聊</text>
-        <text class="comment-detail-link">查看动态详情 ›</text>
+        </view>
+        <text wx:if="{{item.commentCount > item.previewComments.length}}" class="comment-detail-link">查看全部 {{item.commentCount}} 条评论 ›</text>
       </view>
     </view>
   </view>
@@ -74,4 +76,5 @@
 <view wx:if="{{deleteStage && deleteStage !== 'confirming'}}" class="delete-status {{themeClass}}">
   <view>{{deleteStage === 'deleting' ? '正在删除事件…' : deleteStage === 'checking' ? '正在核对删除结果…' : '暂时无法核对删除结果，请检查网络。'}}</view>
   <button wx:if="{{deleteStage === 'pending'}}" bindtap="verifyDeletion">重新核对</button>
+  <button wx:if="{{deleteStage === 'pending'}}" bindtap="dismissPendingDeletion">稍后再看</button>
 </view>

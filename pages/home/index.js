@@ -347,6 +347,7 @@ Page({
     this.setData({ inviteModalOpen: false })
     this.createEvent(action.returnTab)
   },
+  openCreateFromEmpty() { this.createEvent() },
   createEvent(returnTab) {
     this.createEventId = ''
     this.createReturnTab = returnTab || ''
@@ -563,9 +564,14 @@ Page({
     if (this.data.statusSaving || this.data.statusEditMode) return
     this.setData({ statusEditMode: true, statusDraft: this.data.ownStatus || '', statusLength: Array.from(this.data.ownStatus || '').length, statusError: '' })
   },
+  backToStatusPresets() {
+    if (this.data.statusSaving) return
+    this.setData({ statusEditMode: false, statusKeyboardHeight: 0, statusError: '' })
+  },
   onStatusKeyboardChange(event) {
     if (this.data.statusEditorOpen) this.setData({ statusKeyboardHeight: event.detail.height || 0 })
   },
+  onStatusBlur() { this.setData({ statusKeyboardHeight: 0 }) },
   onStatusDraft(event) {
     const value = event.detail.value || ''
     this.setData({ statusDraft: value, statusLength: Array.from(value.trim()).length, statusError: Array.from(value.trim()).length > 8 ? '状态最多 8 个字符' : '' })

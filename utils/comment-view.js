@@ -37,15 +37,21 @@ function commentRows(moment, userId) {
   const byTime = (a, b) => (a.createdAt || 0) - (b.createdAt || 0)
   const rows = []
   roots.sort(byTime).forEach(root => {
-    if (!root.deletedAt) rows.push(makeCommentRow(root, moment, userId, byId))
-    ;(children.get(root.id) || []).sort(byTime).forEach(reply => {
-      rows.push(makeCommentRow(reply, moment, userId, byId, true))
-    })
+    const replies = (children.get(root.id) || []).filter(reply => !reply.deletedAt).sort(byTime)
+    if (!root.deletedAt) {
+      rows.push(makeCommentRow(root, moment, userId, byId))
+      replies.forEach(reply => rows.push(makeCommentRow(reply, moment, userId, byId, true)))
+    } else if (replies.length) {
+      rows.push({ id: root.id, deletedAt: true, isReply: false, displayText: '该评论已删除', previewText: '该评论已删除', avatarLabel: '友' })
+      replies.forEach(reply => rows.push(makeCommentRow(reply, moment, userId, byId, true)))
+    }
     children.delete(root.id)
   })
   children.forEach((replies, rootId) => {
-    rows.push({ id: 'deleted-' + rootId, deletedAt: true, isReply: false, displayText: '评论已删除', previewText: '评论已删除', avatarLabel: '友' })
-    replies.sort(byTime).forEach(reply => rows.push(makeCommentRow(reply, moment, userId, byId, true)))
+    const visibleReplies = replies.filter(reply => !reply.deletedAt).sort(byTime)
+    if (!visibleReplies.length) return
+    rows.push({ id: 'deleted-' + rootId, deletedAt: true, isReply: false, displayText: '该评论已删除', previewText: '该评论已删除', avatarLabel: '友' })
+    visibleReplies.forEach(reply => rows.push(makeCommentRow(reply, moment, userId, byId, true)))
   })
   return rows
 }

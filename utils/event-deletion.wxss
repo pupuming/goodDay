@@ -1,3 +1,4 @@
-.delete-status { position:fixed; z-index:100; top:0; right:0; bottom:0; left:0; display:flex; flex-direction:column; gap:24rpx; align-items:center; justify-content:center; padding:32rpx; background:var(--color-danger-soft); color:var(--color-danger); }
+.delete-status { position:fixed; z-index:100; top:0; right:0; bottom:0; left:0; display:flex; flex-direction:column; gap:24rpx; align-items:center; justify-content:center; padding:36rpx; background:var(--color-danger-soft); color:var(--color-danger); font-size:26rpx; text-align:center; }
 .delete-status.dark-theme { background:var(--color-danger-soft); color:var(--color-danger); }
-.delete-status button { color:var(--color-danger); }
+.delete-status button { width:auto !important; min-width:240rpx; height:80rpx; margin:0; padding:0 36rpx; border:1rpx solid var(--color-danger); border-radius:999rpx; background:var(--color-card); color:var(--color-danger); font-size:25rpx; font-weight:600; line-height:78rpx; }
+.delete-status button::after { border:0; }

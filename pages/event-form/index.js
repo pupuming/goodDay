@@ -9,26 +9,27 @@ const PENDING_INVITE_KEY = 'shiguang-pending-invite-event'
 Page({
   deleteEvent: deletion.request,
   verifyDeletion: deletion.verify,
-  data: { title: '', stops: [], startDate: '', startTime: '00:00', endDate: '', endTime: '23:59', dateError: '', editing: false, saving: false, topInset: 32, themeClass: '', memberCount: 1, choosingPlace: false },
+  dismissPendingDeletion: deletion.dismiss,
+  data: { title: '', stops: [], startDate: '', startTime: '00:00', endDate: '', endTime: '23:59', dateError: '', editing: false, saving: false, topInset: 32, themeClass: '', memberCount: 1, choosingPlace: false, unavailableReason: '' },
   onShow() { if (this.data.deleteStage === 'pending') this.verifyDeletion() },
   retryLoad() {
-    this.setData({ unavailable: false, retryable: false })
+    this.setData({ unavailable: false, retryable: false, unavailableReason: '' })
     this.onLoad(this.options || {})
   },
   onUnload() { deletion.dispose(this) },
   onEditKeyboard(event) { this.setData({ keyboardHeight: event.detail.height || 0 }) },
+  onEditBlur() { this.setData({ keyboardHeight: 0 }) },
   async onLoad(options) {
     this.options = options || {}
-    if (!store.getState() && !await store.refresh()) { this.setData({ unavailable: true, retryable: true }); return }
-    this.eventId = options.id || ''
-    this.setData({ topInset: system.contentTopInset() })
-    this.setData({ themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' })
+    this.eventId = this.options.id || ''
+    this.setData({ topInset: system.contentTopInset(), themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '', editing: Boolean(this.eventId) })
+    if (!store.getState() && !await store.refresh()) { this.setData({ unavailable: true, retryable: true, unavailableReason: '连接失败，这场相聚暂时无法编辑。' }); return }
     const now = new Date()
     const defaultStart = new Date(now.getTime() + 86400000)
     const defaultEnd = new Date(defaultStart.getTime() + 86400000)
     const event = this.eventId ? store.getMemberEvent(this.eventId) : null
     if (this.eventId && event?.creatorId !== store.getState()?.user?.id) {
-      this.setData({ unavailable: true })
+      this.setData({ unavailable: true, retryable: false, unavailableReason: '这场相聚不存在或仅创建者可编辑。' })
       return
     }
     if (event) {
@@ -136,6 +137,9 @@ Page({
       wx.setStorageSync(PENDING_INVITE_KEY, event.id)
       wx.switchTab({ url: '/pages/home/index' })
     }
+  },
+  openInvite() {
+    if (this.eventId) navigation.openPage(navigation.eventUrl('invite', this.eventId))
   },
   goBack() {
     if (!this.data.saving && !this.data.choosingPlace) navigation.back()

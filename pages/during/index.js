@@ -6,7 +6,7 @@ const momentActions = require('../../utils/moment-actions')
 const commentView = require('../../utils/comment-view')
 
 Page({
-  data: { loading: true, event: {}, moments: [], members: [], dayNumber: 1, dateLabel: '', activeStopName: '相聚中', topInset: 32, themeClass: '', actualPhase: 'during', phaseLabel: '见面中' },
+  data: { loading: true, event: {}, moments: [], members: [], dayNumber: 1, dayPillText: '见面中 · 第 1 天', dateLabel: '', activeStopName: '相聚中', topInset: 32, themeClass: '', actualPhase: 'during', phaseLabel: '见面中' },
   onLoad(options) { this.eventId = options.id || store.getActiveEventId() || store.getMemberEvents()[0]?.id; this.setData({ topInset: system.contentTopInset() }) },
   async onPullDownRefresh() {
     try { await this.onShow() } finally { wx.stopPullDownRefresh() }
@@ -23,8 +23,6 @@ Page({
 
     this.eventId = this.eventId || store.getActiveEventId() || store.getMemberEvents()[0]?.id
     this.setData({ themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' })
-    this.getTabBar()?.setSelected(1)
-    this.getTabBar()?.setTheme(this.data.themeClass)
     this.load()
   },
   load() {
@@ -35,9 +33,30 @@ Page({
     const phaseLabel = { before: '期待中', during: '见面中', after: '回味中' }[actualPhase]
     const members = store.getEventMembers(event)
     const dayNumber = Math.max(1, Math.floor((Math.min(Date.now(), event.endAt) - event.startAt) / 86400000) + 1)
+    const countdown = date.countdown(event.startAt)
+    const dayPillText = actualPhase === 'before'
+      ? (countdown.days ? `还有 ${countdown.days} 天` : `还有 ${countdown.hours} 小时`)
+      : actualPhase === 'during'
+        ? `见面中 · 第 ${dayNumber} 天`
+        : '这段相聚已收好'
     const previousImages = new Map(this.data.moments.map(item => [item.id, item.imageIndex]))
-    const moments = (event.moments || []).filter(item => item.phaseAtCreation === actualPhase && !item.deletedAt).sort((a, b) => b.createdAt - a.createdAt).map(item => ({ ...item, images: item.images || [], canEdit: item.authorId === state.user.id, liked: (item.likedBy || []).includes(state.user.id), likeCount: (item.likedBy || []).length, commentCount: commentView.visibleCommentCount(item), commentRows: commentView.commentRows(item, state.user.id), timeLabel: date.businessTime(item.createdAt), imageIndex: previousImages.get(item.id) || 0 }))
-    this.setData({ event: { ...event, moments: [] }, members, dayNumber, moments, actualPhase, phaseLabel })
+    const moments = (event.moments || []).filter(item => item.phaseAtCreation === actualPhase && !item.deletedAt).sort((a, b) => b.createdAt - a.createdAt).map(item => {
+      const commentRows = commentView.commentRows(item, state.user.id)
+      return {
+        ...item,
+        avatarLabel: Array.from(item.authorName || '友')[0],
+        images: item.images || [],
+        canEdit: item.authorId === state.user.id,
+        liked: (item.likedBy || []).includes(state.user.id),
+        likeCount: (item.likedBy || []).length,
+        commentCount: commentView.visibleCommentCount(item),
+        commentRows,
+        previewComments: commentRows.slice(0, 2),
+        timeLabel: date.businessTime(item.createdAt),
+        imageIndex: previousImages.get(item.id) || 0
+      }
+    })
+    this.setData({ event: { ...event, moments: [] }, members, dayNumber, dayPillText, moments, actualPhase, phaseLabel })
     store.showAvatars?.(this, members.map(member => member.id).concat(moments.filter(moment => !moment.authorRemoved).map(moment => moment.authorId)))
     store.loadPhotos(this, moments, () => this.load())
   },
@@ -65,7 +84,7 @@ Page({
     if (!moment?.canEdit) return
     wx.showActionSheet({ itemList: ['编辑这条动态', '删除这条动态'], success: result => {
       if (result.tapIndex === 1) momentActions.confirmDeleteMoment(this.eventId, moment.id, () => this.load())
-      else if (result.tapIndex === 0) wx.showToast({ title: '请进入完整时间线编辑', icon: 'none' })
+      else if (result.tapIndex === 0) navigation.openPage(`${navigation.eventUrl('event', this.eventId)}&editMomentId=${encodeURIComponent(moment.id)}`)
     } })
   },
   openMomentDetail(event) { navigation.openPage(navigation.momentUrl(this.eventId, event.currentTarget.dataset.id)) }

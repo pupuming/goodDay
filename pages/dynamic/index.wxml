@@ -1,4 +1,4 @@
-<view wx:if="{{syncFailed}}" class="retry-sync" bindtap="onShow">同步失败，点此重试</view>
+<view wx:if="{{syncFailed}}" class="retry-sync {{themeClass}}" bindtap="onShow">同步失败，点此重试</view>
 <block wx:else>
 <view class="page-shell dynamic-page {{themeClass}}">
   <view class="dynamic-header" style="padding-top:{{topInset}}px">
@@ -45,9 +45,9 @@
         </block>
       </view>
 
-      <view wx:if="{{item.textPreview}}" class="post-caption">
+      <view wx:if="{{item.textPreview}}" class="post-caption" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="openMomentDetail">
         <text class="caption-text" user-select>{{item.expanded ? item.text : item.textPreview}}</text>
-        <text wx:if="{{item.hasLongText}}" class="caption-more" aria-role="button" data-key="{{item.key}}" bindtap="toggleText">{{item.expanded ? '收起' : '更多'}}</text>
+        <text wx:if="{{item.hasLongText}}" class="caption-more" aria-role="button" data-key="{{item.key}}" catchtap="toggleText">{{item.expanded ? '收起' : '更多'}}</text>
       </view>
       <view wx:if="{{item.timeLabel || item.mood}}" class="post-footer">
         <text>{{item.timeLabel}}</text>
@@ -55,17 +55,16 @@
         <text wx:if="{{item.mood}}">{{item.mood}}</text>
       </view>
       <view class="post-actions">
-        <view class="post-action heart-action" aria-role="button" aria-label="{{item.liked ? '取消点赞' : '点赞'}}" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}} 喜欢</view>
+        <view class="post-action heart-action {{item.liked ? 'liked' : ''}}" aria-role="button" aria-label="{{item.liked ? '取消点赞' : '点赞'}}" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}} {{item.likeCount}}</view>
         <view class="post-action comment-action" aria-role="button" aria-label="回应动态，{{item.commentCount}} 条评论" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="addComment"><text class="comment-action-label">评论</text><text class="comment-action-count">{{item.commentCount}}</text></view>
         <view class="post-action" aria-role="button" aria-label="查看所属事件" data-event-id="{{item.eventId}}" bindtap="openEvent">所属相聚</view>
         <view class="post-action bookmark-action {{item.bookmarked ? 'bookmarked' : ''}}" aria-role="button" aria-label="{{item.bookmarked ? '取消收藏' : '收藏'}}" data-key="{{item.key}}" bindtap="toggleBookmark"><view class="bookmark-icon" aria-hidden="true"></view>{{item.bookmarked ? '已收藏' : '收藏'}}</view>
       </view>
-      <view class="post-comments-preview" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="openMomentDetail">
-        <block wx:if="{{item.commentRows.length}}"><view wx:for="{{item.commentRows}}" wx:for-item="comment" wx:key="id" class="comment-preview-row {{comment.isReply ? 'reply' : ''}}">
+      <view wx:if="{{item.commentRows.length}}" class="post-comments-preview" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="openMomentDetail">
+        <view wx:for="{{item.previewComments}}" wx:for-item="comment" wx:key="id" class="comment-preview-row {{comment.isReply ? 'reply' : ''}}">
           <text class="comment-preview-name">{{comment.authorName || '朋友'}}<text wx:if="{{comment.replyName}}"> 回复 {{comment.replyName}}</text>：</text><text>{{comment.previewText}}</text>
-        </view></block>
-        <text wx:else class="comment-empty-prompt">还没有评论，来聊聊</text>
-        <text class="comment-detail-link">查看动态详情 ›</text>
+        </view>
+        <text wx:if="{{item.commentCount > item.previewComments.length}}" class="comment-detail-link">查看全部 {{item.commentCount}} 条评论 ›</text>
       </view>
     </view>
   </view>

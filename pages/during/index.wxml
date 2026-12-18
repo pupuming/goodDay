@@ -1,11 +1,14 @@
-<view wx:if="{{syncFailed}}" class="retry-sync" bindtap="onShow">同步失败，点此重试</view>
+<view wx:if="{{syncFailed}}" class="page-shell during-page {{themeClass}}" style="padding-top:{{topInset}}px">
+  <view class="route-back-row"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text></view>
+  <view class="retry-sync" bindtap="onShow">同步失败，点此重试</view>
+</view>
 <view wx:elif="{{loading}}" class="entry-loading {{themeClass}}">正在加载相聚…</view>
 <block wx:else>
 <view class="page-shell during-page {{themeClass}}" style="padding-top:{{topInset}}px">
   <view class="route-back-row"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text></view>
   <block wx:if="{{event.id}}">
-  <view class="during-header"><view><text class="eyebrow">{{phaseLabel}}</text><text class="page-heading">{{actualPhase === 'before' ? '一起期待' : actualPhase === 'during' ? '我们见面啦' : '这段相聚已珍藏'}}</text></view><text class="day-pill">{{phaseLabel}} · 第 {{dayNumber}} 天</text></view>
-  <view class="crew-summary"><view class="member-stack"><view wx:for="{{members}}" wx:key="id" class="member-ring"><image wx:if="{{profileAvatars['u' + item.id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.id]}}" mode="aspectFill"/><text wx:else>{{item.initial || item.name[0]}}</text></view></view><text class="crew-names">{{members.length}} 人一起记录</text></view>
+  <view class="during-header"><view class="during-heading-block"><text class="eyebrow">{{phaseLabel}}</text><text class="page-heading">{{actualPhase === 'before' ? '一起期待' : actualPhase === 'during' ? '我们见面啦' : '这段相聚已珍藏'}}</text></view><text class="day-pill">{{dayPillText}}</text></view>
+  <view class="crew-summary"><view class="member-stack"><view wx:for="{{members}}" wx:key="id" class="member-ring"><view class="member-ring-inner"><image wx:if="{{profileAvatars['u' + item.id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.id]}}" mode="aspectFill"/><text wx:else>{{item.initial || item.name[0]}}</text></view></view></view><text class="crew-names">{{members.length}} 人一起记录</text></view>
   <view class="section-title-row"><view><text class="section-title">{{actualPhase === 'before' ? '共同期待' : actualPhase === 'during' ? '共同相册' : '相聚回味'}}</text><text class="section-meta">{{moments.length}} 条记录</text></view><text class="text-link" bindtap="openTimeline">完整时间线　›</text></view>
   <view wx:if="{{moments.length === 0}}" class="during-empty"><text class="empty-title">先享受相聚，再把想留下的记下来</text><text class="empty-copy">照片和一句话，就能成为今天的回忆。</text></view>
   <view class="feed-list">
@@ -13,10 +16,10 @@
       <view class="post-header">
         <view class="post-avatar">
           <image wx:if="{{!item.authorRemoved && profileAvatars['u' + item.authorId]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.authorId]}}" mode="aspectFill" />
-          <text wx:else>{{item.authorName[0]}}</text>
+          <text wx:else>{{item.avatarLabel}}</text>
         </view>
         <view class="post-author"><text class="author-name">{{item.authorName}}</text><text class="post-meta">{{item.locationName || ''}}</text></view>
-        <view class="post-menu" wx:if="{{item.canEdit}}" data-id="{{item.id}}" bindtap="manageMoment">···</view><text class="time" wx:if="{{!item.canEdit}}">{{item.timeLabel}}</text>
+        <view class="post-right"><text class="time">{{item.timeLabel}}</text><view class="post-menu" wx:if="{{item.canEdit}}" data-id="{{item.id}}" bindtap="manageMoment">···</view></view>
       </view>
       <view wx:if="{{item.images.length}}" class="post-gallery">
         <image wx:if="{{item.images.length === 1}}" class="post-photo" src="{{item.images[0]}}" mode="aspectFill" bindtap="previewImage" data-current="{{item.images[0]}}" data-moment="{{item.id}}" />
@@ -27,20 +30,18 @@
           <view class="carousel-dots" aria-hidden="{{true}}"><view wx:for="{{item.images}}" wx:for-item="photo" wx:for-index="photoIndex" wx:key="*this" class="carousel-dot {{item.imageIndex === photoIndex ? 'current' : ''}}"></view></view>
         </block>
       </view>
-      <view wx:if="{{item.text}}" class="post-caption"><text class="caption-text">{{item.text}}</text></view>
-      <view class="post-actions"><text class="heart-action {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}}　{{item.likeCount}}</text><text class="comment-action" data-id="{{item.id}}" bindtap="openMomentDetail">评论 {{item.commentCount}}</text><text class="mood-tag" wx:if="{{item.mood}}">{{item.mood}}</text></view>
-      <view class="post-comments-preview" data-id="{{item.id}}" bindtap="openMomentDetail">
-        <block wx:if="{{item.commentRows.length}}"><view wx:for="{{item.commentRows}}" wx:for-item="comment" wx:key="id" class="comment-preview-row {{comment.isReply ? 'reply' : ''}}">
+      <view wx:if="{{item.text}}" class="post-caption" data-id="{{item.id}}" bindtap="openMomentDetail"><text class="caption-text">{{item.text}}</text></view>
+      <view class="post-actions"><text class="heart-action {{item.liked ? 'liked' : ''}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}} {{item.likeCount}}</text><text class="comment-action" data-id="{{item.id}}" bindtap="openMomentDetail">评论 {{item.commentCount}}</text><text class="mood-tag" wx:if="{{item.mood}}">{{item.mood}}</text></view>
+      <view wx:if="{{item.commentRows.length}}" class="post-comments-preview" data-id="{{item.id}}" bindtap="openMomentDetail">
+        <view wx:for="{{item.previewComments}}" wx:for-item="comment" wx:key="id" class="comment-preview-row {{comment.isReply ? 'reply' : ''}}">
           <text class="comment-preview-name">{{comment.authorName || '朋友'}}<text wx:if="{{comment.replyName}}"> 回复 {{comment.replyName}}</text>：</text><text>{{comment.previewText}}</text>
-        </view></block>
-        <text wx:else class="comment-empty-prompt">还没有评论，来聊聊</text>
-        <text class="comment-detail-link">查看动态详情 ›</text>
+        </view>
+        <text wx:if="{{item.commentCount > item.previewComments.length}}" class="comment-detail-link">查看全部 {{item.commentCount}} 条评论 ›</text>
       </view>
     </view>
   </view>
   </block>
   <view wx:else class="during-empty">这场相聚已无法查看。</view>
-  <view class="tabbar-spacer"></view>
 </view>
 
 </block>

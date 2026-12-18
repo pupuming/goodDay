@@ -1,6 +1,26 @@
-.invite-page{min-height:100vh;padding-top:28rpx;background:var(--color-page);color:var(--color-text)}.invite-header{display:flex;align-items:center;gap:20rpx;margin-bottom:30rpx}.back{display:flex;width:62rpx;height:62rpx;align-items:center;justify-content:center;border-radius:50%;background:var(--color-surface);color:var(--color-brand);font-size:42rpx}.page-heading{display:block;font-family:"Songti SC",serif;font-size:38rpx}.subtitle{display:block;margin-top:6rpx;color:var(--color-secondary);font-size:20rpx}.invite-card{padding:32rpx;border:1rpx solid var(--color-border);border-radius:28rpx;background:var(--color-card);text-align:center}.invite-caption{color:var(--color-secondary);font-size:22rpx}.qr-placeholder{display:flex;width:300rpx;height:300rpx;align-items:center;justify-content:center;margin:24rpx auto;border:12rpx solid var(--color-inverse);outline:1rpx solid var(--color-border);box-shadow:0 8rpx 28rpx rgba(0,0,0,.08);background: var(--color-inverse); }.qr-placeholder image{width:100%;height:100%}.member-count{display:block;margin:14rpx 0;color:var(--color-brand);font-size:28rpx;font-weight:700}.member-list{display:flex;flex-direction:column;gap:12rpx;margin:24rpx 0;text-align:left}.member-line{display:flex;align-items:center;gap:12rpx;padding:10rpx 14rpx;border-radius:16rpx;background:var(--color-page);font-size:21rpx}.member-avatar{display:flex;width:48rpx;height:48rpx;align-items:center;justify-content:center;border-radius:50%;background:var(--color-surface);color:var(--color-brand)}.creator-tag{margin-left:auto;color:var(--color-brand);font-size:18rpx}.secondary-button,.primary-button,.home-button{height:82rpx;margin-top:14rpx;border-radius:18rpx;font-size:22rpx;line-height:82rpx}.secondary-button{background:var(--color-surface);color:var(--color-brand)}.primary-button,.home-button{background:var(--color-text);color:var(--color-card)}.primary-button[disabled]{background:var(--color-surface);color:var(--color-disabled)}.home-button{width:100%;margin-top:24rpx}
+.invite-page { min-height: 100vh; padding-top: 24rpx; padding-bottom: calc(64rpx + env(safe-area-inset-bottom)); background: var(--color-page); color: var(--color-text); }
+.invite-header { display: flex; align-items: center; gap: 20rpx; margin-bottom: 30rpx; }
+.page-heading { display: block; font-family: "Songti SC", "Noto Serif CJK SC", serif; font-size: 38rpx; font-weight: 650; }
+.subtitle { display: block; margin-top: 6rpx; color: var(--color-secondary); font-size: 21rpx; }
+.invite-card { padding: 34rpx 30rpx; border: 1rpx solid var(--color-border); border-radius: 28rpx; background: var(--color-card); text-align: center; box-shadow: 0 8rpx 28rpx rgba(0,0,0,.04); }
+.invite-caption { display: block; color: var(--color-secondary); font-size: 22rpx; line-height: 1.5; }
+.qr-placeholder { display: flex; width: 300rpx; height: 300rpx; align-items: center; justify-content: center; margin: 24rpx auto; border: 1rpx solid var(--color-border); border-radius: 22rpx; background: var(--color-surface); }
+.member-count { display: block; margin: 6rpx 0 18rpx; color: var(--color-brand); font-size: 28rpx; font-weight: 700; }
+.member-list { display: flex; flex-direction: column; gap: 12rpx; margin: 22rpx 0; text-align: left; }
+.member-line { display: flex; align-items: center; gap: 14rpx; padding: 14rpx 18rpx; border-radius: 18rpx; background: var(--color-surface); font-size: 24rpx; }
+.member-avatar { display: flex; width: 52rpx; height: 52rpx; flex: none; align-items: center; justify-content: center; overflow: hidden; border-radius: 50%; background: var(--color-card); color: var(--color-text); font-weight: 600; }
+.creator-tag { margin-left: auto; padding: 4rpx 12rpx; border-radius: 999rpx; background: var(--color-brand-soft); color: var(--color-brand); font-size: 19rpx; }
+.member-remove { margin-left: auto; padding: 8rpx 6rpx; color: var(--color-danger); font-size: 22rpx; }
+.invite-qr { display: flex; flex-direction: column; align-items: center; gap: 10rpx; margin: 24rpx auto; color: var(--color-secondary); font-size: 20rpx; }
+.invite-qr image { width: 300rpx; height: 300rpx; padding: 14rpx; border: 1rpx solid var(--color-divider); border-radius: 22rpx; background: #FFFFFF; box-shadow: 0 8rpx 24rpx rgba(0,0,0,.05); }
+.secondary-button, .primary-button { width: 100%; height: 84rpx; margin-top: 16rpx; border: 0; border-radius: 22rpx; font-size: 26rpx; font-weight: 600; line-height: 84rpx; }
+.secondary-button::after, .primary-button::after { border: 0; }
+.secondary-button { background: var(--color-surface); color: var(--color-text); }
+.primary-button { background: var(--color-brand); color: var(--color-inverse); box-shadow: 0 10rpx 26rpx rgba(216,59,104,.18); }
+.primary-button[disabled], .secondary-button[disabled] { background: var(--color-surface); color: var(--color-disabled); box-shadow: none; }
 
-.member-remove { margin-left: auto; padding: 7rpx 4rpx; color: var(--color-danger); font-size: 22rpx; }
-.invite-qr { display:flex; flex-direction:column; align-items:center; gap:8rpx; margin:22rpx auto; color:var(--color-secondary); font-size:19rpx; }.invite-qr image { width:300rpx; height:300rpx; padding:12rpx; border-radius:20rpx; background:#fff; }
-.companion-picker { margin-top: 20rpx; padding: 12rpx 16rpx; border-radius: 14rpx; background: var(--color-surface); text-align: left; }
-.companion-picker-list { max-height: 240rpx; }
+.dark-theme { background: var(--color-page); color: var(--color-text); }
+.dark-theme .invite-card { border-color: var(--color-border); background: var(--color-card); box-shadow: none; }
+.dark-theme .member-line, .dark-theme .secondary-button, .dark-theme .qr-placeholder { background: var(--color-surface); color: var(--color-text); }
+.dark-theme .member-avatar { background: var(--color-card); color: var(--color-text); }
+.dark-theme .subtitle, .dark-theme .invite-caption, .dark-theme .invite-qr { color: var(--color-secondary); }

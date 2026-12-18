@@ -1,11 +1,11 @@
-<view class="page-shell invite-page" style="padding-top:{{topInset}}px">
-  <view class="invite-header"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text><view><text class="page-heading">邀请搭子</text><text class="subtitle">{{event.title}}</text></view></view>
+<view class="page-shell invite-page {{themeClass}}" style="padding-top:{{topInset}}px">
+  <view class="invite-header"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text><view><text class="page-heading">{{fromCard ? '加入相聚' : canManage ? '邀请与成员' : '相聚成员'}}</text><text class="subtitle">{{event.title}}</text></view></view>
   <text wx:if="{{loading}}" class="subtitle">{{fromCard ? '正在用微信身份打开这段记忆…' : '正在加载…'}}</text>
   <view wx:elif="{{syncFailed}}" class="invite-card"><text class="invite-caption">连接失败，请检查网络后重试</text><button class="primary-button" bindtap="onShow">重新加载</button></view>
   <view wx:elif="{{fromCard}}" class="invite-card">
     <text class="invite-caption">{{joinError}}</text>
     <button wx:if="{{retryable}}" class="primary-button" bindtap="acceptInvite">重试</button>
-    <button wx:else class="secondary-button" bindtap="goBack">返回</button>
+    <button wx:else class="secondary-button" bindtap="goBack">返回首页</button>
   </view>
   <view wx:elif="{{event.id}}" class="invite-card">
     <text class="member-count">{{memberCount}} / 8 人</text>
@@ -22,6 +22,7 @@
     <text class="invite-caption">{{invitationEnded ? '相聚已结束，无法邀请新成员' : full ? '人数已满' : canManage ? '邀请码最长有效 24 小时' : '由创建者邀请新成员'}}</text>
     <block wx:if="{{canInvite}}">
       <view wx:if="{{qrSrc}}" class="invite-qr" bindtap="previewInviteQRCode"><image src="{{qrSrc}}" mode="aspectFit"/><text>微信扫一扫加入相聚</text></view>
+      <view wx:elif="{{qrLoading}}" class="qr-placeholder"><text class="invite-caption">正在生成邀请码…</text></view>
       <text wx:elif="{{qrError}}" class="invite-caption">{{qrError}}</text>
       <button wx:if="{{shareFailed}}" class="primary-button" bindtap="retryInvite">重新生成邀请</button>
       <button wx:else class="primary-button" disabled="{{!shareCode}}" open-type="share">微信邀请好友</button>

@@ -8,7 +8,7 @@ const privacy = require('../../utils/privacy')
 
 Page({
   data: { themeClass: '', darkMode: false, notificationEnabled: false, topInset: 32, user: {}, avatarSrc: '', editor: '', saving: false, keyboard: 0,
-    canChoose: false, draft: '', nameLength: 0, nameError: '', cropReady: false, accountStatus: '正在连接', accountNumber: '' },
+    canChoose: false, draft: '', nameLength: 0, nameError: '', cropReady: false, accountStatus: '正在连接', accountNumber: '', accountFailed: false },
   onLoad() { this.setData({ topInset: system.contentTopInset(), canChoose: wx.canIUse('button.open-type.chooseAvatar') }) },
   onShow() {
     if (!this.data.editor) this.refreshAccount()
@@ -27,10 +27,10 @@ Page({
       }
       const user = store.getState().user
       if (user.id !== id) throw new Error('请重试')
-      this.setData({ user, accountStatus: '已登录', accountNumber: id.slice(0, 12) })
+      this.setData({ user, accountStatus: '已登录', accountNumber: id.slice(0, 12), accountFailed: false })
       store.showAvatar(this)
     } catch (error) {
-      this.setData({ user: {}, avatarSrc: '', accountStatus: '连接失败，点此重试', accountNumber: '' })
+      this.setData({ user: {}, avatarSrc: '', accountStatus: '连接失败，点此重试', accountNumber: '', accountFailed: true })
     } finally { this.refreshing = false }
   },
   openEditor(event) {
@@ -106,6 +106,16 @@ Page({
     this.changeName({ detail })
     return this.saveEditor()
   },
+  confirmRestoreAvatar() {
+    if (this.data.saving) return
+    wx.showModal({
+      title: '恢复默认头像？',
+      content: '当前自定义头像将被移除。',
+      confirmText: '恢复默认',
+      confirmColor: this.data.darkMode ? '#FF6672' : '#ED4956',
+      success: result => { if (result.confirm) this.saveEditor() }
+    })
+  },
   async saveEditor() {
     const { editor, saving, nameError, draft } = this.data
     if (saving || !editor || (editor === 'name' && nameError) || (editor === 'crop' && !this.crop)) return
@@ -131,6 +141,7 @@ Page({
     }
     getApp().globalData.theme = theme
     this.setData({ darkMode, themeClass: darkMode ? 'dark-theme' : '' })
+    wx.setNavigationBarColor?.({ frontColor: darkMode ? '#ffffff' : '#000000', backgroundColor: darkMode ? '#111111' : '#FAFAFA' })
     this.getTabBar()?.setTheme(darkMode ? 'dark-theme' : '')
     wx.showToast({ title: darkMode ? '已切换深色模式' : '已切换浅色模式', icon: 'none' })
   },

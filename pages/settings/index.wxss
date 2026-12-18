@@ -1,23 +1,27 @@
-.settings-page { min-height: 100vh; background: var(--color-page); color: var(--color-text); }
-.settings-brand { display: flex; align-items: center; gap: 18rpx; margin: 12rpx 0 34rpx; }
+.settings-page { min-height: 100vh; padding-bottom: calc(64rpx + env(safe-area-inset-bottom)); background: var(--color-page); color: var(--color-text); }
+.settings-brand { display: flex; align-items: center; gap: 18rpx; margin: 12rpx 0 32rpx; }
 .back-link { color: var(--color-text); font-size: 46rpx; line-height: 1; }
 .wordmark { font-family: Georgia,"Songti SC",serif; font-size: 42rpx; font-weight: 700; }
-.settings-caption { display: block; margin-top: 8rpx; color: var(--color-secondary); font-size: 20rpx; }
-.settings-group { margin-top: 24rpx; border-top: 1rpx solid var(--color-divider); }
-.settings-row { display: flex; align-items: center; justify-content: space-between; min-height: 124rpx; border-bottom: 1rpx solid var(--color-divider); }
+.settings-caption { display: block; margin-top: 8rpx; color: var(--color-secondary); font-size: 21rpx; }
+.settings-group { margin-top: 24rpx; padding: 0 26rpx; border: 1rpx solid var(--color-divider); border-radius: 26rpx; background: var(--color-card); box-shadow: 0 6rpx 24rpx rgba(0,0,0,.035); }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; min-height: 112rpx; padding: 18rpx 0; border-bottom: 1rpx solid var(--color-divider); box-sizing: border-box; }
+.settings-row:last-child { border-bottom: 0; }
 .settings-title,.settings-detail { display: block; }
 .settings-title { font-size: 26rpx; font-weight: 600; }
-.settings-detail { margin-top: 5rpx; color: var(--color-secondary); font-size: 21rpx; }
-.settings-arrow { color: var(--color-secondary); font-size: 32rpx; }
-.settings-footnote { display: block; margin-top: 34rpx; color: var(--color-muted); font-family: "Songti SC",serif; font-size: 20rpx; text-align: center; }
+.settings-title.account-error { color: var(--color-danger); }
+.settings-detail { margin-top: 6rpx; color: var(--color-secondary); font-size: 21rpx; line-height: 1.45; }
+.settings-arrow { flex: none; color: var(--color-muted); font-size: 28rpx; }
+.settings-footnote { display: block; margin-top: 38rpx; color: var(--color-muted); font-family: "Songti SC",serif; font-size: 21rpx; text-align: center; }
 .dark-theme { background: var(--color-page); color: var(--color-text); }
 .dark-theme .settings-profile,.dark-theme .settings-group,.dark-theme .settings-row { border-color: var(--color-border); }
+.dark-theme .settings-group { background: var(--color-card); box-shadow: none; }
 .dark-theme .settings-caption,.dark-theme .settings-detail,.dark-theme .settings-arrow,.dark-theme .settings-footnote,.dark-theme .back-link { color: var(--color-secondary); }
 
 .settings-profile {
   display: flex; flex-direction: column; align-items: center; gap: 14rpx;
-  padding: 44rpx 0 28rpx; border: solid var(--color-border); border-width: 1rpx 0;
+  padding: 40rpx 24rpx 32rpx; border: 1rpx solid var(--color-divider); border-radius: 28rpx; background: var(--color-card); box-shadow: 0 6rpx 24rpx rgba(0,0,0,.035);
 }
+.dark-theme .settings-profile { background: var(--color-card); box-shadow: none; }
 .edit-photo { position: relative; }
 .edit-photo .user-portrait { width: 164rpx; height: 164rpx; }
 .camera-badge {
@@ -34,15 +38,16 @@
   max-width: 100%; padding: 0 48rpx; font-size: 35rpx; font-weight: 600;
   box-sizing: border-box; text-align: center; word-break: break-all;
 }
-.pencil-icon { position: absolute; right: 6rpx; width: 24rpx; height: 7rpx; border: 3rpx solid var(--color-border); border-radius: 3rpx; transform: rotate(-45deg); }
-.pencil-icon::before { content: ""; position: absolute; top: -3rpx; left: -12rpx; border: 6rpx solid transparent; border-right: 6rpx solid var(--color-border); }
-.editor-overlay { position: fixed; z-index: 10; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; }
-.editor-backdrop { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.4); }
+.pencil-icon { position: absolute; right: 6rpx; width: 24rpx; height: 7rpx; border: 3rpx solid var(--color-secondary); border-radius: 3rpx; transform: rotate(-45deg); }
+.pencil-icon::before { content: ""; position: absolute; top: -3rpx; left: -12rpx; border: 6rpx solid transparent; border-right: 6rpx solid var(--color-secondary); }
+.editor-overlay { position: fixed; z-index: 10; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; box-sizing: border-box; }
+.editor-backdrop { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.42); }
 .profile-editor {
   position: relative; overflow-y: auto; width: 100%; max-height: 100%; box-sizing: border-box;
-  padding: 20rpx 36rpx calc(44rpx + env(safe-area-inset-bottom)); text-align: center;
-  background: var(--color-card); border-radius: 44rpx 44rpx 0 0;
+  padding: 24rpx 36rpx calc(44rpx + env(safe-area-inset-bottom)); text-align: center;
+  background: var(--color-card); border-radius: 36rpx 36rpx 0 0; box-shadow: 0 -12rpx 40rpx rgba(0,0,0,.12);
 }
+.editor-overlay.keyboard-open .profile-editor { padding-bottom: 24rpx; }
 .profile-editor button { margin: 0; background: transparent; border: none; padding: 0; font-size: 28rpx; font-weight: 400; color: inherit; }
 .profile-editor button::after { border: 0; }
 .editor-head, .name-tips { display: flex; align-items: center; justify-content: space-between; }
@@ -51,6 +56,7 @@
 .editor-head .save { color: var(--color-brand); font-weight: 600; }
 .profile-editor button[disabled] { opacity: .45; }
 .profile-editor .choice { width: 100%; border-top: 1rpx solid var(--color-divider); border-radius: 0; font-size: 30rpx; line-height: 106rpx; }
+.profile-editor .choice-danger { color: var(--color-danger); }
 .name-input { background: var(--color-surface); border-radius: 20rpx; padding: 20rpx; height: 60rpx; font-size: 36rpx; color: var(--color-text); }
 .name-tips, .crop-tip { color: var(--color-secondary); font-size: 24rpx; margin-top: 18rpx; }
 .editor-error { display: block; margin-top: 18rpx; font-size: 25rpx; color: var(--color-danger); }

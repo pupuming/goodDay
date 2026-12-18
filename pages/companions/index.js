@@ -25,7 +25,9 @@ Page({
   load() {
     const events = store.getMemberEvents()
     const companions = store.getCompanions().map(item => ({
-      ...item, eventCount: events.filter(event => event.memberIds.includes(item.id)).length
+      ...item,
+      avatarLabel: Array.from(item.name || '友')[0],
+      eventCount: events.filter(event => event.memberIds.includes(item.id)).length
     }))
     this.setData({ companions })
     store.showAvatars?.(this, companions.map(companion => companion.id))
@@ -35,10 +37,10 @@ Page({
     const current = this.data.companions.find(item => item.id === id)
     if (id && !current) return
     wx.showModal({
-      title: current ? '编辑搭子' : '添加搭子备注',
+      title: current ? '设置搭子备注' : '添加搭子备注',
       content: current?.name || '',
       editable: true,
-      placeholderText: '输入搭子昵称',
+      placeholderText: '输入备注名',
       confirmText: '保存',
       success: async result => {
         if (!result.confirm) return

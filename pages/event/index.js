@@ -24,6 +24,7 @@ function formatMomentTime(timestamp) {
 Page({
   deleteEvent: deletion.request,
   verifyDeletion: deletion.verify,
+  dismissPendingDeletion: deletion.dismiss,
   retryInvite: invitation.retry,
   onShareAppMessage(event) {
     if (!this.data.shareExpiresAt || this.data.shareExpiresAt <= Date.now()) {
@@ -38,6 +39,7 @@ Page({
   onLoad(options) {
     this.eventId = options.id || ''
     this.pendingCommentId = this.eventId && options.commentId
+    this.pendingEditMomentId = options.editMomentId || ''
     this.setData({ topInset: system.contentTopInset() })
   },
   onEventCoverError: galleryError,
@@ -106,10 +108,32 @@ Page({
     if (!event) return
     const userId = store.getState().user.id
     const previousImages = new Map(this.data.filteredMoments.map(item => [item.id, item.imageIndex]))
-    const moments = (event.moments || []).filter(item => item.phaseAtCreation === this.data.selectedPhase && !item.deletedAt).sort((a, b) => b.createdAt - a.createdAt).map(item => ({ ...item, canEdit: item.authorId === userId, liked: (item.likedBy || []).includes(userId), likeCount: (item.likedBy || []).length, commentCount: commentView.visibleCommentCount(item), commentRows: commentView.commentRows(item, userId), timeLabel: formatMomentTime(item.createdAt), images: item.images || [], imageIndex: previousImages.get(item.id) || 0 }))
+    const moments = (event.moments || []).filter(item => item.phaseAtCreation === this.data.selectedPhase && !item.deletedAt).sort((a, b) => b.createdAt - a.createdAt).map(item => {
+      const commentRows = commentView.commentRows(item, userId)
+      return {
+        ...item,
+        avatarLabel: Array.from(item.authorName || '友')[0],
+        canEdit: item.authorId === userId,
+        liked: (item.likedBy || []).includes(userId),
+        likeCount: (item.likedBy || []).length,
+        commentCount: commentView.visibleCommentCount(item),
+        commentRows,
+        previewComments: commentRows.slice(0, 2),
+        timeLabel: formatMomentTime(item.createdAt),
+        images: item.images || [],
+        imageIndex: previousImages.get(item.id) || 0
+      }
+    })
     this.setData({ event: { ...event, moments: [] }, filteredMoments: moments })
     store.showAvatars?.(this, moments.filter(moment => !moment.authorRemoved).map(moment => moment.authorId))
     store.loadPhotos(this, moments, () => this.refreshMoments())
+    if (this.pendingEditMomentId) {
+      const target = moments.find(item => item.id === this.pendingEditMomentId && item.canEdit)
+      if (target && !target.imagesPending && !target.imageLoadFailed) {
+        this.pendingEditMomentId = ''
+        this.startEditMoment(target)
+      }
+    }
   },
   stopTimer() { if (this.timer) clearInterval(this.timer) },
   selectPhase(event) {
@@ -121,7 +145,10 @@ Page({
     this.setData({ phaseCaption: meta.caption, recordAction: meta.action, composerPlaceholder: meta.placeholder })
   },
   onDraftInput(event) { this.setData({ draftText: event.detail.value }) },
-  selectMood(event) { this.setData({ selectedMood: event.currentTarget.dataset.mood }) },
+  selectMood(event) {
+    const mood = event.currentTarget.dataset.mood
+    this.setData({ selectedMood: this.data.selectedMood === mood ? '' : mood })
+  },
   loadStopOptions(event = this.data.event) {
     const stops = event.stops || []
     const options = [{ id: '', name: '不关联地点' }, ...stops]
@@ -140,6 +167,16 @@ Page({
     this.setData({ composerOpen: true, editingMomentId: '', draftText: '', draftImages: [], selectedMood: '', selectedStopId: '' })
     this.loadStopOptions()
   },
+  startEditMoment(moment) {
+    if (moment.imagesPending || moment.imageLoadFailed) return wx.showToast({ title: '请等照片加载完成后再编辑', icon: 'none' })
+    this.momentRequestId = momentActions.newRequestId()
+    this.historicalStop = moment.stopId ? { id: moment.stopId, name: moment.locationName || '原地点' } : null
+    this.setData({
+      composerOpen: true, editingMomentId: moment.id, draftText: moment.text || '', draftImages: moment.images || [],
+      selectedMood: moment.mood || '', selectedStopId: moment.stopId || ''
+    }, () => wx.pageScrollTo({ selector: '#timeline-composer', duration: 200 }))
+    this.loadStopOptions()
+  },
   manageMoment(event) {
     const moment = this.data.filteredMoments.find(item => item.id === event.currentTarget.dataset.id)
     if (!moment?.canEdit) return
@@ -147,14 +184,7 @@ Page({
       itemList: ['编辑这条动态', '删除这条动态'],
       success: async result => {
         if (result.tapIndex === 0) {
-          if (moment.imagesPending || moment.imageLoadFailed) return wx.showToast({ title: '请等照片加载完成后再编辑', icon: 'none' })
-          this.momentRequestId = momentActions.newRequestId()
-          this.historicalStop = moment.stopId ? { id: moment.stopId, name: moment.locationName || '原地点' } : null
-          this.setData({
-            composerOpen: true, editingMomentId: moment.id, draftText: moment.text || '', draftImages: moment.images || [],
-            selectedMood: moment.mood || '', selectedStopId: moment.stopId || ''
-          }, () => wx.pageScrollTo({ selector: '#timeline-composer', duration: 200 }))
-          this.loadStopOptions()
+          this.startEditMoment(moment)
         } else if (result.tapIndex === 1) {
           momentActions.confirmDeleteMoment(this.eventId, moment.id, () => this.refreshMoments())
         }

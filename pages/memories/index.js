@@ -9,7 +9,15 @@ const MAP_PADDING = [54, 64, 58, 54]
 
 Page({
   retryInvite: invitation.retry,
-  onShareAppMessage: invitation.share,
+  onShareAppMessage(event) {
+    if (event?.from === 'menu' || !this.data.canInvite) return { title: '拾光', path: '/pages/home/index' }
+    if (!this.data.shareExpiresAt || this.data.shareExpiresAt <= Date.now()) {
+      wx.showToast({ title: '邀请码已过期，正在更新', icon: 'none' })
+      invitation.prepare(this, this.data.selectedEventId)
+      return { title: '拾光', path: '/pages/home/index' }
+    }
+    return invitation.share.call(this, event)
+  },
   data: {
     events: [],
     selectedEventId: '',
@@ -38,19 +46,18 @@ Page({
     try { await this.onShow() } finally { wx.stopPullDownRefresh() }
   },
   async onShow() {
-    const synced = await store.refresh()
-    const stack = getCurrentPages()
-    if (stack[stack.length - 1] !== this) return
-    this.setData({ syncFailed: !synced })
-    if (!synced) {
-      if (this.stopTimer) this.stopTimer()
-      return
-    }
-
     const themeClass = store.getSettings().theme === 'dark' ? 'dark-theme' : ''
     const tabBar = this.getTabBar()
     tabBar?.setSelected(2)
     tabBar?.setTheme(themeClass)
+    const synced = await store.refresh()
+    const stack = getCurrentPages()
+    if (stack[stack.length - 1] !== this) return
+    this.setData({ syncFailed: !synced, themeClass })
+    if (!synced) {
+      if (this.stopTimer) this.stopTimer()
+      return
+    }
 
     const state = store.getState()
     const events = memoryMap.buildMemoryEvents(store.getEvents(), state?.user?.id)
@@ -102,7 +109,7 @@ Page({
   },
 
   selectCard(event) {
-    this.selectEvent(event.currentTarget.dataset.id, true)
+    this.selectEvent(event.currentTarget.dataset.id, false)
   },
 
   selectMapEvent(event) {
@@ -121,7 +128,6 @@ Page({
 
     if (!points.length) {
       this.setData({ center: memoryMap.DEFAULT_CENTER, scale: DEFAULT_SCALE })
-      this.mapContext.moveToLocation(memoryMap.DEFAULT_CENTER)
       return
     }
     // Give co-located markers a useful neighborhood-scale viewport.

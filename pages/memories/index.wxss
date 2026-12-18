@@ -34,11 +34,12 @@
 }
 .memory-map-frame {
   position: relative;
-  height: 620rpx;
+  height: 580rpx;
   overflow: hidden;
   border: 1rpx solid var(--color-border);
   border-radius: 30rpx;
   background: var(--color-surface);
+  box-shadow: 0 12rpx 34rpx rgba(0,0,0,.05);
 }
 .memory-map { display: block; width: 100%; height: 100%; }
 .map-overview-control, .map-empty-note, .map-zoom {
@@ -80,11 +81,12 @@
   display: flex;
   flex-direction: column;
   gap: 8rpx;
-  padding: 19rpx 23rpx 20rpx;
+  padding: 22rpx 26rpx 24rpx;
   overflow: hidden;
   border: 1rpx solid var(--color-border);
-  border-radius: 22rpx;
+  border-radius: 26rpx;
   background: var(--color-card);
+  box-shadow: 0 6rpx 22rpx rgba(0,0,0,.035);
 }
 .memory-event-card.is-selected { border-color: var(--color-brand); background: var(--color-brand-subtle); }
 .memory-event-card.event-pending.is-selected { border-color: var(--color-brand); background: var(--color-brand-subtle); }
@@ -130,12 +132,13 @@
 .dark-theme .memory-section-meta, .dark-theme .map-selection-note, .dark-theme .event-card-date,
 .dark-theme .event-card-hint, .dark-theme .event-card-route.route-empty, .dark-theme .reflection-author { color: var(--color-secondary); }
 .dark-theme .memory-map-frame { border-color: var(--color-border); }
-.dark-theme .memory-event-card, .dark-theme .memory-empty { border-color: var(--color-border); background: var(--color-card); }
+.dark-theme .memory-event-card, .dark-theme .memory-empty { border-color: var(--color-border); background: var(--color-card); box-shadow: none; }
 .dark-theme .memory-event-card.is-selected { border-color: var(--color-brand); background: var(--color-brand-subtle); }
 .dark-theme .memory-event-card.event-pending.is-selected { border-color: var(--color-brand); background: var(--color-brand-subtle); }
-.dark-theme .event-card-route, .dark-theme .memory-empty { color: var(--color-secondary); }
+.dark-theme .event-card-route { color: var(--color-text); }
+.dark-theme .memory-empty { color: var(--color-secondary); }
 .dark-theme .reflection-card { border-color: var(--color-border); background: var(--color-card); }
-.dark-theme .reflection-text { color: var(--color-secondary); }
+.dark-theme .reflection-text { color: var(--color-text); }
 .dark-theme .memory-text-button { color: var(--color-brand); }
 .dark-theme .memory-photo { background: var(--color-surface); }
 

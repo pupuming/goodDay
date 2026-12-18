@@ -22,10 +22,11 @@ function formatTime(timestamp) {
 }
 
 function summarizeText(text) {
-  const normalized = (text || '').trim().replace(/\s+/g, ' ')
-  const characters = Array.from(normalized)
-  const hasLongText = characters.length > 32
-  return { hasLongText, textPreview: hasLongText ? `${characters.slice(0, 32).join('')}…` : normalized }
+  const trimmed = (text || '').trim()
+  const singleLine = trimmed.replace(/\s+/g, ' ')
+  const characters = Array.from(singleLine)
+  const hasLongText = characters.length > 36 || trimmed.split('\n').length > 3
+  return { hasLongText, textPreview: hasLongText ? `${characters.slice(0, 36).join('')}…` : trimmed }
 }
 
 Page({
@@ -65,7 +66,7 @@ Page({
     const dark = store.getSettings().theme === 'dark'
     this.setData({ themeClass: dark ? 'dark-theme' : '' })
     wx.setNavigationBarColor({
-      frontColor: dark ? '#F5F5F5' : '#171717',
+      frontColor: dark ? '#ffffff' : '#000000',
       backgroundColor: dark ? '#111111' : '#FAFAFA'
     })
     this.load()
@@ -79,7 +80,7 @@ Page({
       this.handleAddAction(action)
     }
   },
-  syncTabBarCover() { this.getTabBar()?.setCovered(Boolean(this.data.composerOpen || this.data.commentsVisible)) },
+  syncTabBarCover() { this.getTabBar()?.setCovered(Boolean(this.data.composerOpen)) },
   load() {
     const state = store.getState() || { user: {}, companions: [] }
     const events = store.getMemberEvents(state.user.id)
@@ -99,16 +100,19 @@ Page({
         const key = `${event.id}:${moment.id}`
         const previous = displayState.get(key)
         const images = moment.images || []
+        const commentRows = commentView.commentRows(moment, state.user.id)
         return {
           ...moment,
           key,
           eventId: event.id,
           groupName: event.title,
-          avatarLabel: Array.from(moment.authorName || '搭子').pop(),
+          avatarLabel: Array.from(moment.authorName || '搭子')[0],
           images,
           liked: (moment.likedBy || []).includes(state.user.id),
+          likeCount: (moment.likedBy || []).length,
           commentCount: commentView.visibleCommentCount(moment),
           commentRows: commentView.commentRows(moment, state.user.id),
+          previewComments: commentRows.slice(0, 2),
           timeLabel: formatTime(moment.createdAt),
           ...summarizeText(moment.text),
           imageIndex: Math.min(previous?.imageIndex || 0, Math.max(0, images.length - 1)),
@@ -182,7 +186,10 @@ Page({
   },
   onComposerBlur() { this.setData({ composerKeyboardHeight: 0 }) },
   onDraftInput(event) { this.setData({ draftText: event.detail.value }) },
-  selectMood(event) { this.setData({ selectedMood: event.currentTarget.dataset.mood }) },
+  selectMood(event) {
+    const mood = event.currentTarget.dataset.mood
+    this.setData({ selectedMood: this.data.selectedMood === mood ? '' : mood })
+  },
   choosePhotos() {
     const count = 9 - this.data.draftImages.length
     if (count < 1 || this.data.submitting) return
@@ -297,7 +304,7 @@ Page({
     this.setData({
       composerOpen: true, targetEventId: moment.eventId, editingMomentId: moment.id,
       draftText: moment.text || '', draftImages: moment.images || [], selectedMood: moment.mood || '',
-      selectedStopId: moment.stopId || '', historicalStop: moment.stopId ? { id: moment.stopId, name: moment.locationName || '原地点' } : null, selectedStopId: '', historicalStop: null
+      selectedStopId: moment.stopId || '', historicalStop: moment.stopId ? { id: moment.stopId, name: moment.locationName || '原地点' } : null
     })
     this.load()
     this.syncTabBarCover()

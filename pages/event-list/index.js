@@ -22,10 +22,10 @@ Page({
     this.setData({ themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' })
     this.load()
     this.setData({ loaded: true })
-    this.getTabBar()?.setTheme(this.data.themeClass)
   },
   load() {
     const now = Date.now()
+    const phaseRank = { during: 0, before: 1, after: 2 }
     const events = store.getMemberEvents().map(event => {
       const phase = date.phaseFor(event, now)
       return {
@@ -36,7 +36,10 @@ Page({
         phase,
         phaseLabel: ({ before: '期待中', during: '进行中', after: '已完成' })[phase]
       }
-    }).sort((left, right) => left.startAt - right.startAt)
+    }).sort((left, right) => {
+      if (phaseRank[left.phase] !== phaseRank[right.phase]) return phaseRank[left.phase] - phaseRank[right.phase]
+      return left.phase === 'after' ? right.endAt - left.endAt : left.startAt - right.startAt
+    })
     this.setData({ events })
     this.filterEvents()
     events.forEach(event => store.showEventCover?.(this, event, image => {
@@ -63,6 +66,7 @@ Page({
     const visibleEvents = filter === 'all' ? events : events.filter(event => event.phase === filter)
     this.setData({ visibleEvents })
   },
+  createEvent() { navigation.openPage('/pages/event-form/index') },
   openEvent(event) { navigation.openPage(navigation.eventUrl('event', event.currentTarget.dataset.id)) },
   goBack() { navigation.back() }
 })

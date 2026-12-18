@@ -21,16 +21,16 @@ Page({
     if (getCurrentPages().slice(-1)[0] !== this) return
     if (!synced) return this.setData({ loading: false, syncFailed: true })
     this.setData({ syncFailed: false, loading: false, themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' })
-    this.getTabBar()?.setSelected(1)
-    this.getTabBar()?.setTheme(this.data.themeClass)
-    this.getTabBar()?.setCovered(true)
     this.loadMoment()
     if (this.focusComments && !this.didFocusComments) {
       this.didFocusComments = true
-      wx.nextTick(() => wx.pageScrollTo({ selector: '#comments-section', duration: 220 }))
+      wx.nextTick(() => {
+        wx.pageScrollTo({ selector: '#comments-section', duration: 220 })
+        if (this.data.moment.id) this.setData({ commentFocus: true })
+      })
     }
   },
-  onUnload() { this.getTabBar()?.setCovered(false) },
+  onUnload() {},
   loadMoment() {
     const event = store.getMemberEvent(this.eventId)
     const source = event?.moments?.find(item => item.id === this.momentId && !item.deletedAt)
@@ -52,12 +52,13 @@ Page({
     this.setData({ commentDraft, canSend: Boolean(commentDraft.trim()) })
   },
   onKeyboardHeightChange(event) { this.setData({ keyboardHeight: event.detail.height || 0 }) },
+  onCommentBlur() { this.setData({ keyboardHeight: 0, commentFocus: false }) },
   chooseCommentTarget(event) {
     if (this.data.commentBusy) return
     const id = event.currentTarget.dataset.id
     const mode = event.currentTarget.dataset.mode
     const comment = this.data.comments.find(item => item.id === id)
-    if (!comment || comment.deletedAt || (mode === 'edit' && !comment.mine)) return
+    if (!comment || comment.deletedAt || (mode === 'edit' && !comment.mine) || (mode === 'reply' && comment.mine)) return
     this.commentRequestId = ''
     this.setData({ commentTarget: id, commentMode: mode, targetLabel: comment.authorName, commentDraft: mode === 'edit' ? comment.text : '', canSend: mode === 'edit', commentFocus: true })
   },
@@ -81,19 +82,20 @@ Page({
     } finally { this.setData({ commentBusy: false }) }
   },
   async likeComment(event) {
-    if (this.data.commentBusy) return
+    if (this.likingComment) return
     const comment = this.data.comments.find(item => item.id === event.currentTarget.dataset.id)
     if (!comment || comment.deletedAt) return
-    this.setData({ commentBusy: true })
+    this.likingComment = true
     try {
       if (await store.setCommentLike(this.eventId, this.momentId, comment.id, !comment.liked)) this.loadMoment()
-    } finally { this.setData({ commentBusy: false }) }
+    } finally { this.likingComment = false }
   },
   deleteComment(event) {
     const id = event.currentTarget.dataset.id
     const comment = this.data.comments.find(item => item.id === id)
     if (!comment?.mine || comment.deletedAt || this.data.commentBusy) return
-    wx.showModal({ title: '删除这条评论？', confirmText: '删除', confirmColor: '#ED4956', success: async result => {
+    const confirmColor = this.data.themeClass ? '#FF6672' : '#ED4956'
+    wx.showModal({ title: '删除这条评论？', confirmText: '删除', confirmColor, success: async result => {
       if (!result.confirm || this.data.commentBusy) return
       this.setData({ commentBusy: true })
       try {
