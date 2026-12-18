@@ -211,7 +211,7 @@
   </view>
 </view>
 
-<heart-rain id="heart-rain" class="heart-shower-layer" />
+<heart-rain id="heart-rain" class="heart-shower-layer" bind:done="onHeartRainDone" />
 
 <view wx:if="{{statusEditorOpen}}" class="status-editor-backdrop {{themeClass}}" style="padding-bottom: {{statusKeyboardHeight}}px" catchtap="closeStatusEditor">
   <view class="status-editor-sheet {{themeClass}} {{statusEditMode ? 'is-editing' : 'is-preset-list'}}" catchtap="noop">

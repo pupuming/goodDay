@@ -15,7 +15,7 @@
   position: absolute;
   inset: 0;
   background: radial-gradient(circle at 76% 20%, rgba(242,156,183,.16) 0%, rgba(216,59,104,.04) 42%, rgba(255,255,255,0) 74%);
-  animation: veil-breathe 4.6s ease-in-out both;
+  animation: veil-breathe 10s ease-in-out both;
 }
 
 .rain-particle {

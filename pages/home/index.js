@@ -215,6 +215,8 @@ Page({
     this.stopTimer()
     this.stopAnticipationMotion()
     this.stopAvatarRituals()
+    clearTimeout(this.bottleRevealTimer)
+    this.rainPlaying = false
   },
   onUnload() { this.onHide() },
   applyTheme() {
@@ -417,6 +419,14 @@ Page({
       }
     } else if (action === 'remove' && getCurrentPages().slice(-1)[0] === this) this.load()
   },
+  resolveMemberDisplayName(memberId, fallbackName = '') {
+    const members = this.data.memberAvatars?.length
+      ? this.data.memberAvatars
+      : (this.data.event?.id ? store.getEventMembers(this.data.event) : [])
+    const matched = (memberId && members.find(item => item.id === memberId))
+      || (!memberId && members.find(item => !item.isSelf))
+    return matched?.name || fallbackName || '搭子'
+  },
   syncHomeAI(eventId, day) {
     if (!eventId) return
     const token = `${eventId}:${day}`
@@ -425,8 +435,13 @@ Page({
     ai.preloadPatEchoes(eventId)
     ai.checkInboxNote({ eventId, day }).then(res => {
       if (!res.ok || this.data.event?.id !== eventId) return
+      const rawInbox = res.data?.inboxNote || null
+      const inboxNote = rawInbox ? {
+        ...rawInbox,
+        fromName: this.resolveMemberDisplayName(rawInbox.fromUserId, rawInbox.fromName)
+      } : null
       this.setData({
-        inboxNote: res.data?.inboxNote || null,
+        inboxNote,
         inboxChemistryReady: Boolean(res.data?.chemistryAvailable)
       })
     })
@@ -460,9 +475,12 @@ Page({
       this.closeMoodNoteCard()
       return
     }
+    const partner = res.data.primaryPartner
+      ? { ...res.data.primaryPartner, name: this.resolveMemberDisplayName(res.data.primaryPartner.id, res.data.primaryPartner.name) }
+      : null
     this.setData({
       moodNoteLoading: false,
-      moodNote: res.data,
+      moodNote: { ...res.data, primaryPartner: partner },
       inboxChemistryReady: Boolean(res.data.chemistryAvailable || this.data.inboxChemistryReady)
     })
   },
@@ -601,7 +619,7 @@ Page({
       return
     }
     const partnerId = note.primaryPartner?.id || res.data?.toUserId || ''
-    const partnerName = res.data?.toName || note.primaryPartner?.name || '搭子'
+    const partnerName = this.resolveMemberDisplayName(partnerId, note.primaryPartner?.name || res.data?.toName || '搭子')
     const sentText = note.text
     this.setData({ moodNoteSending: false, moodNoteSent: true })
     this.closeMoodNoteCard()
@@ -988,37 +1006,51 @@ Page({
   onJarTap() {
     this.startAnticipationMotion()
     const current = Number(this.data.displayAnticipation) || 0
-    if (current >= 100) {
+    const eventId = this.data.event?.id || ''
+    this.pouredEventIds = this.pouredEventIds || new Set()
+    if (current >= 100 && !this.rainPlaying && !this.pouredEventIds.has(eventId)) {
       this.pourHearts()
     } else {
       this.getJarComponent()?.shake(5.2)
     }
   },
   pourHearts() {
-    const now = Date.now()
-    if (this.lastPourAt && now - this.lastPourAt < 1400) return
-    this.lastPourAt = now
+    const eventId = this.data.event?.id || ''
+    this.pouredEventIds = this.pouredEventIds || new Set()
+    if (this.rainPlaying || (eventId && this.pouredEventIds.has(eventId))) return
+    this.rainPlaying = true
+    if (eventId) this.pouredEventIds.add(eventId)
     clearTimeout(this.pourPoseTimer)
     clearTimeout(this.showerTimer)
     clearTimeout(this.bottleRevealTimer)
     this.getJarComponent()?.shake(7.2)
     const rainComp = this.getRainComponent()
     if (rainComp) {
-      rainComp.start({ originX: 565, originY: 255 })
+      rainComp.start({ originX: 565, originY: 255, durationMs: 10000 })
     } else {
       const showerHearts = buildHeartShower(this.data.memberAvatars, 24)
       this.setData({ showerHearts })
-      this.showerTimer = setTimeout(() => this.setData({ showerHearts: [] }), 4600)
+      this.showerTimer = setTimeout(() => this.setData({ showerHearts: [] }), 10000)
     }
     this.setData({ jarPouring: true })
     this.pourPoseTimer = setTimeout(() => {
       this.setData({ jarPouring: false })
     }, 640)
     this.bottleRevealTimer = setTimeout(() => {
-      if (getCurrentPages().slice(-1)[0] === this && this.data.event?.id) {
-        this.revealBottleCard(false)
-      }
-    }, 2400)
+      this.finishHeartRain(eventId)
+    }, 10300)
+  },
+  onHeartRainDone() {
+    this.finishHeartRain(this.data.event?.id || '')
+  },
+  finishHeartRain(eventId) {
+    clearTimeout(this.bottleRevealTimer)
+    if (!this.rainPlaying) return
+    this.rainPlaying = false
+    if (getCurrentPages().slice(-1)[0] === this && eventId && this.data.event?.id === eventId &&
+        !this.data.bottleCardOpen && !this.data.bottleAlbumOpen && !this.data.moodNoteOpen) {
+      this.revealBottleCard(false)
+    }
   },
   startAnticipationMotion() {
     if (this.motionListening || this.motionStarting || !this.data.hasEvent) return

@@ -152,12 +152,24 @@ function createHandler(deps = {}) {
 
   async function loadMemberProfiles(event, uid) {
     const ids = Array.isArray(event?.memberIds) ? event.memberIds : []
+    const links = uid ? await safeQuery('companion_links', { ownerId: uid }, 50) : []
+    const remarkMap = new Map()
+    for (const link of links) {
+      if (link?.peerId && link?.nickname) {
+        const clean = String(link.nickname).trim()
+        if (clean && clean !== fallbackLabel(link.peerId)) {
+          remarkMap.set(link.peerId, clean)
+        }
+      }
+    }
     const profiles = await Promise.all(ids.map(async id => {
       const user = await safeRead('users', id)
+      const nickname = String(user?.displayName || user?.name || '').trim()
+      const remark = id === uid ? '' : (remarkMap.get(id) || '')
       return {
         id,
         isSelf: id === uid,
-        name: user?.name || fallbackLabel(id),
+        name: remark || nickname || fallbackLabel(id),
         dailyMood: user?.dailyMood || '',
         dailyMoodDate: user?.dailyMoodDate || '',
         dailyMoodShared: user?.dailyMoodShared !== false,
@@ -297,9 +309,11 @@ function createHandler(deps = {}) {
     const self = profiles.find(p => p.isSelf)
     const sharedToday = profiles.filter(p => p.dailyMood && p.dailyMoodDate === day && (p.isSelf ? p.dailyMoodShared : p.dailyMoodShared))
     const chemistryAvailable = Boolean(self?.dailyMood && self.dailyMoodDate === day && self.dailyMoodShared && sharedToday.length >= 2)
+    const senderProfile = inbox?.fromUserId ? profiles.find(p => p.id === inbox.fromUserId) : null
     return {
       inboxNote: inbox?.text ? {
-        fromName: inbox.fromName || '搭子',
+        fromUserId: inbox.fromUserId || '',
+        fromName: senderProfile?.name || inbox.fromName || '搭子',
         mood: inbox.mood || '',
         noteCode: inbox.noteCode || '',
         text: inbox.text,

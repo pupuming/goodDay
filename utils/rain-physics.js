@@ -1,6 +1,6 @@
-// Aerodynamic romantic heart-petal rain physics engine (normalized 750 x 1480 rpx viewport)
+// Aerodynamic romantic heart-petal rain physics engine (normalized 750 x 1860 rpx tall full-screen viewport)
 const W = 750
-const H = 1480
+const H = 1860
 const TONES = 5
 
 function seeded(n) {
@@ -8,17 +8,21 @@ function seeded(n) {
   return x - Math.floor(x)
 }
 
-function createRainWorld({ originX = 565, originY = 250, burstCount = 12, petalCount = 26, moteCount = 14, seed = 1 } = {}) {
+function createRainWorld({ originX = 565, originY = 250, burstCount = 12, petalCount = 26, moteCount = 14, durationTicks = 0, seed = 1 } = {}) {
   const particles = []
   let idx = 0
+  const extended = durationTicks > 200
+  const maxDelay = extended ? Math.max(120, Math.round(durationTicks * 0.56)) : 44
+  const baseLife = extended ? 168 : 96
+  const lifeSpread = extended ? 52 : 28
 
   // Phase 1: Fountain burst erupting organically from the crystal bottle mouth
   for (let i = 0; i < burstCount; i += 1) {
     const r1 = seeded(seed * 17 + i * 3 + 1)
     const r2 = seeded(seed * 23 + i * 5 + 2)
     const r3 = seeded(seed * 31 + i * 7 + 3)
-    const spreadAngle = (-142 + (i / Math.max(1, burstCount - 1)) * 104 + (r1 - 0.5) * 14) * (Math.PI / 180)
-    const launchSpeed = 16 + r2 * 13
+    const spreadAngle = (-148 + (i / Math.max(1, burstCount - 1)) * 116 + (r1 - 0.5) * 16) * (Math.PI / 180)
+    const launchSpeed = 17 + r2 * 14
     const depth = i % 3 === 0 ? 2 : 1
     const size = depth === 2 ? Math.round(44 + r3 * 12) : Math.round(28 + r3 * 11)
     particles.push({
@@ -27,67 +31,69 @@ function createRainWorld({ originX = 565, originY = 250, burstCount = 12, petalC
       phase: 'burst',
       depth,
       tone: i % TONES,
-      x: originX + (r1 - 0.5) * 28,
-      y: originY + (r2 - 0.5) * 16,
+      x: originX + (r1 - 0.5) * 34,
+      y: originY + (r2 - 0.5) * 18,
       vx: Math.cos(spreadAngle) * launchSpeed,
       vy: Math.sin(spreadAngle) * launchSpeed - 3,
       size,
       gravity: depth === 2 ? 0.56 : 0.44,
-      termVy: depth === 2 ? 10.6 : 7.8,
-      drag: 0.962,
-      flutterAmp: 0.48 + r1 * 0.42,
-      flutterFreq: 0.08 + r2 * 0.05,
+      termVy: depth === 2 ? 12.2 : 9.0,
+      drag: 0.964,
+      flutterAmp: 0.52 + r1 * 0.44,
+      flutterFreq: 0.075 + r2 * 0.048,
       flutterPhase: r3 * Math.PI * 2,
       flipPhase: r1 * Math.PI * 2,
       flipSpeed: 0.055 + r2 * 0.045,
       angle: 0,
       scaleX: 1,
-      baseOpacity: depth === 2 ? 0.78 : 0.94,
+      baseOpacity: depth === 2 ? 0.80 : 0.94,
       opacity: 0,
-      delay: Math.floor(i * 1.1),
+      delay: Math.floor(i * (extended ? 1.8 : 1.1)),
       age: 0,
-      maxAge: 92 + Math.floor(r3 * 22)
+      maxAge: (extended ? 176 : 92) + Math.floor(r3 * (extended ? 44 : 22))
     })
   }
 
-  // Phase 2: Atmospheric 3-depth falling-leaf heart petals across the sky
+  // Phase 2: Atmospheric 3-depth falling-leaf heart petals sweeping across full screen to bottom
   for (let i = 0; i < petalCount; i += 1) {
     const r1 = seeded(seed * 41 + i * 11 + 4)
     const r2 = seeded(seed * 47 + i * 13 + 5)
     const r3 = seeded(seed * 53 + i * 17 + 6)
-    const depth = i < 9 ? 0 : i < 21 ? 1 : 2
+    const farLimit = Math.round(petalCount * 0.375)
+    const midLimit = Math.round(petalCount * 0.84)
+    const depth = i < farLimit ? 0 : i < midLimit ? 1 : 2
     const size = depth === 0 ? Math.round(18 + r1 * 8) : depth === 1 ? Math.round(28 + r1 * 11) : Math.round(46 + r1 * 12)
-    const termVy = depth === 0 ? (4.6 + r2 * 1.6) : depth === 1 ? (7.4 + r2 * 2.2) : (10.8 + r2 * 2.4)
+    const termVy = depth === 0 ? (5.8 + r2 * 1.6) : depth === 1 ? (8.8 + r2 * 2.2) : (12.2 + r2 * 2.6)
     particles.push({
       id: `rp-${seed}-${idx++}`,
       kind: 'heart',
       phase: 'rain',
       depth,
       tone: (i + Math.floor(r3 * 3)) % TONES,
-      x: 34 + r1 * (W - 68),
-      y: -36 - r2 * 110,
-      vx: (r3 - 0.5) * 2.4,
-      vy: termVy * 0.55,
+      x: 18 + r1 * (W - 36),
+      y: -36 - r2 * 120,
+      vx: (r3 - 0.5) * 2.6,
+      vy: termVy * 0.58,
       size,
-      gravity: depth === 0 ? 0.22 : depth === 1 ? 0.34 : 0.46,
+      gravity: depth === 0 ? 0.24 : depth === 1 ? 0.36 : 0.48,
       termVy,
       drag: 0.978,
-      flutterAmp: depth === 0 ? 0.32 : depth === 1 ? 0.62 : 0.45,
-      flutterFreq: 0.065 + r2 * 0.055,
+      flutterAmp: depth === 0 ? 0.36 : depth === 1 ? 0.66 : 0.48,
+      flutterFreq: 0.062 + r2 * 0.052,
       flutterPhase: r3 * Math.PI * 2,
       flipPhase: r1 * Math.PI * 2,
       flipSpeed: 0.045 + r2 * 0.048,
       angle: 0,
       scaleX: 1,
-      baseOpacity: depth === 0 ? (0.42 + r3 * 0.16) : depth === 1 ? (0.82 + r3 * 0.14) : (0.58 + r3 * 0.16),
+      baseOpacity: depth === 0 ? (0.44 + r3 * 0.16) : depth === 1 ? (0.84 + r3 * 0.14) : (0.60 + r3 * 0.16),
       opacity: 0,
-      delay: Math.floor(4 + r2 * 44),
+      delay: Math.floor(4 + r2 * maxDelay),
       age: 0,
-      maxAge: 96 + Math.floor(r1 * 28)
+      maxAge: baseLife + Math.floor(r1 * lifeSpread)
     })
   }
 
-  // Phase 3: Shimmering rose-champagne fairy dust motes drifting lazily on the breeze
+  // Phase 3: Shimmering rose-champagne fairy dust motes drifting across the entire screen
   for (let i = 0; i < moteCount; i += 1) {
     const r1 = seeded(seed * 61 + i * 19 + 7)
     const r2 = seeded(seed * 67 + i * 23 + 8)
@@ -98,15 +104,15 @@ function createRainWorld({ originX = 565, originY = 250, burstCount = 12, petalC
       phase: 'rain',
       depth: 0,
       tone: i % 2,
-      x: 40 + r1 * (W - 80),
-      y: 80 + r2 * (H * 0.58),
-      vx: (r3 - 0.5) * 1.4,
-      vy: 1.4 + r1 * 2.0,
+      x: 24 + r1 * (W - 48),
+      y: 60 + r2 * (H * 0.72),
+      vx: (r3 - 0.5) * 1.5,
+      vy: 1.6 + r1 * 2.2,
       size: Math.round(8 + r2 * 8),
       gravity: 0.06,
-      termVy: 2.8 + r1 * 1.4,
+      termVy: 3.2 + r1 * 1.6,
       drag: 0.985,
-      flutterAmp: 0.24,
+      flutterAmp: 0.26,
       flutterFreq: 0.05 + r2 * 0.04,
       flutterPhase: r3 * Math.PI * 2,
       flipPhase: r1 * Math.PI * 2,
@@ -115,9 +121,9 @@ function createRainWorld({ originX = 565, originY = 250, burstCount = 12, petalC
       scaleX: 1,
       baseOpacity: 0.65 + r2 * 0.3,
       opacity: 0,
-      delay: Math.floor(r1 * 30),
+      delay: Math.floor(r1 * (extended ? Math.round(maxDelay * 0.85) : 30)),
       age: 0,
-      maxAge: 88 + Math.floor(r3 * 26)
+      maxAge: (extended ? 160 : 88) + Math.floor(r3 * (extended ? 44 : 26))
     })
   }
 
@@ -150,7 +156,7 @@ function stepRain(world) {
       continue
     }
     p.age += 1
-    if (p.age > p.maxAge || p.y > H + 80) {
+    if (p.age > p.maxAge || p.y > H + 120) {
       p.opacity = 0
       continue
     }
@@ -180,10 +186,10 @@ function stepRain(world) {
     // 3D shimmer tumble as petal turns in the breeze
     p.scaleX = p.kind === 'mote' ? 1 : (0.52 + 0.48 * Math.abs(Math.cos(p.flipPhase)))
 
-    // Smooth cinematic fade-in & bottom/end-of-life dissolve
+    // Smooth cinematic fade-in & lower-screen / end-of-life dissolve
     const fadeIn = Math.min(1, p.age / 7)
-    const fadeOutTime = Math.max(0, Math.min(1, (p.maxAge - p.age) / 16))
-    const fadeOutY = p.y > H * 0.78 ? Math.max(0, 1 - (p.y - H * 0.78) / (H * 0.24)) : 1
+    const fadeOutTime = Math.max(0, Math.min(1, (p.maxAge - p.age) / 18))
+    const fadeOutY = p.y > H * 0.90 ? Math.max(0, 1 - (p.y - H * 0.90) / (H * 0.14)) : 1
     const twinkle = p.kind === 'mote' ? (0.45 + 0.55 * Math.abs(Math.sin(p.flipPhase))) : 1
     p.opacity = Number((p.baseOpacity * fadeIn * fadeOutTime * fadeOutY * twinkle).toFixed(2))
   }

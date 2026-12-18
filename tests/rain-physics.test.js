@@ -42,3 +42,17 @@ test('空气动力学心心雨：三层景深终端速度分层，陀螺仪风�
   for (let i = 0; i < 200 && running; i += 1) running = rain.stepRain(worldRight)
   assert.equal(running, false, '心心雨应在生命周期结束时自然收束停止')
 })
+
+test('空气动力学心心雨：10秒扩展模式可自然飘落至屏幕下方区域并持续约10秒', () => {
+  const world = rain.createRainWorld({ originX: 565, originY: 255, burstCount: 16, petalCount: 44, moteCount: 20, durationTicks: 384, seed: 19 })
+  let maxVisibleY = 0
+  for (let i = 0; i < 360; i += 1) {
+    rain.stepRain(world)
+    for (const p of world.particles) {
+      if (p.kind === 'heart' && p.opacity > 0.2 && p.y > maxVisibleY) {
+        maxVisibleY = p.y
+      }
+    }
+  }
+  assert.ok(maxVisibleY > 1550, `10秒心心雨应飘落到屏幕下方区域，实际最大可见 y=${maxVisibleY}`)
+})

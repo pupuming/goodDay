@@ -1,0 +1,15 @@
+{
+  "version": "1.0.36",
+  "appId": "wx3010a5fbe5e2a213",
+  "uploadedAt": "2026-12-19T01:54:17+08:00",
+  "packageBytes": 1260597,
+  "description": "寄送对象优先展示备注与昵称，100%满瓶点击触发单次10秒全屏落底心心雨",
+  "experienceVersion": true,
+  "cloudFunctions": [
+    {
+      "name": "shiguangAI",
+      "environment": "nonline-d5gidzvdec12faa19",
+      "deployed": true
+    }
+  ]
+}
