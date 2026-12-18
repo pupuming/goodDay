@@ -1,23 +1,26 @@
-const W = 192
-const H = 248
-const CX = 96
-const TOP_Y = 56
-const BOT_Y = 224
-const BODY_RX = 64
-const NECK_RX = 24
-const DEFAULT_COLORS = ['#D83B68', '#E34A75', '#F77737', '#FCAF45', '#833AB4', '#5B6CFF']
+// 2D rigid-body physics engine for the crystal wishing bottle (coordinate space: 160 x 198 rpx)
+const W = 160
+const H = 198
+const CX = 80
+const TOP_Y = 58
+const BOT_Y = 188
+const BODY_RX = 56
+const NECK_RX = 18
+const WALL_PAD = 4
+// Curated editorial Rose Quartz / Champagne / Soft Iris palette (zero green per 色彩规范.md)
+const DEFAULT_COLORS = ['#D83B68', '#E5648A', '#F29CB7', '#F4B896', '#8E97FA']
 
 function maxHalfWidthAt(y) {
-  if (y < 74) return NECK_RX
-  if (y < 96) {
-    const t = (y - 74) / 22
+  if (y < 68) return NECK_RX
+  if (y < 92) {
+    const t = (y - 68) / 24
     return NECK_RX + (BODY_RX - NECK_RX) * (t * t * (3 - 2 * t))
   }
-  if (y > BOT_Y - 34) {
-    const dy = y - (BOT_Y - 34)
-    const r = 34
+  if (y > BOT_Y - 32) {
+    const dy = y - (BOT_Y - 32)
+    const r = 32
     const inset = r - Math.sqrt(Math.max(0, r * r - dy * dy))
-    return Math.max(18, BODY_RX - inset * 0.9)
+    return Math.max(18, BODY_RX - inset * 0.88)
   }
   return BODY_RX
 }
@@ -25,23 +28,26 @@ function maxHalfWidthAt(y) {
 function targetHeartCount(percent) {
   const p = Math.max(0, Math.min(100, Number(percent) || 0))
   if (p <= 0) return 0
-  return Math.max(1, Math.min(28, Math.round(p / 3.6)))
+  return Math.max(1, Math.min(18, Math.round(p / 5.6)))
 }
 
 function createHeart(index, color, fromNeck = false, seed = 0) {
   const pseudo = Math.sin((index + 1) * 12.9898 + seed * 78.233) * 43758.5453
   const frac = pseudo - Math.floor(pseudo)
   const frac2 = Math.abs(Math.sin((index + 3) * 4.17 + seed))
-  const r = 11.5 + frac * 3.2
+  const r = 11.2 + frac * 2.4
+  const tone = (index + seed) % DEFAULT_COLORS.length
   return {
-    x: CX + (frac - 0.5) * (fromNeck ? 18 : 68),
-    y: fromNeck ? TOP_Y + 4 : (BOT_Y - 24 - frac2 * 56),
-    vx: (frac - 0.5) * (fromNeck ? 3.2 : 1.2),
-    vy: fromNeck ? 2.8 : 0,
+    id: `h-${seed}-${index}`,
+    x: CX + (frac - 0.5) * (fromNeck ? 14 : 58),
+    y: fromNeck ? TOP_Y + r + 2 : (BOT_Y - r - 8 - frac2 * 44),
+    vx: (frac - 0.5) * (fromNeck ? 2.4 : 0.9),
+    vy: fromNeck ? 2.2 : 0,
     r,
-    angle: (frac - 0.5) * 0.7,
-    va: (frac2 - 0.5) * 0.08,
-    color: color || DEFAULT_COLORS[index % DEFAULT_COLORS.length]
+    angle: (frac - 0.5) * 0.55,
+    va: (frac2 - 0.5) * 0.06,
+    tone,
+    color: color || DEFAULT_COLORS[tone]
   }
 }
 
@@ -53,12 +59,12 @@ function createWorld(percent = 0, colors = DEFAULT_COLORS) {
     topY: TOP_Y,
     botY: BOT_Y,
     gx: 0,
-    gy: 0.52,
+    gy: 0.48,
     hearts: [],
     seed: 1
   }
   syncCount(world, percent, colors, false)
-  for (let i = 0; i < 16; i += 1) step(world)
+  for (let i = 0; i < 24; i += 1) step(world)
   return world
 }
 
@@ -78,10 +84,11 @@ function syncCount(world, percent, colors = DEFAULT_COLORS, fromNeck = false) {
 
 function dropHeart(world, color) {
   world.seed += 1
-  if (world.hearts.length >= 28) {
+  if (world.hearts.length >= 18) {
     world.hearts.shift()
   }
-  world.hearts.push(createHeart(world.hearts.length, color || DEFAULT_COLORS[world.seed % DEFAULT_COLORS.length], true, world.seed))
+  const tone = world.seed % DEFAULT_COLORS.length
+  world.hearts.push(createHeart(world.hearts.length, color || DEFAULT_COLORS[tone], true, world.seed))
 }
 
 function setGravityFromTilt(world, gammaDeg = 0, betaDeg = 0) {
@@ -89,29 +96,38 @@ function setGravityFromTilt(world, gammaDeg = 0, betaDeg = 0) {
   const clampedY = Math.max(-60, Math.min(75, Number(betaDeg) || 0))
   const radX = (clampedX * Math.PI) / 180
   const radY = (clampedY * Math.PI) / 180
-  world.gx = Math.sin(radX) * 0.54
-  world.gy = Math.cos(radX) * Math.cos(radY) * 0.54 - Math.sin(radY) * 0.42
+  world.gx = Math.sin(radX) * 0.52
+  world.gy = Math.cos(radX) * Math.cos(radY) * 0.52 - Math.sin(radY) * 0.42
 }
 
-function shake(world, strength = 9) {
+function shake(world, strength = 8) {
   world.hearts.forEach((h, i) => {
-    const dir = (i % 2 === 0 ? 1 : -1) * (0.45 + ((i * 7) % 10) / 12)
-    h.vx += dir * strength * 0.9
-    h.vy -= (0.45 + ((i * 5) % 9) / 11) * strength
-    h.va += dir * 0.24
+    const dir = (i % 2 === 0 ? 1 : -1) * (0.42 + ((i * 7) % 10) / 12)
+    h.vx += dir * strength * 0.82
+    h.vy -= (0.42 + ((i * 5) % 9) / 11) * strength
+    h.va += dir * 0.22
   })
+}
+
+function kineticEnergy(world) {
+  let sum = 0
+  for (let i = 0; i < world.hearts.length; i += 1) {
+    const h = world.hearts[i]
+    sum += h.vx * h.vx + h.vy * h.vy + h.va * h.va * 4
+  }
+  return sum
 }
 
 function step(world) {
   const { hearts, gx, gy } = world
   for (let i = 0; i < hearts.length; i += 1) {
     const h = hearts[i]
-    h.vx = (h.vx + gx) * 0.985
-    h.vy = (h.vy + gy) * 0.985
+    h.vx = (h.vx + gx) * 0.98
+    h.vy = (h.vy + gy) * 0.98
     h.x += h.vx
     h.y += h.vy
     h.angle += h.va
-    h.va *= 0.96
+    h.va *= 0.94
   }
 
   for (let iter = 0; iter < 4; iter += 1) {
@@ -122,7 +138,7 @@ function step(world) {
         const dx = b.x - a.x
         const dy = b.y - a.y
         const dist = Math.hypot(dx, dy) || 0.001
-        const minD = (a.r + b.r) * 0.92
+        const minD = (a.r + b.r) * 0.95
         if (dist < minD) {
           const overlap = (minD - dist) * 0.5
           const nx = dx / dist
@@ -135,12 +151,12 @@ function step(world) {
           const rvy = b.vy - a.vy
           const vn = rvx * nx + rvy * ny
           if (vn < 0) {
-            const imp = -vn * 0.62
+            const imp = -vn * 0.58
             a.vx -= imp * nx
             a.vy -= imp * ny
             b.vx += imp * nx
             b.vy += imp * ny
-            const torque = (nx * rvy - ny * rvx) * 0.004
+            const torque = (nx * rvy - ny * rvx) * 0.0038
             a.va += torque
             b.va -= torque
           }
@@ -148,27 +164,27 @@ function step(world) {
       }
       if (a.y + a.r > BOT_Y) {
         a.y = BOT_Y - a.r
-        if (a.vy > 0) a.vy *= -0.34
-        a.vx *= 0.92
-        a.va = a.vx * 0.035
+        if (a.vy > 0) a.vy *= -0.32
+        a.vx *= 0.9
+        a.va = a.vx * 0.032
       }
       if (a.y - a.r < TOP_Y) {
         a.y = TOP_Y + a.r
-        if (a.vy < 0) a.vy *= -0.35
+        if (a.vy < 0) a.vy *= -0.32
       }
-      const hw = Math.max(4, maxHalfWidthAt(a.y) - a.r)
+      const hw = Math.max(4, maxHalfWidthAt(a.y) - WALL_PAD - a.r)
       if (a.x > CX + hw) {
         a.x = CX + hw
-        if (a.vx > 0) a.vx *= -0.4
+        if (a.vx > 0) a.vx *= -0.38
       } else if (a.x < CX - hw) {
         a.x = CX - hw
-        if (a.vx < 0) a.vx *= -0.4
+        if (a.vx < 0) a.vx *= -0.38
       }
     }
   }
 }
 
 module.exports = {
-  W, H, CX, TOP_Y, BOT_Y, BODY_RX, NECK_RX, DEFAULT_COLORS,
-  maxHalfWidthAt, targetHeartCount, createWorld, syncCount, dropHeart, setGravityFromTilt, shake, step
+  W, H, CX, TOP_Y, BOT_Y, BODY_RX, NECK_RX, WALL_PAD, DEFAULT_COLORS,
+  maxHalfWidthAt, targetHeartCount, createWorld, syncCount, dropHeart, setGravityFromTilt, shake, kineticEnergy, step
 }

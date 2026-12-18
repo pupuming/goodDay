@@ -9,19 +9,19 @@ const { DEFAULT_CROP, systemCover, coverStyle, coverRevision } = require('../../
 const privacy = require('../../utils/privacy')
 const { renderEmoji, firstGrapheme } = require('../../utils/emoji')
 
-const SHOWER_COLORS = ['#D83B68', '#E34A75', '#F77737', '#FCAF45', '#833AB4', '#5B6CFF']
+const SHOWER_COLORS = ['#D83B68', '#E5648A', '#F29CB7', '#F4B896', '#8E97FA']
 function buildHeartShower(members, count = 28) {
-  const palette = (members || []).map(m => m.memberColor).filter(Boolean).concat(SHOWER_COLORS)
   const batch = Date.now()
   return Array.from({ length: count }, (_, index) => ({
     id: `shower-${batch}-${index}`,
     left: 6 + ((index * 19 + (batch % 17)) % 88),
-    delay: (index % 7) * 85 + Math.floor(index / 7) * 55,
-    duration: 1650 + (index % 5) * 210,
-    size: 28 + (index % 5) * 7,
-    drift: ((index % 2 === 0 ? 1 : -1) * (24 + (index % 4) * 18)),
-    spin: ((index % 2 === 0 ? 1 : -1) * (90 + (index % 5) * 35)),
-    color: palette[index % palette.length]
+    delay: (index % 7) * 90 + Math.floor(index / 7) * 65,
+    duration: 1850 + (index % 5) * 240,
+    size: 28 + (index % 5) * 9,
+    opacity: (0.68 + (index % 4) * 0.1).toFixed(2),
+    drift: ((index % 2 === 0 ? 1 : -1) * (20 + (index % 4) * 16)),
+    spin: ((index % 2 === 0 ? 1 : -1) * (55 + (index % 5) * 28)),
+    tone: index % SHOWER_COLORS.length
   }))
 }
 
@@ -284,10 +284,10 @@ Page({
     const displayAnticipation = Math.max(0, Math.min(100, Number(current.anticipationCount) || 0))
     const jarColors = memberAvatars.map(m => m.memberColor).filter(Boolean).concat(SHOWER_COLORS)
     const defaultPatNotice = displayAnticipation >= 100
-      ? '✨ 心愿瓶满啦，点瓶子下心心雨'
+      ? '心愿瓶满啦 · 轻点瓶身降下心心雨'
       : memberAvatars.length > 1
-        ? '轻点搭子头像拍一拍，装满心愿瓶'
-        : '邀请搭子一起拍拍，装满心愿瓶'
+        ? '轻点头像拍一拍 · 为心愿瓶攒满心意'
+        : '邀请搭子一起拍一拍 · 攒满心愿瓶'
     const memberNames = memberAvatars.map(item => item.name).join('、')
     const lastEvent = events.filter(item => item.id !== current.id && item.endAt <= Date.now() && item.memberIds.some(id => id !== state.user.id && current.memberIds.includes(id))).sort((left, right) => right.endAt - left.endAt)[0]
     const lastSeenLabel = lastEvent ? `上次相聚 · ${Math.max(0, Math.floor((Date.now() - lastEvent.endAt) / 86400000))}天前` : '新的故事，从这次开始'
@@ -577,22 +577,18 @@ Page({
     const color = member.memberColor || '#D83B68'
     const nextPercent = Math.min(100, (Number(this.data.displayAnticipation) || 0) + 5)
     const notice = nextPercent >= 100
-      ? `✨ 拍了拍 ${member.name}，心愿瓶满啦！点瓶子下心心雨`
-      : `你拍了拍 ${member.name} 的头像 💗`
+      ? `轻轻拍了拍 ${member.name} · 心愿瓶已满，轻点下心心雨`
+      : `轻轻拍了拍 ${member.name}`
     this.setData({
       pattedMemberId: member.id,
       patActive: true,
       patNotice: notice,
-      displayAnticipation: nextPercent,
-      flyingHeart: { id: now, color }
+      displayAnticipation: nextPercent
     })
-    this.flyHeartTimer = setTimeout(() => {
-      this.getJarComponent()?.dropHeart(color)
-      this.setData({ flyingHeart: null })
-    }, 360)
+    this.getJarComponent()?.dropHeart(color)
     this.patResetTimer = setTimeout(() => {
       this.setData({ pattedMemberId: '' })
-    }, 520)
+    }, 880)
     try {
       const saved = await store.increaseAnticipation(this.data.event.id, 5)
       if (saved && getCurrentPages().slice(-1)[0] === this) {
@@ -606,11 +602,11 @@ Page({
     const current = Number(this.data.displayAnticipation) || 0
     if (current >= 100) {
       this.pourHearts()
-      this.setData({ patActive: true, patNotice: '✨ 心愿瓶满溢，为你下一场心心雨！' })
+      this.setData({ patActive: true, patNotice: '心意满溢 · 正在下起一场心心雨' })
     } else {
-      this.getJarComponent()?.shake(8.5)
+      this.getJarComponent()?.shake(8)
       try { wx.vibrateShort?.({ type: 'light' }) } catch (_) {}
-      this.setData({ patActive: true, patNotice: `还差 ${100 - current}% 满瓶，拍拍搭子头像装满它` })
+      this.setData({ patActive: true, patNotice: `还差 ${100 - current}% 满瓶 · 轻拍搭子头像装满它` })
     }
   },
   pourHearts() {

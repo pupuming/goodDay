@@ -1,5 +1,36 @@
-<view class="wishing-jar {{isFull ? 'is-full' : ''}} {{dark ? 'is-dark' : ''}}"
+<view class="wishing-jar {{isFull ? 'is-full' : ''}} {{dark ? 'is-dark' : ''}} {{dropping ? 'is-dropping' : ''}}"
   catchtouchstart="onTouchStart" catchtouchmove="onTouchMove" catchtouchend="onTouchEnd" catchtouchcancel="onTouchEnd" catchtap="onTapJar">
-  <canvas type="2d" id="wishing-jar-canvas" class="jar-canvas"></canvas>
-  <text class="jar-caption {{isFull ? 'is-full-text' : ''}}">{{isFull ? '满啦 · 点我下心心雨 ✨' : '期待值 ' + displayPercent + '%'}}</text>
+  <view class="bottle-stage">
+    <!-- Ground ambient reflection -->
+    <view class="bottle-shadow"></view>
+
+    <!-- Sculpted frosted crystal stopper (gently levitates when 100%) -->
+    <view class="bottle-stopper">
+      <view class="stopper-shine"></view>
+    </view>
+
+    <!-- Delicate glass collar ring -->
+    <view class="bottle-collar"></view>
+
+    <!-- Tapered glass neck + shimmer glow when a heart drops in -->
+    <view class="bottle-neck">
+      <view wx:if="{{dropping}}" class="neck-drop-glow"></view>
+    </view>
+
+    <!-- Crystal perfume bottle body -->
+    <view class="bottle-body">
+      <view class="bottle-ambient-mist" style="opacity: {{mistOpacity}};"></view>
+
+      <!-- Physical hearts layer (strictly bounded inside crystal walls, zero native canvas) -->
+      <view class="bottle-hearts">
+        <view wx:for="{{renderedHearts}}" wx:key="id" class="phy-heart tone-{{item.tone}}" style="{{item.style}}"></view>
+      </view>
+
+      <!-- Foreground glass specular highlights & bottom crystal base -->
+      <view class="bottle-sheen-left"></view>
+      <view class="bottle-sheen-right"></view>
+      <view class="bottle-base-refract"></view>
+    </view>
+  </view>
+  <text class="jar-caption {{isFull ? 'is-full-text' : ''}}">{{isFull ? '满瓶 · 轻点下心心雨' : '期待值 ' + displayPercent + '%'}}</text>
 </view>

@@ -99,20 +99,24 @@ test('V3 旗舰升级：杂志风大图首屏、1~5+人自适应搭子排布、�
   const jarWxml = read('../components/wishing-jar/index.wxml')
   const jarJs = read('../components/wishing-jar/index.js')
 
-  // 物理心愿瓶基于 canvas 2d + 独立物理引擎
-  assert.match(jarWxml, /<canvas[^>]*type="2d"/)
+  // 无穿透纯 WXML+SVG 水晶物理心愿瓶（禁用原生 canvas 防止盖住底部弹层）
+  assert.doesNotMatch(jarWxml, /<canvas/)
+  assert.match(jarWxml, /class="bottle-body"/)
   assert.match(jarJs, /jar-physics/)
 
-  // 杂志风首屏与 1~5+ 人自适应布局
-  assert.match(homeWxml, /hero-editorial-frame/)
+  // 恢复原大卡顺序（顶部倒计时+瓶子 → 中间 1~5+ 人自适应搭子 → 底部封面图）
+  assert.match(homeWxml, /card-top-row[\s\S]*card-companion-section[\s\S]*hero-editorial-frame/)
   assert.match(homeWxml, /class="duo-stage"/)
   assert.match(homeWxml, /class="grid-stage grid-\{\{companionLayout\}\}"/)
   assert.match(homeWxml, /class="many-stage"/)
   assert.match(homeWxml, /class="avatar-mood-badge"/)
 
-  // 拍一拍互动 + 攒满触发心心雨
+  // 克制高级拍一拍（柔和光晕 + 轻盈 +5% 浮层，无土味贴纸与文本飞心）
   assert.match(homeWxml, /catchtap="onAvatarTap"/)
-  assert.match(homeWxml, /class="flying-heart"/)
+  assert.match(homeWxml, /class="pat-aura"/)
+  assert.match(homeWxml, /class="pat-float-pill"/)
+  assert.doesNotMatch(homeWxml, /pat-cue-badge/)
+  assert.doesNotMatch(homeWxml, /flying-heart/)
   assert.match(homeJs, /patMember\(/)
   assert.match(homeJs, /onJarTap\(/)
   assert.match(homeJs, /increaseAnticipation\([^)]*5\)/)

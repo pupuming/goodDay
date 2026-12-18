@@ -5,19 +5,243 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 192rpx;
-  transition: transform .18s cubic-bezier(.22,1,.36,1);
+  width: 164rpx;
+  transition: transform .2s cubic-bezier(.22,1,.36,1);
 }
 .wishing-jar:active { transform: scale(.95); }
-.jar-canvas {
-  display: block;
-  width: 184rpx;
-  height: 238rpx;
-  border-radius: 30rpx;
+
+.bottle-stage {
+  position: relative;
+  width: 160rpx;
+  height: 198rpx;
 }
-.wishing-jar.is-full .jar-canvas {
-  animation: jar-full-pulse 1.9s ease-in-out infinite;
+
+.bottle-shadow {
+  position: absolute;
+  bottom: 2rpx;
+  left: 50%;
+  width: 112rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(23,23,23,.13) 0%, rgba(23,23,23,0) 72%);
+  transform: translateX(-50%);
+  transition: background .3s ease;
 }
+.wishing-jar.is-full .bottle-shadow {
+  background: radial-gradient(ellipse at center, rgba(216,59,104,.24) 0%, rgba(216,59,104,0) 74%);
+}
+.wishing-jar.is-dark .bottle-shadow {
+  background: radial-gradient(ellipse at center, rgba(0,0,0,.46) 0%, rgba(0,0,0,0) 72%);
+}
+
+/* Sculpted frosted glass stopper */
+.bottle-stopper {
+  position: absolute;
+  top: 12rpx;
+  left: 50%;
+  z-index: 4;
+  width: 46rpx;
+  height: 24rpx;
+  border: 1.5rpx solid rgba(185,180,182,.55);
+  border-radius: 12rpx 12rpx 6rpx 6rpx;
+  background: linear-gradient(135deg, #FFFFFF 0%, #F7F4F5 55%, #E8E3E5 100%);
+  box-shadow: 0 3rpx 8rpx rgba(0,0,0,.06), inset 0 2rpx 2rpx rgba(255,255,255,.95);
+  transform: translateX(-50%);
+  transition: transform .42s cubic-bezier(.22,1,.36,1), border-color .3s ease;
+}
+.stopper-shine {
+  position: absolute;
+  top: 4rpx;
+  left: 7rpx;
+  width: 12rpx;
+  height: 14rpx;
+  border-radius: 999rpx;
+  background: rgba(255,255,255,.85);
+}
+.wishing-jar.is-full .bottle-stopper {
+  border-color: rgba(216,59,104,.42);
+  transform: translateX(-50%) translateY(-7rpx);
+}
+.wishing-jar.is-dark .bottle-stopper {
+  border-color: rgba(168,168,168,.38);
+  background: linear-gradient(135deg, #444444 0%, #2F2F2F 60%, #222222 100%);
+  box-shadow: 0 3rpx 10rpx rgba(0,0,0,.32), inset 0 1rpx 2rpx rgba(255,255,255,.18);
+}
+.wishing-jar.is-dark .stopper-shine { background: rgba(255,255,255,.18); }
+
+/* Metallic pearl neck ring */
+.bottle-collar {
+  position: absolute;
+  top: 34rpx;
+  left: 50%;
+  z-index: 5;
+  width: 56rpx;
+  height: 8rpx;
+  border: 1.5rpx solid rgba(190,184,186,.5);
+  border-radius: 999rpx;
+  background: linear-gradient(90deg, #ECE8EA 0%, #FFFFFF 45%, #E6E0E2 100%);
+  box-shadow: 0 2rpx 5rpx rgba(0,0,0,.05);
+  transform: translateX(-50%);
+}
+.wishing-jar.is-dark .bottle-collar {
+  border-color: rgba(168,168,168,.36);
+  background: linear-gradient(90deg, #2A2A2A 0%, #484848 48%, #262626 100%);
+}
+
+/* Delicate glass neck */
+.bottle-neck {
+  position: absolute;
+  top: 40rpx;
+  left: 50%;
+  z-index: 2;
+  width: 44rpx;
+  height: 22rpx;
+  border-right: 1.5rpx solid rgba(192,186,188,.55);
+  border-left: 1.5rpx solid rgba(192,186,188,.55);
+  background: linear-gradient(90deg, rgba(255,255,255,.88), rgba(255,248,250,.55) 55%, rgba(235,232,234,.68));
+  transform: translateX(-50%);
+}
+.wishing-jar.is-dark .bottle-neck {
+  border-color: rgba(168,168,168,.32);
+  background: linear-gradient(90deg, rgba(64,64,64,.62), rgba(38,38,38,.45) 55%, rgba(28,28,28,.65));
+}
+.neck-drop-glow {
+  position: absolute;
+  top: 2rpx;
+  left: 50%;
+  width: 34rpx;
+  height: 34rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(216,59,104,.55) 0%, rgba(216,59,104,0) 70%);
+  transform: translateX(-50%);
+  animation: neck-shimmer .48s ease-out forwards;
+}
+
+/* Sculpted crystal perfume body */
+.bottle-body {
+  position: absolute;
+  top: 56rpx;
+  left: 50%;
+  z-index: 3;
+  width: 120rpx;
+  height: 134rpx;
+  overflow: hidden;
+  border: 2rpx solid rgba(194,188,190,.58);
+  border-radius: 36rpx 36rpx 46rpx 46rpx;
+  background: linear-gradient(148deg, rgba(255,255,255,.94) 0%, rgba(253,246,248,.62) 48%, rgba(238,234,236,.58) 100%);
+  box-shadow:
+    inset 4rpx 6rpx 12rpx rgba(255,255,255,.95),
+    inset -4rpx -8rpx 14rpx rgba(210,198,204,.28),
+    0 10rpx 26rpx rgba(23,23,23,.06);
+  transform: translateX(-50%);
+  transition: border-color .3s ease, box-shadow .3s ease;
+}
+.wishing-jar.is-full .bottle-body {
+  border-color: rgba(216,59,104,.48);
+  box-shadow:
+    inset 4rpx 6rpx 12rpx rgba(255,255,255,.96),
+    inset -4rpx -8rpx 14rpx rgba(216,59,104,.18),
+    0 10rpx 28rpx rgba(216,59,104,.16);
+  animation: bottle-full-breathe 2.2s ease-in-out infinite;
+}
+.wishing-jar.is-dark .bottle-body {
+  border-color: rgba(168,168,168,.34);
+  background: linear-gradient(148deg, rgba(64,64,64,.72) 0%, rgba(36,36,36,.64) 55%, rgba(22,22,22,.82) 100%);
+  box-shadow:
+    inset 3rpx 5rpx 10rpx rgba(255,255,255,.14),
+    inset -4rpx -8rpx 14rpx rgba(0,0,0,.42),
+    0 10rpx 24rpx rgba(0,0,0,.32);
+}
+.wishing-jar.is-dark.is-full .bottle-body {
+  border-color: rgba(227,74,117,.58);
+}
+
+.bottle-ambient-mist {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 82%;
+  background: radial-gradient(circle at 50% 88%, rgba(216,59,104,.24) 0%, rgba(242,156,183,.10) 48%, rgba(216,59,104,0) 78%);
+  pointer-events: none;
+}
+
+.bottle-hearts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Plump glossy 3D crystal SVG hearts — curated Rose Quartz / Champagne / Soft Iris palette */
+.phy-heart {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  will-change: transform;
+}
+.phy-heart.tone-0 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='g0' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23F47B9E'/%3E%3Cstop offset='55%25' stop-color='%23D83B68'/%3E%3Cstop offset='100%25' stop-color='%23A8244D'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23g0)'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.1' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.52'/%3E%3C/svg%3E");
+}
+.phy-heart.tone-1 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='g1' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23FBA4BF'/%3E%3Cstop offset='58%25' stop-color='%23E5648A'/%3E%3Cstop offset='100%25' stop-color='%23C63E68'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23g1)'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.1' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.58'/%3E%3C/svg%3E");
+}
+.phy-heart.tone-2 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='g2' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23FFD3E1'/%3E%3Cstop offset='58%25' stop-color='%23F29CB7'/%3E%3Cstop offset='100%25' stop-color='%23DA6D90'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23g2)'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.1' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.66'/%3E%3C/svg%3E");
+}
+.phy-heart.tone-3 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='g3' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23FFE0C7'/%3E%3Cstop offset='58%25' stop-color='%23F4B48C'/%3E%3Cstop offset='100%25' stop-color='%23DC8557'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23g3)'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.1' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.64'/%3E%3C/svg%3E");
+}
+.phy-heart.tone-4 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='g4' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23C6CBFF'/%3E%3Cstop offset='58%25' stop-color='%238E97FA'/%3E%3Cstop offset='100%25' stop-color='%23636EE6'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23g4)'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.1' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.6'/%3E%3C/svg%3E");
+}
+
+/* Foreground specular crystal reflections */
+.bottle-sheen-left {
+  position: absolute;
+  top: 16rpx;
+  left: 11rpx;
+  z-index: 6;
+  width: 9rpx;
+  height: 76rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(180deg, rgba(255,255,255,.92) 0%, rgba(255,255,255,.32) 70%, rgba(255,255,255,0) 100%);
+  pointer-events: none;
+}
+.bottle-sheen-right {
+  position: absolute;
+  top: 28rpx;
+  right: 10rpx;
+  z-index: 6;
+  width: 4rpx;
+  height: 52rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(180deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 100%);
+  pointer-events: none;
+}
+.bottle-base-refract {
+  position: absolute;
+  right: 14rpx;
+  bottom: 4rpx;
+  left: 14rpx;
+  z-index: 6;
+  height: 14rpx;
+  border-radius: 0 0 36rpx 36rpx;
+  background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.48) 100%);
+  pointer-events: none;
+}
+.wishing-jar.is-dark .bottle-sheen-left {
+  background: linear-gradient(180deg, rgba(255,255,255,.26) 0%, rgba(255,255,255,.08) 70%, rgba(255,255,255,0) 100%);
+}
+.wishing-jar.is-dark .bottle-sheen-right {
+  background: linear-gradient(180deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 100%);
+}
+.wishing-jar.is-dark .bottle-base-refract {
+  background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.12) 100%);
+}
+
 .jar-caption {
   margin-top: 6rpx;
   color: var(--color-secondary);
@@ -29,10 +253,12 @@
   color: var(--color-brand);
   font-weight: 650;
 }
-.wishing-jar.is-dark .jar-caption { color: var(--color-secondary); }
-.wishing-jar.is-dark .jar-caption.is-full-text { color: var(--color-brand); }
 
-@keyframes jar-full-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(216,59,104,.24); }
-  50% { box-shadow: 0 0 0 18rpx rgba(216,59,104,0); }
+@keyframes bottle-full-breathe {
+  0%, 100% { box-shadow: inset 4rpx 6rpx 12rpx rgba(255,255,255,.96), 0 8rpx 22rpx rgba(216,59,104,.16); }
+  50% { box-shadow: inset 4rpx 6rpx 12rpx rgba(255,255,255,.96), 0 12rpx 32rpx rgba(216,59,104,.30); }
+}
+@keyframes neck-shimmer {
+  0% { transform: translateX(-50%) scale(.5); opacity: .95; }
+  100% { transform: translateX(-50%) scale(1.9); opacity: 0; }
 }

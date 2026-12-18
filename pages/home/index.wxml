@@ -19,83 +19,112 @@
     <view wx:if="{{deckTotal > 1}}" class="deck-card-back deck-card-back-1" style="{{backCard1Style}}" aria-hidden="true"></view>
     <view class="meet-countdown editorial-card group-card-{{eventPhase}} {{groupMotion}} {{cardDragging ? 'is-dragging' : ''}}" style="{{cardDragStyle}}" bindtap="openEvent"
       bindtouchstart="onCardTouchStart" bindtouchmove="onCardTouchMove" bindtouchend="onCardTouchEnd" bindtouchcancel="onCardTouchCancel">
-      <!-- Magazine Cover First -->
-      <view class="hero-photo-frame hero-editorial-frame">
-        <event-cover slides="{{coverSlides}}" identity="{{coverKey}}" fallback="{{heroImage}}" paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen}}" bind:failed="onHeroImageError" bind:selected="onCoverSelected"/>
-        <view class="hero-top-bar">
-          <view class="hero-phase-pill hero-phase-{{eventPhase}}">{{eventPhase === 'before' ? '倒计时 · 还有 ' + countdown.days + ' 天' : eventPhase === 'during' ? '见面中 · 今天' : '已珍藏'}}</view>
-          <button class="hero-cover-edit" aria-label="管理相聚封面" catchtap="openCoverEditor">封面</button>
+      <!-- 1. Top Row: Phase + Countdown/Title (Left) & Crystal Wishing Bottle (Right) -->
+      <view class="card-top-row">
+        <view class="card-top-meta">
+          <view class="phase-pill phase-pill-{{eventPhase}}">{{phaseCopy.label}}</view>
+          <view class="count-headline">
+            <block wx:if="{{eventPhase === 'before'}}">
+              <text class="count-prefix">还有</text>
+              <text class="count-days">{{countdown.days}}</text>
+              <text class="count-unit">天见面</text>
+            </block>
+            <block wx:elif="{{eventPhase === 'during'}}">
+              <text class="count-prefix">相聚</text>
+              <text class="count-days">进行中</text>
+            </block>
+            <block wx:else>
+              <text class="count-prefix">相聚</text>
+              <text class="count-days">已珍藏</text>
+            </block>
+          </view>
+          <text class="card-date-line">{{eventDate}}</text>
         </view>
-        <view class="hero-caption">
-          <text class="hero-caption-title">{{eventTitleDisplay}}</text>
-          <text class="hero-caption-place">{{eventDate}}<text wx:if="{{eventRoute}}"> · {{eventRoute}}</text></text>
+        <view class="card-top-jar">
+          <wishing-jar id="wishing-jar" percent="{{displayAnticipation}}" colors="{{jarColors}}" dark="{{!!themeClass}}"
+            paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen}}"
+            bind:jartap="onJarTap" bind:jarinteract="startAnticipationMotion" />
         </view>
       </view>
 
-      <!-- Lower Asymmetric Luxury Dock: Companions + Real Physics Glass Vial -->
-      <view class="home-dock">
-        <view class="dock-whisper-row">
-          <text class="dock-whisper {{patActive ? 'is-highlight' : ''}}">{{patNotice}}</text>
-          <text class="dock-percent {{displayAnticipation >= 100 ? 'is-full' : ''}}">{{displayAnticipation >= 100 ? '100% ✨' : displayAnticipation + '%'}}</text>
-        </view>
-
-        <view class="dock-body">
-          <!-- Adaptive 1 / 2 / 3 / 4 / 5+ Companion Stage -->
-          <view class="companion-stage layout-{{companionLayout}}">
-            <block wx:if="{{companionLayout === 'two'}}">
-              <view class="duo-stage">
-                <view class="companion-tile {{pattedMemberId === memberAvatars[0].id ? 'is-patted' : ''}}" data-id="{{memberAvatars[0].id}}" catchtap="onAvatarTap">
-                  <view class="story-ring size-duo"><view class="story-avatar"><image wx:if="{{profileAvatars['u' + memberAvatars[0].id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + memberAvatars[0].id]}}" mode="aspectFill" /><text wx:else>{{memberAvatars[0].initial}}</text></view><text wx:if="{{memberAvatars[0].moodEmoji}}" class="avatar-mood-badge">{{memberAvatars[0].moodEmoji}}</text><view wx:if="{{pattedMemberId === memberAvatars[0].id}}" class="pat-ripple"></view></view>
-                  <text class="person-name">{{memberAvatars[0].name}}</text>
-                  <text class="member-status-pill is-self" catchtap="openStatusEditor">{{memberAvatars[0].status || '设置状态'}}</text>
+      <!-- 2. Middle Section: Adaptive 1 / 2 / 3 / 4 / 5+ Companion Stage -->
+      <view class="card-companion-section">
+        <view class="companion-stage layout-{{companionLayout}}">
+          <block wx:if="{{companionLayout === 'two'}}">
+            <view class="duo-stage">
+              <view class="companion-tile {{pattedMemberId === memberAvatars[0].id ? 'is-patted' : ''}}" data-id="{{memberAvatars[0].id}}" catchtap="onAvatarTap">
+                <view class="story-ring size-duo">
+                  <view wx:if="{{pattedMemberId === memberAvatars[0].id}}" class="pat-aura"></view>
+                  <view class="story-avatar"><image wx:if="{{profileAvatars['u' + memberAvatars[0].id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + memberAvatars[0].id]}}" mode="aspectFill" /><text wx:else>{{memberAvatars[0].initial}}</text></view>
+                  <text wx:if="{{memberAvatars[0].moodEmoji}}" class="avatar-mood-badge">{{memberAvatars[0].moodEmoji}}</text>
                 </view>
-                <view class="duo-bridge" aria-hidden="true">
-                  <view class="duo-bridge-line"><view class="duo-dash"></view><text class="duo-heart">♥</text><view class="duo-dash"></view></view>
-                  <text class="duo-bridge-tip">拍拍 TA</text>
-                </view>
-                <view class="companion-tile {{pattedMemberId === memberAvatars[1].id ? 'is-patted' : ''}}" data-id="{{memberAvatars[1].id}}" catchtap="onAvatarTap">
-                  <view class="story-ring size-duo"><view class="story-avatar companion-avatar"><image wx:if="{{profileAvatars['u' + memberAvatars[1].id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + memberAvatars[1].id]}}" mode="aspectFill" /><text wx:else>{{memberAvatars[1].initial}}</text></view><text wx:if="{{memberAvatars[1].moodEmoji}}" class="avatar-mood-badge">{{memberAvatars[1].moodEmoji}}</text><text class="pat-cue-badge">拍拍</text><view wx:if="{{pattedMemberId === memberAvatars[1].id}}" class="pat-ripple"></view></view>
-                  <text class="person-name">{{memberAvatars[1].name}}</text>
-                  <text wx:if="{{memberAvatars[1].status}}" class="member-status-pill">{{memberAvatars[1].status}}</text>
-                </view>
+                <text class="person-name">{{memberAvatars[0].name}}</text>
+                <text class="member-status-pill is-self" catchtap="openStatusEditor">{{memberAvatars[0].status || '设置状态'}}</text>
               </view>
-            </block>
+              <view class="duo-bridge" aria-hidden="true">
+                <view class="duo-bridge-line"><view class="duo-dash"></view><view class="duo-heart-dot"></view><view class="duo-dash"></view></view>
+                <text class="duo-bridge-tip">轻拍头像</text>
+              </view>
+              <view class="companion-tile {{pattedMemberId === memberAvatars[1].id ? 'is-patted' : ''}}" data-id="{{memberAvatars[1].id}}" catchtap="onAvatarTap">
+                <view wx:if="{{pattedMemberId === memberAvatars[1].id}}" class="pat-float-pill">+5%</view>
+                <view class="story-ring size-duo">
+                  <view wx:if="{{pattedMemberId === memberAvatars[1].id}}" class="pat-aura"></view>
+                  <view class="story-avatar companion-avatar"><image wx:if="{{profileAvatars['u' + memberAvatars[1].id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + memberAvatars[1].id]}}" mode="aspectFill" /><text wx:else>{{memberAvatars[1].initial}}</text></view>
+                  <text wx:if="{{memberAvatars[1].moodEmoji}}" class="avatar-mood-badge">{{memberAvatars[1].moodEmoji}}</text>
+                </view>
+                <text class="person-name">{{memberAvatars[1].name}}</text>
+                <text wx:if="{{memberAvatars[1].status}}" class="member-status-pill">{{memberAvatars[1].status}}</text>
+              </view>
+            </view>
+          </block>
 
-            <block wx:elif="{{companionLayout === 'many'}}">
-              <view class="many-stage">
-                <text class="many-stage-label">{{memberAvatars.length}} 位同行搭子 · 左右滑动拍拍</text>
-                <scroll-view class="many-scroll" scroll-x show-scrollbar="{{false}}">
-                  <view class="many-row">
-                    <view wx:for="{{memberAvatars}}" wx:key="id" class="companion-tile many-tile {{pattedMemberId === item.id ? 'is-patted' : ''}}" data-id="{{item.id}}" catchtap="onAvatarTap">
-                      <view class="story-ring size-md"><view class="story-avatar {{item.isSelf ? '' : 'companion-avatar'}}"><image wx:if="{{profileAvatars['u' + item.id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.id]}}" mode="aspectFill" /><text wx:else>{{item.initial}}</text></view><text wx:if="{{item.moodEmoji}}" class="avatar-mood-badge">{{item.moodEmoji}}</text><view wx:if="{{pattedMemberId === item.id}}" class="pat-ripple"></view></view>
-                      <text class="person-name">{{item.name}}</text>
-                      <text wx:if="{{item.isSelf}}" class="member-status-pill is-self" catchtap="openStatusEditor">{{item.status || '设置状态'}}</text>
-                      <text wx:elif="{{item.status}}" class="member-status-pill">{{item.status}}</text>
+          <block wx:elif="{{companionLayout === 'many'}}">
+            <view class="many-stage">
+              <text class="many-stage-label">{{memberAvatars.length}} 位同行搭子 · 左右滑动轻拍</text>
+              <scroll-view class="many-scroll" scroll-x show-scrollbar="{{false}}">
+                <view class="many-row">
+                  <view wx:for="{{memberAvatars}}" wx:key="id" class="companion-tile many-tile {{pattedMemberId === item.id ? 'is-patted' : ''}}" data-id="{{item.id}}" catchtap="onAvatarTap">
+                    <view wx:if="{{pattedMemberId === item.id && !item.isSelf}}" class="pat-float-pill">+5%</view>
+                    <view class="story-ring size-md">
+                      <view wx:if="{{pattedMemberId === item.id}}" class="pat-aura"></view>
+                      <view class="story-avatar {{item.isSelf ? '' : 'companion-avatar'}}"><image wx:if="{{profileAvatars['u' + item.id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.id]}}" mode="aspectFill" /><text wx:else>{{item.initial}}</text></view>
+                      <text wx:if="{{item.moodEmoji}}" class="avatar-mood-badge">{{item.moodEmoji}}</text>
                     </view>
+                    <text class="person-name">{{item.name}}</text>
+                    <text wx:if="{{item.isSelf}}" class="member-status-pill is-self" catchtap="openStatusEditor">{{item.status || '设置状态'}}</text>
+                    <text wx:elif="{{item.status}}" class="member-status-pill">{{item.status}}</text>
                   </view>
-                </scroll-view>
-              </view>
-            </block>
-
-            <block wx:else>
-              <view class="grid-stage grid-{{companionLayout}}">
-                <view wx:for="{{memberAvatars}}" wx:key="id" class="companion-tile {{pattedMemberId === item.id ? 'is-patted' : ''}}" data-id="{{item.id}}" catchtap="onAvatarTap">
-                  <view class="story-ring {{companionLayout === 'four' ? 'size-sm' : companionLayout === 'three' ? 'size-md' : 'size-duo'}}"><view class="story-avatar {{item.isSelf ? '' : 'companion-avatar'}}"><image wx:if="{{profileAvatars['u' + item.id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.id]}}" mode="aspectFill" /><text wx:else>{{item.initial}}</text></view><text wx:if="{{item.moodEmoji}}" class="avatar-mood-badge">{{item.moodEmoji}}</text><text wx:if="{{!item.isSelf && index === 1}}" class="pat-cue-badge">拍拍</text><view wx:if="{{pattedMemberId === item.id}}" class="pat-ripple"></view></view>
-                  <text class="person-name">{{item.name}}</text>
-                  <text wx:if="{{item.isSelf}}" class="member-status-pill is-self" catchtap="openStatusEditor">{{item.status || '设置状态'}}</text>
-                  <text wx:elif="{{item.status}}" class="member-status-pill">{{item.status}}</text>
                 </view>
-              </view>
-            </block>
-          </view>
+              </scroll-view>
+            </view>
+          </block>
 
-          <!-- Real 2D Rigid-Body Physics Glass Vial -->
-          <view class="dock-jar-wrap">
-            <wishing-jar id="wishing-jar" percent="{{displayAnticipation}}" colors="{{jarColors}}" dark="{{!!themeClass}}"
-              paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen}}"
-              bind:jartap="onJarTap" bind:jarinteract="startAnticipationMotion" />
-            <text wx:if="{{flyingHeart}}" class="flying-heart" style="color: {{flyingHeart.color}};">♥</text>
-          </view>
+          <block wx:else>
+            <view class="grid-stage grid-{{companionLayout}}">
+              <view wx:for="{{memberAvatars}}" wx:key="id" class="companion-tile {{pattedMemberId === item.id ? 'is-patted' : ''}}" data-id="{{item.id}}" catchtap="onAvatarTap">
+                <view wx:if="{{pattedMemberId === item.id && !item.isSelf}}" class="pat-float-pill">+5%</view>
+                <view class="story-ring {{companionLayout === 'four' ? 'size-sm' : companionLayout === 'three' ? 'size-md' : 'size-duo'}}">
+                  <view wx:if="{{pattedMemberId === item.id}}" class="pat-aura"></view>
+                  <view class="story-avatar {{item.isSelf ? '' : 'companion-avatar'}}"><image wx:if="{{profileAvatars['u' + item.id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.id]}}" mode="aspectFill" /><text wx:else>{{item.initial}}</text></view>
+                  <text wx:if="{{item.moodEmoji}}" class="avatar-mood-badge">{{item.moodEmoji}}</text>
+                </view>
+                <text class="person-name">{{item.name}}</text>
+                <text wx:if="{{item.isSelf}}" class="member-status-pill is-self" catchtap="openStatusEditor">{{item.status || '设置状态'}}</text>
+                <text wx:elif="{{item.status}}" class="member-status-pill">{{item.status}}</text>
+              </view>
+            </view>
+          </block>
+        </view>
+        <text class="pat-whisper {{patActive ? 'is-highlight' : ''}}">{{patNotice}}</text>
+      </view>
+
+      <!-- 3. Bottom Section: Lush Editorial Cover Photo -->
+      <view class="hero-photo-frame hero-editorial-frame">
+        <event-cover slides="{{coverSlides}}" identity="{{coverKey}}" fallback="{{heroImage}}" paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen}}" bind:failed="onHeroImageError" bind:selected="onCoverSelected"/>
+        <view class="hero-cover-edit" aria-role="button" aria-label="管理相聚封面" catchtap="openCoverEditor">管理封面</view>
+        <view class="hero-caption">
+          <text class="hero-caption-title">{{eventTitleDisplay}}</text>
+          <text wx:if="{{eventRoute}}" class="hero-caption-place">{{eventRoute}}</text>
         </view>
       </view>
     </view>
@@ -136,7 +165,7 @@
 
 <view wx:if="{{showerHearts.length}}" class="heart-shower-layer" aria-hidden="true">
   <view wx:for="{{showerHearts}}" wx:key="id" class="shower-heart-wrap" style="left:{{item.left}}%;animation-delay:{{item.delay}}ms;animation-duration:{{item.duration}}ms;">
-    <text class="shower-heart" style="color:{{item.color}};font-size:{{item.size}}rpx;--drift:{{item.drift}}rpx;--spin:{{item.spin}}deg;animation-delay:{{item.delay}}ms;animation-duration:{{item.duration}}ms;">♥</text>
+    <view class="shower-heart-svg tone-{{item.tone}}" style="width:{{item.size}}rpx;height:{{item.size}}rpx;opacity:{{item.opacity}};--drift:{{item.drift}}rpx;--spin:{{item.spin}}deg;animation-delay:{{item.delay}}ms;animation-duration:{{item.duration}}ms;"></view>
   </view>
 </view>
 
