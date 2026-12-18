@@ -1,0 +1,8 @@
+{
+  "version": "1.0.37",
+  "appId": "wx3010a5fbe5e2a213",
+  "uploadedAt": "2026-12-19T01:56:13+08:00",
+  "packageBytes": 1261001,
+  "description": "修复首页状态胶囊截断并修复双人中间流光连线组件宽度塌陷",
+  "experienceVersion": true
+}

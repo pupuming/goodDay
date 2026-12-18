@@ -33,7 +33,9 @@
 
 .duo-stage { display: flex; align-items: center; justify-content: space-between; gap: 10rpx; padding: 26rpx 24rpx 20rpx; border: 1rpx solid var(--color-divider); border-radius: 26rpx; background: var(--color-page); overflow: visible; }
 .duo-stage .companion-tile { width: 132rpx; flex: none; }
-.duo-bridge { position: relative; display: flex; flex: 1; min-width: 150rpx; align-items: center; justify-content: center; padding: 12rpx 4rpx 0; overflow: visible; }
+.duo-stage .member-status-pill { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: max-content; max-width: 210rpx; padding: 5rpx 14rpx; }
+.duo-bridge { position: relative; display: flex; flex: 1; min-width: 150rpx; align-items: center; justify-content: center; padding: 12rpx 6rpx 0; overflow: visible; }
+.duo-bridge elastic-string { display: block; width: 100%; flex: 1; }
 .duo-bridge-line { display: flex; width: 100%; align-items: center; gap: 10rpx; }
 .duo-dash { flex: 1; border-top: 1.5rpx dashed rgba(216,59,104,.28); }
 .duo-heart-dot { width: 10rpx; height: 10rpx; border-radius: 50%; background: var(--color-brand); opacity: .72; }

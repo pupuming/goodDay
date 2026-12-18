@@ -1,9 +1,16 @@
 @import "../../utils/theme.wxss";
 
+:host {
+  display: block;
+  width: 100%;
+  flex: 1;
+}
+
 .elastic-string-box {
   position: relative;
   display: flex;
   width: 100%;
+  min-width: 160rpx;
   height: 96rpx;
   align-items: center;
   justify-content: center;
@@ -15,6 +22,7 @@
   position: relative;
   display: flex;
   width: 100%;
+  min-width: 160rpx;
   height: 36rpx;
   align-items: center;
   justify-content: center;
