@@ -67,7 +67,11 @@
             <view class="duo-stage">
               <view class="companion-tile {{pattedMemberId === memberAvatars[0].id || stringPlucked ? 'is-patted' : ''}}" data-id="{{memberAvatars[0].id}}" catchtap="onAvatarTap">
                 <view class="member-top-slot">
-                  <text class="member-status-pill is-self" catchtap="openStatusEditor">{{memberAvatars[0].status || '设置状态'}}</text>
+                  <view wx:if="{{selfSpeechText}}" class="pat-speech-bubble is-self-speech {{selfSpeechMode === 'recite' ? 'is-reciting' : 'is-sending'}}">
+                    <view wx:if="{{selfSpeechMode === 'recite'}}" class="voice-bars" aria-hidden="true"><view class="voice-bar bar-1"></view><view class="voice-bar bar-2"></view><view class="voice-bar bar-3"></view></view>
+                    <text class="pat-speech-text">{{selfSpeechText}}</text>
+                  </view>
+                  <text wx:else class="member-status-pill is-self" catchtap="openStatusEditor">{{memberAvatars[0].status || '设置状态'}}</text>
                 </view>
                 <view class="story-ring size-duo">
                   <view wx:if="{{pattedMemberId === memberAvatars[0].id}}" class="pat-aura"></view>
@@ -77,12 +81,13 @@
                 <text class="person-name">{{memberAvatars[0].name}}</text>
               </view>
               <view class="duo-bridge">
-                <elastic-string bind:pluck="onStringPluck" />
+                <elastic-string id="elastic-string" bind:pluck="onStringPluck" />
+                <view wx:if="{{noteFlying}}" class="note-fly-token" aria-hidden="true">✦</view>
               </view>
               <view class="companion-tile {{pattedMemberId === memberAvatars[1].id || stringPlucked ? 'is-patted' : ''}}" data-id="{{memberAvatars[1].id}}" catchtap="onAvatarTap">
-                <view wx:if="{{pattedMemberId === memberAvatars[1].id}}" class="pat-float-pill">+5%</view>
+                <view wx:if="{{pattedMemberId === memberAvatars[1].id && !dialogueActive}}" class="pat-float-pill">+5%</view>
                 <view class="member-top-slot">
-                  <view wx:if="{{patSpeechMemberId === memberAvatars[1].id && patSpeechText}}" class="pat-speech-bubble">
+                  <view wx:if="{{patSpeechMemberId === memberAvatars[1].id && patSpeechText}}" class="pat-speech-bubble {{dialogueActive ? 'is-dialogue' : ''}}">
                     <text class="pat-speech-text">{{patSpeechText}}</text>
                   </view>
                   <text wx:elif="{{memberAvatars[1].status}}" class="member-status-pill">{{memberAvatars[1].status}}</text>
@@ -105,7 +110,11 @@
                   <view wx:for="{{memberAvatars}}" wx:key="id" class="companion-tile many-tile {{pattedMemberId === item.id ? 'is-patted' : ''}}" data-id="{{item.id}}" catchtap="onAvatarTap">
                     <view wx:if="{{pattedMemberId === item.id && !item.isSelf}}" class="pat-float-pill">+5%</view>
                     <view class="member-top-slot">
-                      <view wx:if="{{patSpeechMemberId === item.id && patSpeechText}}" class="pat-speech-bubble">
+                      <view wx:if="{{item.isSelf && selfSpeechText}}" class="pat-speech-bubble is-self-speech {{selfSpeechMode === 'recite' ? 'is-reciting' : 'is-sending'}}">
+                        <view wx:if="{{selfSpeechMode === 'recite'}}" class="voice-bars" aria-hidden="true"><view class="voice-bar bar-1"></view><view class="voice-bar bar-2"></view><view class="voice-bar bar-3"></view></view>
+                        <text class="pat-speech-text">{{selfSpeechText}}</text>
+                      </view>
+                      <view wx:elif="{{patSpeechMemberId === item.id && patSpeechText}}" class="pat-speech-bubble {{dialogueActive ? 'is-dialogue' : ''}}">
                         <text class="pat-speech-text">{{patSpeechText}}</text>
                       </view>
                       <text wx:elif="{{item.isSelf}}" class="member-status-pill is-self" catchtap="openStatusEditor">{{item.status || '设置状态'}}</text>
@@ -129,7 +138,11 @@
               <view wx:for="{{memberAvatars}}" wx:key="id" class="companion-tile {{pattedMemberId === item.id ? 'is-patted' : ''}}" data-id="{{item.id}}" catchtap="onAvatarTap">
                 <view wx:if="{{pattedMemberId === item.id && !item.isSelf}}" class="pat-float-pill">+5%</view>
                 <view class="member-top-slot">
-                  <view wx:if="{{patSpeechMemberId === item.id && patSpeechText}}" class="pat-speech-bubble">
+                  <view wx:if="{{item.isSelf && selfSpeechText}}" class="pat-speech-bubble is-self-speech {{selfSpeechMode === 'recite' ? 'is-reciting' : 'is-sending'}}">
+                    <view wx:if="{{selfSpeechMode === 'recite'}}" class="voice-bars" aria-hidden="true"><view class="voice-bar bar-1"></view><view class="voice-bar bar-2"></view><view class="voice-bar bar-3"></view></view>
+                    <text class="pat-speech-text">{{selfSpeechText}}</text>
+                  </view>
+                  <view wx:elif="{{patSpeechMemberId === item.id && patSpeechText}}" class="pat-speech-bubble {{dialogueActive ? 'is-dialogue' : ''}}">
                     <text class="pat-speech-text">{{patSpeechText}}</text>
                   </view>
                   <text wx:elif="{{item.isSelf}}" class="member-status-pill is-self" catchtap="openStatusEditor">{{item.status || '设置状态'}}</text>
@@ -343,7 +356,7 @@
       <view class="sb-card-foot">
         <text wx:if="{{moodNote && moodNote.text && !moodNote.fromInbox}}" class="sb-link" aria-role="button" bindtap="showDailyNoteFace">翻回今日签</text>
         <text wx:else class="sb-mark">拾光</text>
-        <button class="sb-pill-btn" bindtap="closeMoodNoteCard">收好</button>
+        <button class="sb-pill-btn" bindtap="acceptMoodNoteCard">收好</button>
       </view>
     </block>
 
@@ -360,7 +373,7 @@
       <view class="sb-card-foot">
         <text wx:if="{{inboxChemistryReady}}" class="sb-link is-brand" aria-role="button" bindtap="openChemistryFace">✦ 查看默契签</text>
         <text wx:else class="sb-mark">拾光</text>
-        <button class="sb-pill-btn" bindtap="closeMoodNoteCard">收好</button>
+        <button class="sb-pill-btn" bindtap="acceptMoodNoteCard">收好</button>
       </view>
     </block>
 
@@ -380,11 +393,11 @@
         <text wx:if="{{moodNote.chemistryAvailable}}" class="sb-chemistry-link" aria-role="button" bindtap="openChemistryFace">✦ 翻面看今日默契</text>
       </view>
       <view wx:if="{{!moodNoteLoading}}" class="sb-card-foot">
-        <text class="sb-link" aria-role="button" bindtap="closeMoodNoteCard">收好</text>
+        <text class="sb-link" aria-role="button" bindtap="acceptMoodNoteCard">收好</text>
         <button wx:if="{{moodNote.primaryPartner}}" class="sb-pill-btn is-brand {{moodNoteSent ? 'is-done' : ''}}" loading="{{moodNoteSending}}" disabled="{{moodNoteSending || moodNoteSent}}" bindtap="sendMoodNoteToPartner">
           {{moodNoteSent ? '已寄给 ' + moodNote.primaryPartner.name : '寄给 ' + moodNote.primaryPartner.name}}
         </button>
-        <button wx:else class="sb-pill-btn" bindtap="closeMoodNoteCard">进入拾光</button>
+        <button wx:else class="sb-pill-btn" bindtap="acceptMoodNoteCard">收好</button>
       </view>
     </block>
   </view>

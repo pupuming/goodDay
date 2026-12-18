@@ -92,7 +92,7 @@ Page({
     monthLabel: '', approachOffset: 0, memberAvatars: [], memberNames: '', eventPhase: 'before', todayMood: '', todayMoodDisplay: '未记录',
     lastSeenLabel: '新的故事，从这次开始', topInset: 70, menuTop: 48, menuHeight: 32, headerRightInset: 108, hasOwnDailyMood: false, entryVisible: false, entryClosing: false, entryTimeKicker: poeticTimeKicker(), entrySaving: false, entryError: '', entryMoods: ENTRY_MOODS,
     selectedEntryMood: '', entryMoodShared: true, themeClass: '', prepCompleted: 0, prepTotal: 0,
-    countdownProgress: 0, dateStamp: '', heroImage: '/assets/travel/travel-hero.jpg', ownStatus: '', anticipationHearts: [], displayAnticipation: 0, jarColors: [], companionLayout: 'two', pattedMemberId: '', patSpeechMemberId: '', patSpeechText: '', stringPlucked: false, patActive: false, patNotice: '', flyingHeart: null, heartOffset: 0, heartX: 0, heartY: 0, jarRotateX: 0, jarRotateY: 0, jarTiltZ: 0, jarPouring: false, showerHearts: [], sensorOffset: 0, sensorOffsetY: 0, jarDragging: false,
+    countdownProgress: 0, dateStamp: '', heroImage: '/assets/travel/travel-hero.jpg', ownStatus: '', anticipationHearts: [], displayAnticipation: 0, jarColors: [], companionLayout: 'two', pattedMemberId: '', patSpeechMemberId: '', patSpeechText: '', selfSpeechText: '', selfSpeechMode: '', noteFlying: false, dialogueActive: false, stringPlucked: false, patActive: false, patNotice: '', flyingHeart: null, heartOffset: 0, heartX: 0, heartY: 0, jarRotateX: 0, jarRotateY: 0, jarTiltZ: 0, jarPouring: false, showerHearts: [], sensorOffset: 0, sensorOffsetY: 0, jarDragging: false,
     buddyStatus: '', coverEditorOpen: false, coverSaving: false, coverDraftSrc: '',
     coverThumbs: [], coverIndex: 0, coverZoom: 1, coverX: 50, coverY: 50, statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusError: '', statusSaving: false, statusKeyboardHeight: 0,
     statusPresets: ['很幸福', '期待见面', '今天也在想你', '准备出发啦', '忙里偷闲中', '保持好心情'],
@@ -214,6 +214,7 @@ Page({
     this.cancelGroupChange({ groupRefreshing: false })
     this.stopTimer()
     this.stopAnticipationMotion()
+    this.stopAvatarRituals()
   },
   onUnload() { this.onHide() },
   applyTheme() {
@@ -468,6 +469,118 @@ Page({
     this.setData({ moodNoteOpen: false, moodNoteLoading: false, moodNoteFace: 'daily', chemistryError: '' })
     this.syncTabBarCover()
   },
+  acceptMoodNoteCard() {
+    const face = this.data.moodNoteFace
+    const text = face === 'chemistry'
+      ? (this.data.chemistryNote?.text || '')
+      : (this.data.moodNote?.text || '')
+    const eventId = this.data.event?.id || this.data.moodNote?.eventId || ''
+    this.closeMoodNoteCard()
+    if (text && this.data.hasEvent) {
+      this.reciteOnSelfAvatar(text, eventId)
+    }
+  },
+  stopAvatarRituals() {
+    this.reciteSeq = (this.reciteSeq || 0) + 1
+    clearTimeout(this.reciteTimer)
+    clearTimeout(this.dialogueArriveTimer)
+    clearTimeout(this.dialogueEndTimer)
+    clearTimeout(this.patResetTimer)
+    clearTimeout(this.patSpeechTimer)
+    try { this.homeAudio?.stop(); this.homeAudio?.destroy() } catch (_) {}
+    this.homeAudio = null
+    if (this.data.selfSpeechText || this.data.noteFlying || this.data.dialogueActive) {
+      this.setData({ selfSpeechText: '', selfSpeechMode: '', noteFlying: false, dialogueActive: false })
+    }
+  },
+  async reciteOnSelfAvatar(text, eventId) {
+    this.stopAvatarRituals()
+    const seq = (this.reciteSeq || 0) + 1
+    this.reciteSeq = seq
+    const selfMember = (this.data.memberAvatars || []).find(item => item.isSelf) || this.data.memberAvatars?.[0]
+    const cleanText = String(text || '').trim()
+    if (!cleanText) return
+    this.setData({
+      selfSpeechText: cleanText,
+      selfSpeechMode: 'recite',
+      pattedMemberId: selfMember?.id || ''
+    })
+    this.patResetTimer = setTimeout(() => {
+      if (this.reciteSeq === seq) this.setData({ pattedMemberId: '' })
+    }, 820)
+    const scheduleClear = delay => {
+      clearTimeout(this.reciteTimer)
+      this.reciteTimer = setTimeout(() => {
+        if (this.reciteSeq !== seq) return
+        this.setData({ selfSpeechText: '', selfSpeechMode: '' })
+      }, delay)
+    }
+    scheduleClear(4800)
+    if (!eventId || typeof wx === 'undefined' || !wx.cloud?.callFunction) return
+    try {
+      const res = await ai.getRecapVoice({ eventId, text: cleanText, voiceKey: 'warm_female' })
+      if (this.reciteSeq !== seq || !res.ok) return
+      const src = await ai.resolvePlayableAudioSrc(res.data)
+      if (this.reciteSeq !== seq || !src || typeof wx.createInnerAudioContext !== 'function') return
+      const audio = wx.createInnerAudioContext()
+      audio.src = src
+      const finish = () => {
+        if (this.reciteSeq !== seq) return
+        scheduleClear(420)
+      }
+      audio.onPlay(() => {
+        if (this.reciteSeq !== seq) return
+        const ms = Number(res.data?.durationMs) || 6500
+        scheduleClear(Math.min(18000, ms + 1600))
+      })
+      audio.onEnded(finish)
+      audio.onError(finish)
+      this.homeAudio = audio
+      audio.play()
+    } catch (_) {}
+  },
+  playNoteDialogue(text, partnerId, partnerName) {
+    this.stopAvatarRituals()
+    const seq = (this.reciteSeq || 0) + 1
+    this.reciteSeq = seq
+    const members = this.data.memberAvatars || []
+    const selfMember = members.find(item => item.isSelf) || members[0]
+    const partner = members.find(item => item.id === partnerId) || members.find(item => !item.isSelf)
+    const cleanText = String(text || '').trim()
+    const replies = ['收到你的拾光签啦 ✦', '嗯，这就好好收进心里', '我也正好在想你呢']
+    const replyText = replies[seq % replies.length]
+    this.setData({
+      selfSpeechText: cleanText || `送给${partnerName || '你'}一句今日签`,
+      selfSpeechMode: 'send',
+      pattedMemberId: selfMember?.id || '',
+      noteFlying: Boolean(partner),
+      dialogueActive: true
+    })
+    this.dialogueArriveTimer = setTimeout(() => {
+      if (this.reciteSeq !== seq) return
+      this.getStringComponent()?.pluckOnce(-16)
+      this.setData({
+        noteFlying: false,
+        pattedMemberId: partner?.id || '',
+        patSpeechMemberId: partner?.id || '',
+        patSpeechText: partner ? replyText : ''
+      })
+      this.patResetTimer = setTimeout(() => {
+        if (this.reciteSeq === seq) this.setData({ pattedMemberId: '' })
+      }, 900)
+    }, 680)
+    this.dialogueEndTimer = setTimeout(() => {
+      if (this.reciteSeq !== seq) return
+      this.setData({
+        selfSpeechText: '',
+        selfSpeechMode: '',
+        noteFlying: false,
+        dialogueActive: false,
+        patSpeechMemberId: '',
+        patSpeechText: ''
+      })
+    }, 3600)
+  },
   async sendMoodNoteToPartner() {
     const note = this.data.moodNote
     const eventId = this.data.event?.id || note?.eventId || ''
@@ -485,8 +598,12 @@ Page({
       wx.showToast({ title: res.error || '寄出失败，稍后再试', icon: 'none' })
       return
     }
+    const partnerId = note.primaryPartner?.id || res.data?.toUserId || ''
+    const partnerName = res.data?.toName || note.primaryPartner?.name || '搭子'
+    const sentText = note.text
     this.setData({ moodNoteSending: false, moodNoteSent: true })
-    wx.showToast({ title: `已悄悄寄给 ${res.data?.toName || '搭子'}`, icon: 'none' })
+    this.closeMoodNoteCard()
+    this.playNoteDialogue(sentText, partnerId, partnerName)
   },
   async openChemistryFace() {
     const eventId = this.data.event?.id || this.data.moodNote?.eventId || ''
@@ -750,6 +867,9 @@ Page({
   },
   getJarComponent() {
     return typeof this.selectComponent === 'function' ? this.selectComponent('#wishing-jar') : null
+  },
+  getStringComponent() {
+    return typeof this.selectComponent === 'function' ? this.selectComponent('#elastic-string') : null
   },
   getRainComponent() {
     return typeof this.selectComponent === 'function' ? this.selectComponent('#heart-rain') : null

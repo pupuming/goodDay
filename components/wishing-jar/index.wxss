@@ -155,15 +155,33 @@
 }
 
 .jar-caption {
-  margin-top: 2rpx;
-  color: var(--color-secondary);
-  font-size: 20rpx;
+  margin-top: 6rpx;
+  padding: 3rpx 14rpx;
+  border: 1rpx solid var(--color-divider, #EFEFEF);
+  border-radius: 999rpx;
+  background: var(--color-surface, #F5F5F5);
+  color: var(--color-secondary, #737373);
+  font-size: 19rpx;
   font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: .5rpx;
   white-space: nowrap;
 }
 .jar-caption.is-full-text {
-  color: var(--color-brand);
+  border-color: var(--color-brand-soft, #F9E6EC);
+  background: var(--color-brand-subtle, #FFF6F9);
+  color: var(--color-brand, #D83B68);
   font-weight: 700;
+}
+.wishing-jar.is-dark .jar-caption {
+  border-color: var(--color-border, #333333);
+  background: var(--color-surface, #252525);
+  color: var(--color-secondary, #A8A8A8);
+}
+.wishing-jar.is-dark .jar-caption.is-full-text {
+  border-color: rgba(227,74,117,.32);
+  background: rgba(227,74,117,.14);
+  color: var(--color-brand, #E34A75);
 }
 
 @keyframes neck-shimmer {

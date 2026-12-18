@@ -1,5 +1,5 @@
 /* 唯一色板来源：根目录《色彩规范.md》。页面与独立组件共享语义变量。 */
-page, .tabbar, .add-menu, .add-fab {
+page, :host, .tabbar, .add-menu, .add-fab {
   --color-page: #FAFAFA;
   --color-card: #FFFFFF;
   --color-surface: #F5F5F5;

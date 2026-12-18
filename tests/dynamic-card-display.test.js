@@ -144,11 +144,21 @@ test('V4 趣味交互与小红书1:1评论：拍一拍AI头顶气泡、弹性连
   const commentView = require('../utils/comment-view')
   const ai = require('../utils/ai')
 
-  // 拍一拍头顶 AI 台词气泡 + 弹性琴弦组件
-  assert.match(homeWxml, /class="pat-speech-bubble"/)
+  // 拍一拍头顶 AI 台词气泡 + 弹性琴弦组件 + 心情明信片头像朗读与双人对话动效
+  assert.match(homeWxml, /class="pat-speech-bubble\b/)
   assert.match(homeWxml, /<elastic-string/)
+  assert.match(homeWxml, /class="note-fly-token"/)
+  assert.match(homeWxml, /bindtap="acceptMoodNoteCard"/)
   assert.match(homeJs, /pickPatSpeech\(/)
   assert.match(homeJs, /onStringPluck\(/)
+  assert.match(homeJs, /reciteOnSelfAvatar\(/)
+  assert.match(homeJs, /playNoteDialogue\(/)
+  const themeCss = read('../utils/theme.wxss')
+  assert.match(themeCss, /page,\s*:host/, '自定义组件需通过 :host 继承语义色变量，确保弹性连线可见')
+  const eventWxml = read('../pages/event/index.wxml')
+  assert.doesNotMatch(eventWxml, /class="eyebrow"/, '事件详情页顶部不应保留冗余副标题')
+  assert.match(eventWxml, /class="ai-prism-badge"/)
+  assert.match(eventWxml, /class="ai-recap-toolbar"/)
   const speech = ai.pickPatSpeech('unknown-evt', '噜妹', 0)
   assert.ok(speech.length >= 4 && speech.length <= 16)
 

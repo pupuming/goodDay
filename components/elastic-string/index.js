@@ -85,8 +85,11 @@ Component({
         this.moved = false
         return
       }
+      this.pluckOnce(-13)
+    },
+    pluckOnce(impulse = -15) {
       if (!this.world) return
-      physics.pluck(this.world, -13)
+      physics.pluck(this.world, impulse)
       this.setData(renderState(this.world))
       this.startLoop()
     }

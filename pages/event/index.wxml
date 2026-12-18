@@ -7,7 +7,7 @@
 <view class="page-shell event-page page-reveal {{themeClass}}" style="padding-top:{{topInset}}px">
   <view class="route-back-row"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text><text wx:if="{{event.id && isCreator}}" class="timeline-delete" aria-role="button" bindtap="deleteEvent">删除事件</text></view>
   <block wx:if="{{event.id}}">
-  <view class="event-topbar"><view class="event-heading-block"><text class="eyebrow">{{phaseCaption}} · {{countdownText}}</text><text class="page-heading">{{event.title || '共同时间线'}}</text></view><view class="top-actions"><button class="more-button" bindtap="openInvite">成员</button><button class="more-button" wx:if="{{isCreator}}" bindtap="editEvent">编辑</button></view></view>
+  <view class="event-topbar"><view class="event-heading-block"><text class="page-heading">{{event.title || '共同时间线'}}</text></view><view class="top-actions"><button class="more-button" bindtap="openInvite">成员</button><button class="more-button" wx:if="{{isCreator}}" bindtap="editEvent">编辑</button></view></view>
   <view class="event-cover" bindtap="openDuring">
     <event-cover slides="{{coverSlides}}" identity="{{coverKey}}" fallback="{{heroImage}}" paused="{{composerOpen || inviteModalOpen}}" bind:failed="onEventCoverError"/>
     <view class="cover-scrim"></view>
@@ -78,23 +78,36 @@
   </view>
 
   <view wx:if="{{selectedPhase === 'after' && aiRecapOpen}}" class="ai-recap-panel">
-    <view class="ai-drawer-head">
-      <text class="ai-drawer-kicker">SHIGUANG RECAP · AI 回顾手记</text>
-      <text class="ai-drawer-close" bindtap="closeRecapAI">收起</text>
+    <view class="ai-recap-head">
+      <view class="ai-prism-badge">
+        <text class="ai-prism-star">✦</text>
+        <text class="ai-prism-label">AI 拾光手记</text>
+      </view>
+      <text class="ai-recap-dismiss" aria-role="button" bindtap="closeRecapAI">×</text>
     </view>
     <view class="ai-tone-tabs">
       <text wx:for="{{aiRecapTones}}" wx:key="key" class="ai-tone-tab {{aiRecapTone === item.key ? 'active' : ''}}" data-tone="{{item.key}}" bindtap="switchRecapTone">{{item.label}}</text>
     </view>
-    <view wx:if="{{aiRecapLoading}}" class="ai-inline-loading">正在把你们的瞬间编织成一段手记…</view>
+    <view wx:if="{{aiRecapLoading}}" class="ai-recap-loading">
+      <view class="ai-prism-orb"></view>
+      <text class="ai-loading-copy">正在把你们的瞬间编织成手记…</text>
+    </view>
     <block wx:elif="{{aiRecap}}">
-      <text wx:if="{{aiRecap.title}}" class="ai-recap-title">「{{aiRecap.title}}」</text>
-      <text class="ai-recap-text">{{aiRecap.text}}</text>
-      <view class="ai-recap-ops">
-        <button class="ai-recap-btn-voice {{aiVoicePlaying ? 'is-playing' : ''}}" loading="{{aiVoiceLoading}}" disabled="{{aiVoiceLoading}}" bindtap="playEventRecapVoice">{{aiVoicePlaying ? '❚❚ 暂停朗读' : '◉ 听语音明信片'}}{{aiVoiceDuration ? ' ' + aiVoiceDuration : ''}}</button>
-        <button class="ai-recap-btn-ghost" bindtap="refreshRecapAI">换一版</button>
-        <button class="ai-recap-btn-primary" bindtap="useRecapAsMoment">填入回味</button>
+      <view class="ai-recap-quote-box">
+        <text wx:if="{{aiRecap.title}}" class="ai-recap-title">「{{aiRecap.title}}」</text>
+        <text class="ai-recap-text">{{aiRecap.text}}</text>
       </view>
-      <text class="ai-inline-footnote">由 AI 辅助生成 · 语音由 MiniMax Speech 2.8 合成</text>
+      <view class="ai-recap-toolbar">
+        <view class="ai-voice-chip {{aiVoicePlaying ? 'is-playing' : ''}} {{aiVoiceLoading ? 'is-loading' : ''}}" aria-role="button" bindtap="playEventRecapVoice">
+          <view wx:if="{{aiVoicePlaying}}" class="ai-wave-bars" aria-hidden="true"><view class="ai-wave-bar b1"></view><view class="ai-wave-bar b2"></view><view class="ai-wave-bar b3"></view></view>
+          <text wx:else class="ai-voice-icon">{{aiVoiceLoading ? '···' : '▶'}}</text>
+          <text class="ai-voice-label">{{aiVoiceLoading ? '合成中' : aiVoicePlaying ? '暂停' : '朗读'}}{{aiVoiceDuration ? ' ' + aiVoiceDuration : ''}}</text>
+        </view>
+        <view class="ai-recap-right-ops">
+          <text class="ai-recap-refresh-link" aria-role="button" bindtap="refreshRecapAI">换一句</text>
+          <view class="ai-recap-use-btn" aria-role="button" bindtap="useRecapAsMoment">✦ 填入回味</view>
+        </view>
+      </view>
     </block>
   </view>
   <button wx:if="{{selectedPhase === actualPhase && !composerOpen}}" class="event-fab" aria-label="添加动态" bindtap="openComposer">＋</button>

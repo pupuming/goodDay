@@ -20,16 +20,16 @@
   position: absolute;
   top: 0;
   left: 0;
-  width: 10rpx;
-  height: 3rpx;
+  width: 11rpx;
+  height: 3.5rpx;
   border-radius: 999rpx;
-  background: var(--color-brand);
-  opacity: .36;
+  background: var(--color-brand, #D83B68);
+  opacity: .56;
   transition: transform 42ms linear, opacity .18s ease;
   will-change: transform;
 }
 .elastic-string-box.is-dragging .string-dash {
-  opacity: .72;
+  opacity: .88;
 }
 
 .string-bead {
@@ -39,13 +39,13 @@
   width: 14rpx;
   height: 14rpx;
   border-radius: 50%;
-  background: var(--color-brand);
-  opacity: .84;
-  box-shadow: 0 0 0 6rpx var(--color-brand-subtle);
+  background: var(--color-brand, #D83B68);
+  opacity: .92;
+  box-shadow: 0 0 0 6rpx var(--color-brand-soft, #F9E6EC);
   transition: transform 42ms linear, box-shadow .18s ease;
   will-change: transform;
 }
 .string-bead.is-taut {
   opacity: 1;
-  box-shadow: 0 0 0 12rpx var(--color-brand-soft);
+  box-shadow: 0 0 0 12rpx var(--color-brand-soft, #F9E6EC);
 }
