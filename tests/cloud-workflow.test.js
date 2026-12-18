@@ -189,28 +189,49 @@ test('较旧的微信选图接口返回统一的照片路径', async () => {
   assert.equal(paths[0].tempFilePath, 'wxfile://a.jpg')
 })
 
-test('微信审核额度用完时返回具体原因，动态和回应可在额度恢复后重试', async () => {
-  let review = () => ({ errCode: 0, result: { suggest: 'pass' } })
-  const call = setup({ msgSecCheck: async () => review() })
-  await call('甲', 'upsertEvent', event)
-  const posted = await call('甲', 'addMoment', event.id, { text: '已发布的动态' })
+test('体验版默认在微信审核返回 45009 时降级放行，关闭开关后恢复严格拦截', async () => {
+  let msgReview = () => { throw Object.assign(new Error('api freq out of limit'), { errCode: 45009 }) }
+  let imgReview = () => ({ errcode: 45009 })
+  const degraded = setup({ msgSecCheck: async () => msgReview(), imgSecCheck: async () => imgReview() })
+  await degraded('甲', 'upsertEvent', event)
+  const renamed = await degraded('甲', 'saveProfile', 'name', '星星大王✨')
+  assert.equal(renamed.ok, true)
+  assert.equal(renamed.name, '星星大王✨')
+  const uploaded = await degraded('甲', 'upload', event.id, '/9j/AQ==')
+  assert.equal(uploaded.ok, true)
+  msgReview = () => ({ errcode: 45009 })
+  const posted = await degraded('甲', 'addMoment', event.id, { text: '降级发布的动态', images: [uploaded.file] })
+  assert.equal(posted.ok, true)
   const momentId = posted.state.events[0].moments[0].id
+  assert.equal((await degraded('甲', 'addMomentComment', event.id, momentId, null, '降级回应')).ok, true)
+  // 真实违规内容即使开启降级仍必须拦截
+  msgReview = () => ({ errCode: 0, result: { suggest: 'risky' } })
+  assert.equal((await degraded('甲', 'saveProfile', 'name', '违规昵称')).ok, false)
+  imgReview = () => { throw Object.assign(new Error('rejected'), { errCode: 87014 }) }
+  assert.equal((await degraded('甲', 'upload', event.id, '/9j/AQ==')).ok, false)
 
-  review = () => { throw Object.assign(new Error('api freq out of limit'), { errCode: 45009 }) }
-  const blockedPost = await call('甲', 'addMoment', event.id, { text: '新动态' })
+  // 关闭降级开关（提审/正式版模式）时，45009 返回额度提示并在恢复后可重试
+  let strictReview = () => ({ errCode: 0, result: { suggest: 'pass' } })
+  const strict = setup({ msgSecCheck: async () => strictReview() }, { SECURITY_QUOTA_FALLBACK: 'false' })
+  await strict('甲', 'upsertEvent', event)
+  const strictPosted = await strict('甲', 'addMoment', event.id, { text: '已发布的动态' })
+  const strictMomentId = strictPosted.state.events[0].moments[0].id
+
+  strictReview = () => { throw Object.assign(new Error('api freq out of limit'), { errCode: 45009 }) }
+  const blockedPost = await strict('甲', 'addMoment', event.id, { text: '新动态' })
   assert.equal(blockedPost.ok, false)
   assert.match(blockedPost.error, /额度已用完/)
-  review = () => ({ errcode: 45009 })
-  const blockedComment = await call('甲', 'addMomentComment', event.id, momentId, null, '新回应')
+  strictReview = () => ({ errcode: 45009 })
+  const blockedComment = await strict('甲', 'addMomentComment', event.id, strictMomentId, null, '新回应')
   assert.equal(blockedComment.ok, false)
   assert.match(blockedComment.error, /额度已用完/)
-  const beforeRetry = (await call('甲', 'snapshot')).state.events[0].moments
+  const beforeRetry = (await strict('甲', 'snapshot')).state.events[0].moments
   assert.equal(beforeRetry.length, 1)
   assert.equal(beforeRetry[0].comments.length, 0)
 
-  review = () => ({ errCode: 0, result: { suggest: 'pass' } })
-  assert.equal((await call('甲', 'addMoment', event.id, { text: '新动态' })).ok, true)
-  assert.equal((await call('甲', 'addMomentComment', event.id, momentId, null, '新回应')).ok, true)
+  strictReview = () => ({ errCode: 0, result: { suggest: 'pass' } })
+  assert.equal((await strict('甲', 'addMoment', event.id, { text: '新动态' })).ok, true)
+  assert.equal((await strict('甲', 'addMomentComment', event.id, strictMomentId, null, '新回应')).ok, true)
 })
 test('云端编辑和重新读取时保留区域及地点分类', async () => {
   const call = setup()

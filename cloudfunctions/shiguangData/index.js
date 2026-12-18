@@ -650,16 +650,33 @@ async function mutate(tx, uid, request, legacyPhotos) {
   return {}
 }
 
+// 体验版应急开关：微信内容审核返回 45009（当日额度耗尽）时降级放行；
+// 提交微信审核或发布正式版前请将默认值改为 false，或在云函数环境变量设置 SECURITY_QUOTA_FALLBACK=false。
+function allowQuotaFallback() {
+  const flag = typeof process === 'undefined' ? '' : String(process.env.SECURITY_QUOTA_FALLBACK ?? '').trim().toLowerCase()
+  if (['0', 'false', 'off'].includes(flag)) return false
+  if (['1', 'true', 'on'].includes(flag)) return true
+  return true
+}
+
 async function securityCheck(method, payload) {
   let result
   try {
     result = await cloud.openapi.security[method](payload)
   } catch (error) {
     const code = Number(error.errCode ?? error.errcode)
+    if (code === 45009 && allowQuotaFallback()) {
+      console.warn('content security quota fallback', method, code)
+      return
+    }
     console.warn('content security', method, code)
     check(false, securityErrorMessage(code))
   }
   const code = Number(result?.errCode ?? result?.errcode)
+  if (code === 45009 && allowQuotaFallback()) {
+    console.warn('content security quota fallback', method, code)
+    return
+  }
   check(code === 0, securityErrorMessage(code))
   if (method === 'msgSecCheck') check(result.result?.suggest === 'pass', '文字未通过微信安全审核')
 }

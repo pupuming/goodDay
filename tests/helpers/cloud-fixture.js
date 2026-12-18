@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const vm = require('node:vm')
 const crypto = require('node:crypto')
 
-function setup(security = { msgSecCheck: async () => ({ errCode: 0, result: { suggest: 'pass' } }), imgSecCheck: async () => ({ errCode: 0 }) }) {
+function setup(security = { msgSecCheck: async () => ({ errCode: 0, result: { suggest: 'pass' } }), imgSecCheck: async () => ({ errCode: 0 }) }, env = {}) {
   const tables = new Map()
   let transactions = Promise.resolve()
   const db = {
@@ -61,7 +61,7 @@ function setup(security = { msgSecCheck: async () => ({ errCode: 0, result: { su
     getWXContext: () => ({ APPID: 'wx3010a5fbe5e2a213', OPENID: identity.getStore() })
   }
   vm.runInNewContext(fs.readFileSync(require.resolve('../../cloudfunctions/shiguangData'), 'utf8'), {
-    exports: api, require: name => name === 'crypto' ? crypto : name.startsWith('./') ? require('../../cloudfunctions/shiguangData/' + name.slice(2)) : sdk, console, Buffer, Date: TestDate
+    exports: api, require: name => name === 'crypto' ? crypto : name.startsWith('./') ? require('../../cloudfunctions/shiguangData/' + name.slice(2)) : sdk, console, Buffer, Date: TestDate, process: { env }
   })
   const call = async (user, action, ...args) => {
     const id = crypto.createHash('sha256').update('wx3010a5fbe5e2a213:' + user).digest('hex')
