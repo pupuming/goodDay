@@ -1,0 +1,7 @@
+<view class="elastic-string-box {{dragging ? 'is-dragging' : ''}}"
+  catchtouchstart="onTouchStart" catchtouchmove="onTouchMove" catchtouchend="onTouchEnd" catchtouchcancel="onTouchEnd" catchtap="onTapString">
+  <view class="elastic-canvas" style="width:{{width}}rpx;height:{{height}}rpx;">
+    <view wx:for="{{segments}}" wx:key="id" class="string-dash" style="{{item.style}}"></view>
+    <view class="string-bead {{dragging ? 'is-taut' : ''}}" style="{{beadStyle}}"></view>
+  </view>
+</view>

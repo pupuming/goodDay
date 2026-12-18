@@ -65,7 +65,7 @@
         <view class="companion-stage layout-{{companionLayout}}">
           <block wx:if="{{companionLayout === 'two'}}">
             <view class="duo-stage">
-              <view class="companion-tile {{pattedMemberId === memberAvatars[0].id ? 'is-patted' : ''}}" data-id="{{memberAvatars[0].id}}" catchtap="onAvatarTap">
+              <view class="companion-tile {{pattedMemberId === memberAvatars[0].id || stringPlucked ? 'is-patted' : ''}}" data-id="{{memberAvatars[0].id}}" catchtap="onAvatarTap">
                 <view class="member-top-slot">
                   <text class="member-status-pill is-self" catchtap="openStatusEditor">{{memberAvatars[0].status || '设置状态'}}</text>
                 </view>
@@ -76,13 +76,16 @@
                 </view>
                 <text class="person-name">{{memberAvatars[0].name}}</text>
               </view>
-              <view class="duo-bridge" aria-hidden="true">
-                <view class="duo-bridge-line"><view class="duo-dash"></view><view class="duo-heart-dot"></view><view class="duo-dash"></view></view>
+              <view class="duo-bridge">
+                <elastic-string bind:pluck="onStringPluck" />
               </view>
-              <view class="companion-tile {{pattedMemberId === memberAvatars[1].id ? 'is-patted' : ''}}" data-id="{{memberAvatars[1].id}}" catchtap="onAvatarTap">
+              <view class="companion-tile {{pattedMemberId === memberAvatars[1].id || stringPlucked ? 'is-patted' : ''}}" data-id="{{memberAvatars[1].id}}" catchtap="onAvatarTap">
                 <view wx:if="{{pattedMemberId === memberAvatars[1].id}}" class="pat-float-pill">+5%</view>
                 <view class="member-top-slot">
-                  <text wx:if="{{memberAvatars[1].status}}" class="member-status-pill">{{memberAvatars[1].status}}</text>
+                  <view wx:if="{{patSpeechMemberId === memberAvatars[1].id && patSpeechText}}" class="pat-speech-bubble">
+                    <text class="pat-speech-text">{{patSpeechText}}</text>
+                  </view>
+                  <text wx:elif="{{memberAvatars[1].status}}" class="member-status-pill">{{memberAvatars[1].status}}</text>
                   <text wx:elif="{{memberAvatars[1].dailyMood}}" class="member-status-pill">{{memberAvatars[1].moodEmoji}} {{memberAvatars[1].dailyMood}}</text>
                 </view>
                 <view class="story-ring size-duo">
@@ -102,7 +105,10 @@
                   <view wx:for="{{memberAvatars}}" wx:key="id" class="companion-tile many-tile {{pattedMemberId === item.id ? 'is-patted' : ''}}" data-id="{{item.id}}" catchtap="onAvatarTap">
                     <view wx:if="{{pattedMemberId === item.id && !item.isSelf}}" class="pat-float-pill">+5%</view>
                     <view class="member-top-slot">
-                      <text wx:if="{{item.isSelf}}" class="member-status-pill is-self" catchtap="openStatusEditor">{{item.status || '设置状态'}}</text>
+                      <view wx:if="{{patSpeechMemberId === item.id && patSpeechText}}" class="pat-speech-bubble">
+                        <text class="pat-speech-text">{{patSpeechText}}</text>
+                      </view>
+                      <text wx:elif="{{item.isSelf}}" class="member-status-pill is-self" catchtap="openStatusEditor">{{item.status || '设置状态'}}</text>
                       <text wx:elif="{{item.status}}" class="member-status-pill">{{item.status}}</text>
                       <text wx:elif="{{item.dailyMood}}" class="member-status-pill">{{item.moodEmoji}} {{item.dailyMood}}</text>
                     </view>
@@ -123,7 +129,10 @@
               <view wx:for="{{memberAvatars}}" wx:key="id" class="companion-tile {{pattedMemberId === item.id ? 'is-patted' : ''}}" data-id="{{item.id}}" catchtap="onAvatarTap">
                 <view wx:if="{{pattedMemberId === item.id && !item.isSelf}}" class="pat-float-pill">+5%</view>
                 <view class="member-top-slot">
-                  <text wx:if="{{item.isSelf}}" class="member-status-pill is-self" catchtap="openStatusEditor">{{item.status || '设置状态'}}</text>
+                  <view wx:if="{{patSpeechMemberId === item.id && patSpeechText}}" class="pat-speech-bubble">
+                    <text class="pat-speech-text">{{patSpeechText}}</text>
+                  </view>
+                  <text wx:elif="{{item.isSelf}}" class="member-status-pill is-self" catchtap="openStatusEditor">{{item.status || '设置状态'}}</text>
                   <text wx:elif="{{item.status}}" class="member-status-pill">{{item.status}}</text>
                   <text wx:elif="{{item.dailyMood}}" class="member-status-pill">{{item.moodEmoji}} {{item.dailyMood}}</text>
                 </view>

@@ -135,3 +135,45 @@ test('V3 旗舰升级：杂志风大图首屏、1~5+人自适应搭子排布、�
     assert.match(tpl, /page-reveal/, `${page} 应具备内容平滑渐现过渡`)
   }
 })
+
+test('V4 趣味交互与小红书1:1评论：拍一拍AI头顶气泡、弹性连线、左置大操作区与半屏楼中楼折叠抽屉', () => {
+  const homeWxml = read('../pages/home/index.wxml')
+  const homeJs = read('../pages/home/index.js')
+  const dynamicWxml = read('../pages/dynamic/index.wxml')
+  const dynamicJs = read('../pages/dynamic/index.js')
+  const commentView = require('../utils/comment-view')
+  const ai = require('../utils/ai')
+
+  // 拍一拍头顶 AI 台词气泡 + 弹性琴弦组件
+  assert.match(homeWxml, /class="pat-speech-bubble"/)
+  assert.match(homeWxml, /<elastic-string/)
+  assert.match(homeJs, /pickPatSpeech\(/)
+  assert.match(homeJs, /onStringPluck\(/)
+  const speech = ai.pickPatSpeech('unknown-evt', '噜妹', 0)
+  assert.ok(speech.length >= 4 && speech.length <= 16)
+
+  // 动态页操作区在所属记忆左侧 + 小红书 1:1 评论预览/快捷条/半屏抽屉
+  const actionBlock = dynamicWxml.match(/<view class="post-actions">[\s\S]*?<\/view>\s*<view wx:if="\{\{item\.commentRows\.length\}\}"/)?.[0] || ''
+  assert.ok(actionBlock.indexOf('post-action-cluster') < actionBlock.indexOf('memory-origin-pill'), '操作区应位于所属记忆胶囊左侧')
+  assert.match(dynamicWxml, /class="xhs-quick-bar"/)
+  assert.match(dynamicWxml, /class="xhs-comment-sheet"/)
+  assert.match(dynamicWxml, /class="xhs-like-col/)
+  assert.match(dynamicWxml, /class="xhs-expand-row"/)
+  assert.match(dynamicWxml, /class="xhs-emoji-strip"/)
+  assert.match(dynamicJs, /commentView\.commentThreads\(/)
+
+  // commentThreads 树形结构验证
+  const threads = commentView.commentThreads({
+    authorId: 'u1',
+    comments: [
+      { id: 'c1', authorId: 'u1', authorName: '甲', text: '主评一', createdAt: 1, likedBy: ['u2'] },
+      { id: 'r1', authorId: 'u2', authorName: '乙', text: '回复一', parentId: 'c1', replyToId: 'c1', createdAt: 2 },
+      { id: 'r2', authorId: 'u1', authorName: '甲', text: '回复二', parentId: 'c1', replyToId: 'r1', createdAt: 3 }
+    ]
+  }, 'u2')
+  assert.equal(threads.length, 1)
+  assert.equal(threads[0].author, true)
+  assert.equal(threads[0].liked, true)
+  assert.equal(threads[0].replyCount, 2)
+  assert.equal(threads[0].replies[1].replyName, '乙')
+})

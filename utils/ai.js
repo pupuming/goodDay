@@ -24,6 +24,15 @@ const FALLBACK_PAT_ECHOES = [
   '拍拍 {name}，距离下一次碰面又近了一点点'
 ]
 
+const FALLBACK_PAT_SPEECHES = [
+  '别拍啦，发型要乱啦',
+  '收到！我也在想见面',
+  '再拍一下就满瓶咯',
+  '晚风先替我打个招呼',
+  '嘿，被你发现我在发呆',
+  '好运已接收，见面分你一半'
+]
+
 function callAI(action, params = {}, { cacheKey = '', ttlMs = 0, force = false } = {}) {
   const now = Date.now()
   if (cacheKey && !force) {
@@ -107,6 +116,18 @@ function pickPatEcho(eventId, memberName, cursor = 0) {
     : FALLBACK_PAT_ECHOES
   const template = pool[cursor % pool.length]
   return template.replace(/\{name\}/g, memberName || '搭子')
+}
+
+function pickPatSpeech(eventId, memberName, cursor = 0) {
+  const cached = memCache.get(`patEchoes:${eventId}`)
+  const hasAI = Array.isArray(cached?.data?.echoes) && cached.data.echoes.length > 0
+  const pool = hasAI ? cached.data.echoes : FALLBACK_PAT_SPEECHES
+  const raw = String(pool[cursor % pool.length] || FALLBACK_PAT_SPEECHES[0])
+    .replace(/\{name\}/g, memberName || '')
+    .replace(/^[“"「]+|[”"」]+$/g, '')
+    .trim()
+  if (!raw) return FALLBACK_PAT_SPEECHES[cursor % FALLBACK_PAT_SPEECHES.length]
+  return raw.length > 16 ? raw.slice(0, 16) : raw
 }
 
 function getBottleCard({ eventId, forceNew = false }) {
@@ -234,6 +255,7 @@ module.exports = {
   VOICE_OPTIONS,
   RECAP_TONE_OPTIONS,
   FALLBACK_PAT_ECHOES,
+  FALLBACK_PAT_SPEECHES,
   callAI,
   getMoodNote,
   sendMoodNote,
@@ -241,6 +263,7 @@ module.exports = {
   getChemistryNote,
   preloadPatEchoes,
   pickPatEcho,
+  pickPatSpeech,
   getBottleCard,
   getBottleAlbum,
   getPrepSuggest,

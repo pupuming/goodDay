@@ -1,0 +1,51 @@
+@import "../../utils/theme.wxss";
+
+.elastic-string-box {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 96rpx;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+}
+
+.elastic-canvas {
+  position: relative;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.string-dash {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 10rpx;
+  height: 3rpx;
+  border-radius: 999rpx;
+  background: var(--color-brand);
+  opacity: .36;
+  transition: transform 42ms linear, opacity .18s ease;
+  will-change: transform;
+}
+.elastic-string-box.is-dragging .string-dash {
+  opacity: .72;
+}
+
+.string-bead {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: var(--color-brand);
+  opacity: .84;
+  box-shadow: 0 0 0 6rpx var(--color-brand-subtle);
+  transition: transform 42ms linear, box-shadow .18s ease;
+  will-change: transform;
+}
+.string-bead.is-taut {
+  opacity: 1;
+  box-shadow: 0 0 0 12rpx var(--color-brand-soft);
+}

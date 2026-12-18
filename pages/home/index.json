@@ -3,6 +3,7 @@
   "usingComponents": {
     "event-cover": "/components/event-cover/index",
     "wishing-jar": "/components/wishing-jar/index",
+    "elastic-string": "/components/elastic-string/index",
     "heart-rain": "/components/heart-rain/index",
     "brand-loading": "/components/brand-loading/index"
   },

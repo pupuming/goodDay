@@ -92,7 +92,7 @@ Page({
     monthLabel: '', approachOffset: 0, memberAvatars: [], memberNames: '', eventPhase: 'before', todayMood: '', todayMoodDisplay: '未记录',
     lastSeenLabel: '新的故事，从这次开始', topInset: 70, menuTop: 48, menuHeight: 32, headerRightInset: 108, hasOwnDailyMood: false, entryVisible: false, entryClosing: false, entryTimeKicker: poeticTimeKicker(), entrySaving: false, entryError: '', entryMoods: ENTRY_MOODS,
     selectedEntryMood: '', entryMoodShared: true, themeClass: '', prepCompleted: 0, prepTotal: 0,
-    countdownProgress: 0, dateStamp: '', heroImage: '/assets/travel/travel-hero.jpg', ownStatus: '', anticipationHearts: [], displayAnticipation: 0, jarColors: [], companionLayout: 'two', pattedMemberId: '', patActive: false, patNotice: '轻点搭子头像拍一拍，装满心愿瓶', flyingHeart: null, heartOffset: 0, heartX: 0, heartY: 0, jarRotateX: 0, jarRotateY: 0, jarTiltZ: 0, jarPouring: false, showerHearts: [], sensorOffset: 0, sensorOffsetY: 0, jarDragging: false,
+    countdownProgress: 0, dateStamp: '', heroImage: '/assets/travel/travel-hero.jpg', ownStatus: '', anticipationHearts: [], displayAnticipation: 0, jarColors: [], companionLayout: 'two', pattedMemberId: '', patSpeechMemberId: '', patSpeechText: '', stringPlucked: false, patActive: false, patNotice: '', flyingHeart: null, heartOffset: 0, heartX: 0, heartY: 0, jarRotateX: 0, jarRotateY: 0, jarTiltZ: 0, jarPouring: false, showerHearts: [], sensorOffset: 0, sensorOffsetY: 0, jarDragging: false,
     buddyStatus: '', coverEditorOpen: false, coverSaving: false, coverDraftSrc: '',
     coverThumbs: [], coverIndex: 0, coverZoom: 1, coverX: 50, coverY: 50, statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusError: '', statusSaving: false, statusKeyboardHeight: 0,
     statusPresets: ['很幸福', '期待见面', '今天也在想你', '准备出发啦', '忙里偷闲中', '保持好心情'],
@@ -735,13 +735,17 @@ Page({
     if (this.lastPatAt && now - this.lastPatAt < 320) return
     this.lastPatAt = now
     clearTimeout(this.patResetTimer)
+    clearTimeout(this.patSpeechTimer)
     clearTimeout(this.flyHeartTimer)
     const color = member.memberColor || '#D83B68'
     const nextPercent = Math.min(100, (Number(this.data.displayAnticipation) || 0) + 5)
     this.patEchoCursor = (this.patEchoCursor || 0) + 1
+    const speech = ai.pickPatSpeech(this.data.event.id, member.name, this.patEchoCursor)
     this.getJarComponent()?.dropHeart(color)
     this.setData({
       pattedMemberId: member.id,
+      patSpeechMemberId: member.id,
+      patSpeechText: speech,
       patActive: false,
       patNotice: '',
       displayAnticipation: nextPercent
@@ -749,6 +753,9 @@ Page({
     this.patResetTimer = setTimeout(() => {
       this.setData({ pattedMemberId: '' })
     }, 1080)
+    this.patSpeechTimer = setTimeout(() => {
+      this.setData({ patSpeechMemberId: '', patSpeechText: '' })
+    }, 2400)
     try {
       const saved = await store.increaseAnticipation(this.data.event.id, 5)
       if (saved && getCurrentPages().slice(-1)[0] === this) {
@@ -756,6 +763,26 @@ Page({
         if (latest) this.setData({ displayAnticipation: Math.max(nextPercent, Math.min(100, Number(latest.anticipationCount) || 0)) })
       }
     } catch (_) {}
+  },
+  async onStringPluck() {
+    if (!this.data.event?.id) return
+    const now = Date.now()
+    if (this.lastPluckAt && now - this.lastPluckAt < 450) return
+    this.lastPluckAt = now
+    clearTimeout(this.pluckTimer)
+    this.setData({ stringPlucked: true })
+    this.pluckTimer = setTimeout(() => {
+      this.setData({ stringPlucked: false })
+    }, 580)
+    const buddy = (this.data.memberAvatars || []).find(item => !item.isSelf)
+    if (buddy) {
+      await this.patMember(buddy)
+    } else {
+      const nextPercent = Math.min(100, (Number(this.data.displayAnticipation) || 0) + 5)
+      this.getJarComponent()?.dropHeart('#D83B68')
+      this.setData({ displayAnticipation: nextPercent })
+      try { await store.increaseAnticipation(this.data.event.id, 5) } catch (_) {}
+    }
   },
   onJarTap() {
     this.startAnticipationMotion()
@@ -833,6 +860,8 @@ Page({
     clearTimeout(this.pourPoseTimer)
     clearTimeout(this.showerTimer)
     clearTimeout(this.patResetTimer)
+    clearTimeout(this.patSpeechTimer)
+    clearTimeout(this.pluckTimer)
     clearTimeout(this.flyHeartTimer)
     if (this.motionHandler && typeof wx.offDeviceMotionChange === 'function') wx.offDeviceMotionChange(this.motionHandler)
     if (this.motionListening && typeof wx.stopDeviceMotionListening === 'function') wx.stopDeviceMotionListening()

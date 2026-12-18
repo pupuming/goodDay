@@ -37,7 +37,13 @@ Page({
     composerOpen: false, composerKeyboardHeight: 0, editingMomentId: '', draftText: '', draftImages: [],
     selectedMood: '', moods: ['期待', '开心', '平静', '感动'], submitting: false,
     targetEventId: '', targetEventIndex: 0, targetTitle: '选择一场相聚', targetPhaseLabel: '',
-    targetOptions: [], stopOptions: [], selectedStopIndex: 0, selectedStopId: '', historicalStop: null
+    targetOptions: [], stopOptions: [], selectedStopIndex: 0, selectedStopId: '', historicalStop: null,
+    selfAvatarId: '', selfAvatarLabel: '我',
+    commentSheetOpen: false, commentSheetEventId: '', commentSheetMomentId: '', commentSheetCount: 0,
+    commentThreads: [], expandedThreads: {}, commentDraft: '', commentCanSend: false,
+    commentTargetId: '', commentMode: '', commentTargetLabel: '', commentFocus: false,
+    commentBusy: false, commentKeyboardHeight: 0,
+    quickEmojis: ['😊', '🥰', '😂', '🥹', '👏', '✨']
   },
   onLoad() { this.updateHeaderLayout() },
   onResize() { this.updateHeaderLayout() },
@@ -81,7 +87,7 @@ Page({
       this.handleAddAction(action)
     }
   },
-  syncTabBarCover() { this.getTabBar()?.setCovered(Boolean(this.data.composerOpen)) },
+  syncTabBarCover() { this.getTabBar()?.setCovered(Boolean(this.data.composerOpen || this.data.commentSheetOpen)) },
   load() {
     const state = store.getState() || { user: {}, companions: [] }
     const events = store.getMemberEvents(state.user.id)
@@ -135,16 +141,25 @@ Page({
     const historicalStop = this.data.historicalStop
     if (historicalStop && !stops.some(stop => stop.id === historicalStop.id)) stopOptions.push(historicalStop)
     const stopIndex = stopOptions.findIndex(stop => stop.id === this.data.selectedStopId)
+    const selfName = renderEmoji(state.user?.name || '我')
     this.setData({
       groups, selectedGroupId, moments, targetOptions, stopOptions,
       targetEventId: resolvedTargetId,
       targetEventIndex: targetOptions.findIndex(event => event.id === resolvedTargetId),
       targetTitle: target.title,
       targetPhaseLabel: target.phaseLabel || '',
-      selectedStopIndex: Math.max(0, stopIndex)
+      selectedStopIndex: Math.max(0, stopIndex),
+      selfAvatarId: state.user?.id || '',
+      selfAvatarLabel: firstGrapheme(selfName, '我')
     })
-    store.showAvatars?.(this, moments.filter(moment => !moment.authorRemoved).map(moment => moment.authorId))
+    const avatarIds = [state.user?.id].filter(Boolean)
+    moments.forEach(moment => {
+      if (!moment.authorRemoved && moment.authorId) avatarIds.push(moment.authorId)
+      ;(moment.commentRows || []).forEach(c => { if (!c.deletedAt && !c.authorRemoved && c.authorId) avatarIds.push(c.authorId) })
+    })
+    store.showAvatars?.(this, [...new Set(avatarIds)])
     store.loadPhotos(this, moments, () => this.load())
+    if (this.data.commentSheetOpen) this.refreshCommentSheet()
   },
   toggleBookmarkFilter() {
     this.setData({ onlyBookmarks: !this.data.onlyBookmarks })
@@ -317,8 +332,172 @@ Page({
     await momentActions.setMomentLike(this, eventId, moment, () => this.load())
   },
   addComment(event) {
-    const { eventId, id } = event.currentTarget.dataset
-    this.openMoment(eventId, id, true)
+    this.openCommentSheet(event)
+  },
+  openCommentSheet(event) {
+    const { eventId, id, focus } = event.currentTarget.dataset
+    if (!eventId || !id) return
+    this.commentRequestId = ''
+    this.setData({
+      commentSheetOpen: true,
+      commentSheetEventId: eventId,
+      commentSheetMomentId: id,
+      expandedThreads: {},
+      commentDraft: '',
+      commentCanSend: false,
+      commentTargetId: '',
+      commentMode: '',
+      commentTargetLabel: '',
+      commentKeyboardHeight: 0,
+      commentFocus: Boolean(focus)
+    })
+    this.refreshCommentSheet()
+    this.syncTabBarCover()
+  },
+  refreshCommentSheet() {
+    const { commentSheetEventId, commentSheetMomentId } = this.data
+    const state = store.getState() || { user: {} }
+    const event = store.getMemberEvent(commentSheetEventId)
+    const moment = event?.moments?.find(item => item.id === commentSheetMomentId && !item.deletedAt)
+    if (!moment) {
+      this.closeCommentSheet()
+      return
+    }
+    const threads = commentView.commentThreads(moment, state.user?.id)
+    const count = commentView.visibleCommentCount(moment)
+    this.setData({ commentThreads: threads, commentSheetCount: count })
+    const ids = []
+    threads.forEach(t => {
+      if (!t.deletedAt && !t.authorRemoved && t.authorId) ids.push(t.authorId)
+      ;(t.replies || []).forEach(r => { if (!r.authorRemoved && r.authorId) ids.push(r.authorId) })
+    })
+    if (ids.length) store.showAvatars?.(this, [...new Set(ids)])
+  },
+  closeCommentSheet() {
+    if (this.data.commentBusy) return
+    this.commentRequestId = ''
+    this.setData({
+      commentSheetOpen: false,
+      commentFocus: false,
+      commentKeyboardHeight: 0,
+      commentDraft: '',
+      commentCanSend: false,
+      commentTargetId: '',
+      commentMode: '',
+      commentTargetLabel: ''
+    })
+    this.syncTabBarCover()
+  },
+  toggleThreadExpand(event) {
+    const id = event.currentTarget.dataset.id
+    if (!id) return
+    const next = { ...(this.data.expandedThreads || {}), [id]: !this.data.expandedThreads?.[id] }
+    this.setData({ expandedThreads: next })
+  },
+  findSheetComment(commentId) {
+    for (const thread of (this.data.commentThreads || [])) {
+      if (thread.id === commentId) return thread
+      const reply = (thread.replies || []).find(item => item.id === commentId)
+      if (reply) return reply
+    }
+    return null
+  },
+  chooseSheetCommentTarget(event) {
+    if (this.data.commentBusy) return
+    const { id, mode } = event.currentTarget.dataset
+    const comment = this.findSheetComment(id)
+    if (!comment || comment.deletedAt || (mode === 'edit' && !comment.mine) || (mode === 'reply' && comment.mine)) return
+    this.commentRequestId = ''
+    this.setData({
+      commentTargetId: id,
+      commentMode: mode,
+      commentTargetLabel: comment.authorName,
+      commentDraft: mode === 'edit' ? (comment.text || comment.displayText || '') : '',
+      commentCanSend: mode === 'edit',
+      commentFocus: true
+    })
+  },
+  resetSheetCommentInput() {
+    this.commentRequestId = ''
+    this.setData({ commentDraft: '', commentCanSend: false, commentTargetId: '', commentMode: '', commentTargetLabel: '', commentFocus: false })
+  },
+  onSheetCommentInput(event) {
+    const value = event.detail.value
+    this.setData({ commentDraft: value, commentCanSend: Boolean((value || '').trim()) })
+  },
+  appendQuickEmoji(event) {
+    if (this.data.commentBusy) return
+    const emoji = event.currentTarget.dataset.emoji || ''
+    if (!emoji) return
+    const next = (this.data.commentDraft || '') + emoji
+    if (next.length > 500) return
+    this.setData({ commentDraft: next, commentCanSend: Boolean(next.trim()) })
+  },
+  onSheetKeyboardChange(event) {
+    if (this.data.commentSheetOpen) this.setData({ commentKeyboardHeight: event.detail.height || 0 })
+  },
+  onSheetCommentBlur() {
+    this.setData({ commentKeyboardHeight: 0, commentFocus: false })
+  },
+  async submitSheetComment() {
+    const text = (this.data.commentDraft || '').trim()
+    const { commentSheetEventId, commentSheetMomentId, commentMode, commentTargetId, commentBusy } = this.data
+    if (!text || commentBusy || !commentSheetEventId || !commentSheetMomentId) return
+    const user = store.getState()?.user
+    if (!user) return
+    const requestId = this.commentRequestId ||= momentActions.newRequestId()
+    this.setData({ commentBusy: true })
+    try {
+      const saved = commentMode === 'edit'
+        ? await store.updateMomentComment(commentSheetEventId, commentSheetMomentId, commentTargetId, user.id, text)
+        : await store.addMomentComment(commentSheetEventId, commentSheetMomentId, { id: user.id, name: user.name }, text, commentTargetId || '', requestId)
+      if (saved) {
+        this.resetSheetCommentInput()
+        this.load()
+      } else {
+        wx.showToast({ title: '评论未能保存，请重试', icon: 'none' })
+      }
+    } finally {
+      this.setData({ commentBusy: false })
+    }
+  },
+  async likeSheetComment(event) {
+    if (this.likingSheetComment) return
+    const comment = this.findSheetComment(event.currentTarget.dataset.id)
+    if (!comment || comment.deletedAt) return
+    this.likingSheetComment = true
+    try {
+      if (await store.setCommentLike(this.data.commentSheetEventId, this.data.commentSheetMomentId, comment.id, !comment.liked)) {
+        this.load()
+      }
+    } finally {
+      this.likingSheetComment = false
+    }
+  },
+  deleteSheetComment(event) {
+    const id = event.currentTarget.dataset.id
+    const comment = this.findSheetComment(id)
+    if (!comment?.mine || comment.deletedAt || this.data.commentBusy) return
+    const confirmColor = this.data.themeClass ? '#FF6672' : '#ED4956'
+    wx.showModal({
+      title: '删除这条评论？',
+      confirmText: '删除',
+      confirmColor,
+      success: async result => {
+        if (!result.confirm || this.data.commentBusy) return
+        this.setData({ commentBusy: true })
+        try {
+          if (await store.deleteMomentComment(this.data.commentSheetEventId, this.data.commentSheetMomentId, id, store.getState()?.user?.id)) {
+            if (id === this.data.commentTargetId) this.resetSheetCommentInput()
+            this.load()
+          } else {
+            wx.showToast({ title: '删除失败，请重试', icon: 'none' })
+          }
+        } finally {
+          this.setData({ commentBusy: false })
+        }
+      }
+    })
   },
   openMomentDetail(event) {
     const { eventId, id } = event.currentTarget.dataset

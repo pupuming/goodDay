@@ -49,22 +49,43 @@
         <text wx:if="{{item.hasLongText}}" class="caption-more" aria-role="button" data-key="{{item.key}}" catchtap="toggleText">{{item.expanded ? '收起' : '更多'}}</text>
       </view>
       <view class="post-actions">
+        <view class="post-action-cluster">
+          <view class="post-action heart-action {{item.liked ? 'liked' : ''}}" aria-role="button" aria-label="{{item.liked ? '取消点赞' : '点赞'}}" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="toggleLike">
+            <view class="action-svg icon-heart {{item.liked ? 'is-active' : ''}}" aria-hidden="true"></view>
+            <text class="action-num">{{item.likeCount}}</text>
+          </view>
+          <view class="post-action comment-action" aria-role="button" aria-label="回应动态，{{item.commentCount}} 条评论" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="addComment">
+            <view class="action-svg icon-comment" aria-hidden="true"></view>
+            <text class="action-num">{{item.commentCount}}</text>
+          </view>
+          <view class="post-action bookmark-action {{item.bookmarked ? 'bookmarked' : ''}}" aria-role="button" aria-label="{{item.bookmarked ? '取消收藏' : '收藏'}}" data-key="{{item.key}}" bindtap="toggleBookmark">
+            <view class="action-svg icon-bookmark {{item.bookmarked ? 'is-active' : ''}}" aria-hidden="true"></view>
+          </view>
+        </view>
         <view class="memory-origin-pill" aria-role="button" aria-label="查看所属记忆：{{item.groupName}}" data-event-id="{{item.eventId}}" bindtap="openEvent">
           <text class="memory-origin-dot">✦</text>
           <text class="memory-origin-name">{{item.groupName}}</text>
           <text class="memory-origin-arrow">›</text>
         </view>
-        <view class="post-action-cluster">
-          <view class="post-action heart-action {{item.liked ? 'liked' : ''}}" aria-role="button" aria-label="{{item.liked ? '取消点赞' : '点赞'}}" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}} {{item.likeCount}}</view>
-          <view class="post-action comment-action" aria-role="button" aria-label="回应动态，{{item.commentCount}} 条评论" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="addComment"><text class="comment-action-label">评论</text><text class="comment-action-count">{{item.commentCount}}</text></view>
-          <view class="post-action bookmark-action {{item.bookmarked ? 'bookmarked' : ''}}" aria-role="button" aria-label="{{item.bookmarked ? '取消收藏' : '收藏'}}" data-key="{{item.key}}" bindtap="toggleBookmark"><view class="bookmark-icon" aria-hidden="true"></view></view>
-        </view>
       </view>
-      <view wx:if="{{item.commentRows.length}}" class="post-comments-preview" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="openMomentDetail">
+      <view wx:if="{{item.commentRows.length}}" class="post-comments-preview" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="openCommentSheet">
         <view wx:for="{{item.previewComments}}" wx:for-item="comment" wx:key="id" class="comment-preview-row {{comment.isReply ? 'reply' : ''}}">
-          <text class="comment-preview-name">{{comment.authorName || '朋友'}}<text wx:if="{{comment.replyName}}"> 回复 {{comment.replyName}}</text>：</text><text>{{comment.previewText}}</text>
+          <view class="comment-mini-avatar">
+            <image wx:if="{{!comment.deletedAt && !comment.authorRemoved && profileAvatars['u' + comment.authorId]}}" class="profile-avatar-image" src="{{profileAvatars['u' + comment.authorId]}}" mode="aspectFill" />
+            <text wx:else>{{comment.avatarLabel || '友'}}</text>
+          </view>
+          <view class="comment-preview-copy">
+            <text class="comment-preview-name">{{comment.authorName || '朋友'}}<text wx:if="{{comment.author}}" class="xhs-author-pill">作者</text><text wx:if="{{comment.replyName}}" class="comment-reply-hint"> 回复 {{comment.replyName}}</text>：</text><text class="comment-preview-text">{{comment.previewText}}</text>
+          </view>
         </view>
-        <text wx:if="{{item.commentCount > item.previewComments.length}}" class="comment-detail-link">查看全部 {{item.commentCount}} 条评论 ›</text>
+        <text wx:if="{{item.commentCount > item.previewComments.length}}" class="comment-detail-link">展开全部 {{item.commentCount}} 条评论 ›</text>
+      </view>
+      <view class="xhs-quick-bar" aria-role="button" data-event-id="{{item.eventId}}" data-id="{{item.id}}" data-focus="1" bindtap="openCommentSheet">
+        <view class="xhs-quick-avatar">
+          <image wx:if="{{selfAvatarId && profileAvatars['u' + selfAvatarId]}}" class="profile-avatar-image" src="{{profileAvatars['u' + selfAvatarId]}}" mode="aspectFill" />
+          <text wx:else>{{selfAvatarLabel}}</text>
+        </view>
+        <view class="xhs-quick-input">说点什么…</view>
       </view>
     </view>
   </view>
@@ -93,6 +114,111 @@
     <view class="sheet-actions">
       <button class="sheet-secondary" disabled="{{submitting || draftImages.length >= 9}}" bindtap="choosePhotos">添加照片</button>
       <button class="sheet-primary publish-button" loading="{{submitting}}" disabled="{{submitting}}" bindtap="publishMoment">{{editingMomentId ? '保存修改' : '发布动态'}}</button>
+    </view>
+  </view>
+</view>
+
+<!-- Xiaohongshu 1:1 Half-Screen Comment Drawer -->
+<view wx:if="{{commentSheetOpen}}" class="xhs-comment-backdrop {{themeClass}}" bindtap="closeCommentSheet">
+  <view class="xhs-comment-sheet" catchtap="noop">
+    <view class="xhs-sheet-handle"></view>
+    <view class="xhs-sheet-header">
+      <text class="xhs-sheet-title">{{commentSheetCount ? '共 ' + commentSheetCount + ' 条评论' : '评论'}}</text>
+      <text class="xhs-sheet-close" aria-role="button" aria-label="关闭评论" bindtap="closeCommentSheet">×</text>
+    </view>
+
+    <scroll-view class="xhs-sheet-list" scroll-y enhanced show-scrollbar="{{false}}">
+      <view wx:if="{{!commentThreads.length}}" class="xhs-sheet-empty">
+        <text class="xhs-empty-copy">留下第一句评论吧</text>
+      </view>
+
+      <view wx:for="{{commentThreads}}" wx:for-item="thread" wx:key="id" class="xhs-thread">
+        <view class="xhs-comment-item">
+          <view class="xhs-avatar">
+            <image wx:if="{{!thread.deletedAt && !thread.authorRemoved && profileAvatars['u' + thread.authorId]}}" class="profile-avatar-image" src="{{profileAvatars['u' + thread.authorId]}}" mode="aspectFill" />
+            <text wx:else>{{thread.avatarLabel || '友'}}</text>
+          </view>
+          <view class="xhs-comment-main">
+            <view wx:if="{{thread.deletedAt}}" class="xhs-deleted-copy">{{thread.displayText}}</view>
+            <block wx:else>
+              <view class="xhs-author-row">
+                <text class="xhs-author-name">{{thread.authorName}}</text>
+                <text wx:if="{{thread.author}}" class="xhs-author-pill">作者</text>
+              </view>
+              <view class="xhs-comment-body" data-id="{{thread.id}}" data-mode="reply" bindtap="chooseSheetCommentTarget">{{thread.displayText}}</view>
+              <view class="xhs-comment-meta">
+                <text class="xhs-time">{{thread.relativeTime || thread.time}}</text>
+                <text wx:if="{{!thread.mine}}" class="xhs-meta-action" data-id="{{thread.id}}" data-mode="reply" bindtap="chooseSheetCommentTarget">回复</text>
+                <block wx:if="{{thread.mine}}">
+                  <text class="xhs-meta-action" data-id="{{thread.id}}" data-mode="edit" bindtap="chooseSheetCommentTarget">编辑</text>
+                  <text class="xhs-meta-action is-danger" data-id="{{thread.id}}" bindtap="deleteSheetComment">删除</text>
+                </block>
+              </view>
+            </block>
+          </view>
+          <view wx:if="{{!thread.deletedAt}}" class="xhs-like-col {{thread.liked ? 'is-liked' : ''}}" aria-role="button" data-id="{{thread.id}}" bindtap="likeSheetComment">
+            <view class="xhs-heart-svg {{thread.liked ? 'is-active' : ''}}"></view>
+            <text wx:if="{{thread.likes}}" class="xhs-like-num">{{thread.likes}}</text>
+          </view>
+        </view>
+
+        <!-- Nested Level-2 Replies (Collapsible XHS style) -->
+        <view wx:if="{{thread.replyCount}}" class="xhs-replies">
+          <view wx:for="{{thread.replies}}" wx:for-item="reply" wx:for-index="replyIdx" wx:key="id"
+            wx:if="{{replyIdx === 0 || expandedThreads[thread.id]}}" class="xhs-comment-item is-reply">
+            <view class="xhs-avatar is-sm">
+              <image wx:if="{{!reply.authorRemoved && profileAvatars['u' + reply.authorId]}}" class="profile-avatar-image" src="{{profileAvatars['u' + reply.authorId]}}" mode="aspectFill" />
+              <text wx:else>{{reply.avatarLabel || '友'}}</text>
+            </view>
+            <view class="xhs-comment-main">
+              <view class="xhs-author-row">
+                <text class="xhs-author-name">{{reply.authorName}}</text>
+                <text wx:if="{{reply.author}}" class="xhs-author-pill">作者</text>
+              </view>
+              <view class="xhs-comment-body" data-id="{{reply.id}}" data-mode="reply" bindtap="chooseSheetCommentTarget">
+                <text wx:if="{{reply.replyName}}" class="xhs-reply-prefix">回复 {{reply.replyName}}：</text>{{reply.displayText}}
+              </view>
+              <view class="xhs-comment-meta">
+                <text class="xhs-time">{{reply.relativeTime || reply.time}}</text>
+                <text wx:if="{{!reply.mine}}" class="xhs-meta-action" data-id="{{reply.id}}" data-mode="reply" bindtap="chooseSheetCommentTarget">回复</text>
+                <block wx:if="{{reply.mine}}">
+                  <text class="xhs-meta-action" data-id="{{reply.id}}" data-mode="edit" bindtap="chooseSheetCommentTarget">编辑</text>
+                  <text class="xhs-meta-action is-danger" data-id="{{reply.id}}" bindtap="deleteSheetComment">删除</text>
+                </block>
+              </view>
+            </view>
+            <view class="xhs-like-col {{reply.liked ? 'is-liked' : ''}}" aria-role="button" data-id="{{reply.id}}" bindtap="likeSheetComment">
+              <view class="xhs-heart-svg {{reply.liked ? 'is-active' : ''}}"></view>
+              <text wx:if="{{reply.likes}}" class="xhs-like-num">{{reply.likes}}</text>
+            </view>
+          </view>
+
+          <view wx:if="{{thread.replyCount > 1}}" class="xhs-expand-row" aria-role="button" data-id="{{thread.id}}" bindtap="toggleThreadExpand">
+            <view class="xhs-expand-dash"></view>
+            <text class="xhs-expand-text">{{expandedThreads[thread.id] ? '收起回复' : '展开 ' + (thread.replyCount - 1) + ' 条回复'}}</text>
+            <text class="xhs-expand-chevron">{{expandedThreads[thread.id] ? '⌃' : '⌄'}}</text>
+          </view>
+        </view>
+      </view>
+      <view class="xhs-list-spacer"></view>
+    </scroll-view>
+
+    <!-- Sticky Bottom Input Dock with XHS Quick Emoji Strip -->
+    <view class="xhs-input-dock {{commentKeyboardHeight ? 'is-keyboard' : ''}}" style="bottom:{{commentKeyboardHeight}}px">
+      <view wx:if="{{commentTargetId}}" class="xhs-target-bar">
+        <text>{{commentMode === 'edit' ? '正在编辑评论' : '回复 ' + commentTargetLabel}}</text>
+        <text wx:if="{{!commentBusy}}" class="xhs-target-cancel" bindtap="resetSheetCommentInput">取消</text>
+      </view>
+      <view class="xhs-emoji-strip">
+        <text wx:for="{{quickEmojis}}" wx:key="*this" class="xhs-emoji-item" data-emoji="{{item}}" bindtap="appendQuickEmoji">{{item}}</text>
+      </view>
+      <view class="xhs-input-row">
+        <input class="xhs-input-field" placeholder="爱评论的人运气都不会差…" value="{{commentDraft}}" maxlength="500"
+          focus="{{commentFocus}}" disabled="{{commentBusy}}" fixed="{{true}}" adjust-position="{{false}}"
+          bindinput="onSheetCommentInput" bindkeyboardheightchange="onSheetKeyboardChange" bindblur="onSheetCommentBlur"
+          confirm-type="send" bindconfirm="submitSheetComment" placeholder-class="input-placeholder" />
+        <button class="xhs-send-btn {{commentCanSend ? 'is-ready' : ''}}" disabled="{{!commentCanSend || commentBusy}}" loading="{{commentBusy}}" bindtap="submitSheetComment">{{commentMode === 'edit' ? '保存' : '发送'}}</button>
+      </view>
     </view>
   </view>
 </view>
