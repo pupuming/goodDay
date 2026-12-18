@@ -1,15 +1,12 @@
 const physics = require('../../utils/jar-physics')
 
-// Body chamber in WXML sits at left = (160 - 120) / 2 = 20rpx, top = 56rpx
-const BODY_LEFT = 20
-const BODY_TOP = 56
 const TICK_MS = 48
 
 function formatHearts(hearts) {
   return hearts.map(h => {
     const size = Math.round(h.r * 2.15)
-    const lx = (h.x - BODY_LEFT - size / 2).toFixed(1)
-    const ly = (h.y - BODY_TOP - size / 2).toFixed(1)
+    const lx = (h.x - size / 2).toFixed(1)
+    const ly = (h.y - size / 2).toFixed(1)
     const deg = Math.round((h.angle * 180) / Math.PI)
     return {
       id: h.id,
@@ -19,6 +16,13 @@ function formatHearts(hearts) {
   })
 }
 
+function makeTiltStyle(gammaDeg = 0, betaDeg = 0) {
+  const ry = Math.max(-16, Math.min(16, (Number(gammaDeg) || 0) * 0.28)).toFixed(1)
+  const rx = Math.max(-12, Math.min(12, -(Number(betaDeg) || 0) * 0.22)).toFixed(1)
+  const rz = Math.max(-10, Math.min(10, (Number(gammaDeg) || 0) * 0.16)).toFixed(1)
+  return `transform: perspective(460rpx) rotateY(${ry}deg) rotateX(${rx}deg) rotateZ(${rz}deg);`
+}
+
 Component({
   properties: {
     percent: {
@@ -26,10 +30,9 @@ Component({
       value: 0,
       observer(val) {
         const clamped = Math.max(0, Math.min(100, Math.round(Number(val) || 0)))
-        const mistOpacity = (0.18 + (clamped / 100) * 0.82).toFixed(2)
+        const mistOpacity = (0.16 + (clamped / 100) * 0.84).toFixed(2)
         this.setData({ displayPercent: clamped, isFull: clamped >= 100, mistOpacity })
         if (this.world) {
-          // Avoid double-spawning when dropHeart() was just called by patMember()
           const justDropped = this.lastDropAt && Date.now() - this.lastDropAt < 650
           if (!justDropped) {
             physics.syncCount(this.world, clamped, this.data.colors, true)
@@ -58,14 +61,15 @@ Component({
   data: {
     displayPercent: 0,
     isFull: false,
-    mistOpacity: '0.28',
+    mistOpacity: '0.24',
     dropping: false,
+    tiltStyle: '',
     renderedHearts: []
   },
   lifetimes: {
     ready() {
       const clamped = Math.max(0, Math.min(100, Math.round(Number(this.data.percent) || 0)))
-      const mistOpacity = (0.18 + (clamped / 100) * 0.82).toFixed(2)
+      const mistOpacity = (0.16 + (clamped / 100) * 0.84).toFixed(2)
       this.world = physics.createWorld(clamped, this.data.colors)
       this.quietFrames = 0
       this.setData({
@@ -92,7 +96,6 @@ Component({
           this.stopLoop()
           return
         }
-        // Run 3 substeps per 48ms tick; CSS linear transition interpolates smoothly at 60fps on GPU
         physics.step(this.world)
         physics.step(this.world)
         physics.step(this.world)
@@ -117,9 +120,10 @@ Component({
     setTilt(gammaDeg, betaDeg) {
       if (!this.world || this.dragging) return
       physics.setGravityFromTilt(this.world, gammaDeg, betaDeg)
+      this.setData({ tiltStyle: makeTiltStyle(gammaDeg, betaDeg) })
       this.wake()
     },
-    shake(strength = 8) {
+    shake(strength = 7) {
       if (!this.world) return
       physics.shake(this.world, strength)
       this.wake()
@@ -150,7 +154,10 @@ Component({
       const dx = touch.pageX - this.dragStart.x
       const dy = touch.pageY - this.dragStart.y
       if (Math.abs(dx) > 6 || Math.abs(dy) > 6) this.dragMoved = true
-      physics.setGravityFromTilt(this.world, Math.max(-65, Math.min(65, dx * 0.95)), Math.max(-45, Math.min(60, -dy * 0.75)))
+      const gx = Math.max(-65, Math.min(65, dx * 0.95))
+      const gy = Math.max(-45, Math.min(60, -dy * 0.75))
+      physics.setGravityFromTilt(this.world, gx, gy)
+      this.setData({ tiltStyle: makeTiltStyle(gx, gy) })
       this.wake()
     },
     onTouchEnd() {
@@ -158,6 +165,7 @@ Component({
       this.dragStart = null
       if (this.world) {
         physics.setGravityFromTilt(this.world, 0, 0)
+        this.setData({ tiltStyle: '' })
         this.wake()
       }
     },

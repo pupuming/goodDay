@@ -1,26 +1,26 @@
-// 2D rigid-body physics engine for the crystal wishing bottle (coordinate space: 160 x 198 rpx)
+// 2D rigid-body physics engine for the 3D crystal perfume bottle (coordinate space: 160 x 200 rpx)
 const W = 160
-const H = 198
+const H = 200
 const CX = 80
-const TOP_Y = 58
-const BOT_Y = 188
-const BODY_RX = 56
-const NECK_RX = 18
-const WALL_PAD = 4
+const TOP_Y = 66
+const BOT_Y = 178
+const BODY_RX = 54
+const NECK_RX = 17
+const WALL_PAD = 5
 // Curated editorial Rose Quartz / Champagne / Soft Iris palette (zero green per 色彩规范.md)
 const DEFAULT_COLORS = ['#D83B68', '#E5648A', '#F29CB7', '#F4B896', '#8E97FA']
 
 function maxHalfWidthAt(y) {
-  if (y < 68) return NECK_RX
-  if (y < 92) {
-    const t = (y - 68) / 24
+  if (y < 76) return NECK_RX
+  if (y < 104) {
+    const t = (y - 76) / 28
     return NECK_RX + (BODY_RX - NECK_RX) * (t * t * (3 - 2 * t))
   }
-  if (y > BOT_Y - 32) {
-    const dy = y - (BOT_Y - 32)
-    const r = 32
+  if (y > BOT_Y - 28) {
+    const dy = y - (BOT_Y - 28)
+    const r = 28
     const inset = r - Math.sqrt(Math.max(0, r * r - dy * dy))
-    return Math.max(18, BODY_RX - inset * 0.88)
+    return Math.max(20, BODY_RX - inset * 0.85)
   }
   return BODY_RX
 }
@@ -28,24 +28,24 @@ function maxHalfWidthAt(y) {
 function targetHeartCount(percent) {
   const p = Math.max(0, Math.min(100, Number(percent) || 0))
   if (p <= 0) return 0
-  return Math.max(1, Math.min(18, Math.round(p / 5.6)))
+  return Math.max(1, Math.min(16, Math.round(p / 6.2)))
 }
 
 function createHeart(index, color, fromNeck = false, seed = 0) {
   const pseudo = Math.sin((index + 1) * 12.9898 + seed * 78.233) * 43758.5453
   const frac = pseudo - Math.floor(pseudo)
   const frac2 = Math.abs(Math.sin((index + 3) * 4.17 + seed))
-  const r = 11.2 + frac * 2.4
+  const r = 10.6 + frac * 2.2
   const tone = (index + seed) % DEFAULT_COLORS.length
   return {
     id: `h-${seed}-${index}`,
-    x: CX + (frac - 0.5) * (fromNeck ? 12 : 58),
-    y: fromNeck ? TOP_Y + r + 2 : (BOT_Y - r - 8 - frac2 * 44),
-    vx: (frac - 0.5) * (fromNeck ? 1.4 : 0.75),
-    vy: fromNeck ? 1.5 : 0,
+    x: CX + (frac - 0.5) * (fromNeck ? 10 : 54),
+    y: fromNeck ? TOP_Y + r + 2 : (BOT_Y - r - 8 - frac2 * 40),
+    vx: (frac - 0.5) * (fromNeck ? 1.2 : 0.7),
+    vy: fromNeck ? 1.4 : 0,
     r,
     angle: (frac - 0.5) * 0.55,
-    va: (frac2 - 0.5) * 0.06,
+    va: (frac2 - 0.5) * 0.05,
     tone,
     color: color || DEFAULT_COLORS[tone]
   }
@@ -84,7 +84,7 @@ function syncCount(world, percent, colors = DEFAULT_COLORS, fromNeck = false) {
 
 function dropHeart(world, color) {
   world.seed += 1
-  if (world.hearts.length >= 18) {
+  if (world.hearts.length >= 16) {
     world.hearts.shift()
   }
   const tone = world.seed % DEFAULT_COLORS.length
@@ -100,12 +100,12 @@ function setGravityFromTilt(world, gammaDeg = 0, betaDeg = 0) {
   world.gy = Math.cos(radX) * Math.cos(radY) * 0.52 - Math.sin(radY) * 0.42
 }
 
-function shake(world, strength = 8) {
+function shake(world, strength = 7) {
   world.hearts.forEach((h, i) => {
     const dir = (i % 2 === 0 ? 1 : -1) * (0.42 + ((i * 7) % 10) / 12)
-    h.vx += dir * strength * 0.82
+    h.vx += dir * strength * 0.8
     h.vy -= (0.42 + ((i * 5) % 9) / 11) * strength
-    h.va += dir * 0.22
+    h.va += dir * 0.2
   })
 }
 
@@ -151,12 +151,12 @@ function step(world) {
           const rvy = b.vy - a.vy
           const vn = rvx * nx + rvy * ny
           if (vn < 0) {
-            const imp = -vn * 0.58
+            const imp = -vn * 0.56
             a.vx -= imp * nx
             a.vy -= imp * ny
             b.vx += imp * nx
             b.vy += imp * ny
-            const torque = (nx * rvy - ny * rvx) * 0.0038
+            const torque = (nx * rvy - ny * rvx) * 0.0036
             a.va += torque
             b.va -= torque
           }
@@ -164,21 +164,21 @@ function step(world) {
       }
       if (a.y + a.r > BOT_Y) {
         a.y = BOT_Y - a.r
-        if (a.vy > 0) a.vy *= -0.32
+        if (a.vy > 0) a.vy *= -0.3
         a.vx *= 0.9
         a.va = a.vx * 0.032
       }
       if (a.y - a.r < TOP_Y) {
         a.y = TOP_Y + a.r
-        if (a.vy < 0) a.vy *= -0.32
+        if (a.vy < 0) a.vy *= -0.3
       }
       const hw = Math.max(4, maxHalfWidthAt(a.y) - WALL_PAD - a.r)
       if (a.x > CX + hw) {
         a.x = CX + hw
-        if (a.vx > 0) a.vx *= -0.38
+        if (a.vx > 0) a.vx *= -0.36
       } else if (a.x < CX - hw) {
         a.x = CX - hw
-        if (a.vx < 0) a.vx *= -0.38
+        if (a.vx < 0) a.vx *= -0.36
       }
     }
   }

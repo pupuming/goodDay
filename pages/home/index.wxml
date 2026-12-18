@@ -65,7 +65,6 @@
               </view>
               <view class="duo-bridge" aria-hidden="true">
                 <view class="duo-bridge-line"><view class="duo-dash"></view><view class="duo-heart-dot"></view><view class="duo-dash"></view></view>
-                <text class="duo-bridge-tip">轻拍头像</text>
               </view>
               <view class="companion-tile {{pattedMemberId === memberAvatars[1].id ? 'is-patted' : ''}}" data-id="{{memberAvatars[1].id}}" catchtap="onAvatarTap">
                 <view wx:if="{{pattedMemberId === memberAvatars[1].id}}" class="pat-float-pill">+5%</view>
@@ -85,7 +84,6 @@
 
           <block wx:elif="{{companionLayout === 'many'}}">
             <view class="many-stage">
-              <text class="many-stage-label">{{memberAvatars.length}} 位同行搭子 · 左右滑动轻拍</text>
               <scroll-view class="many-scroll" scroll-x show-scrollbar="{{false}}">
                 <view class="many-row">
                   <view wx:for="{{memberAvatars}}" wx:key="id" class="companion-tile many-tile {{pattedMemberId === item.id ? 'is-patted' : ''}}" data-id="{{item.id}}" catchtap="onAvatarTap">
@@ -126,7 +124,6 @@
             </view>
           </block>
         </view>
-        <text class="pat-whisper {{patActive ? 'is-highlight' : ''}}">{{patNotice}}</text>
       </view>
 
       <!-- 3. Bottom Section: Lush Editorial Cover Photo -->

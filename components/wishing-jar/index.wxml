@@ -1,36 +1,24 @@
 <view class="wishing-jar {{isFull ? 'is-full' : ''}} {{dark ? 'is-dark' : ''}} {{dropping ? 'is-dropping' : ''}}"
   catchtouchstart="onTouchStart" catchtouchmove="onTouchMove" catchtouchend="onTouchEnd" catchtouchcancel="onTouchEnd" catchtap="onTapJar">
-  <view class="bottle-stage">
-    <!-- Ground ambient reflection -->
-    <view class="bottle-shadow"></view>
+  <view class="bottle-3d-stage" style="{{tiltStyle}}">
+    <!-- Layer 0: Soft 3D caustic ground reflection -->
+    <view class="bottle-caustic"></view>
 
-    <!-- Sculpted frosted crystal stopper (gently levitates when 100%) -->
-    <view class="bottle-stopper">
-      <view class="stopper-shine"></view>
+    <!-- Layer 1: 3D Spherical Crystal Ball Stopper (levitates softly when 100%) -->
+    <view class="bottle-orb-stopper"></view>
+
+    <!-- Layer 2: Back Volumetric 3D Hand-Blown Glass Shell + Thick Base Meniscus -->
+    <view class="bottle-body bottle-shell-back"></view>
+    <view class="bottle-ambient-mist" style="opacity: {{mistOpacity}};"></view>
+    <view wx:if="{{dropping}}" class="neck-drop-glow"></view>
+
+    <!-- Layer 3: Real 2D Rigid-Body Physics Plump 3D Hearts Inside the Glass -->
+    <view class="bottle-hearts">
+      <view wx:for="{{renderedHearts}}" wx:key="id" class="phy-heart tone-{{item.tone}}" style="{{item.style}}"></view>
     </view>
 
-    <!-- Delicate glass collar ring -->
-    <view class="bottle-collar"></view>
-
-    <!-- Tapered glass neck + shimmer glow when a heart drops in -->
-    <view class="bottle-neck">
-      <view wx:if="{{dropping}}" class="neck-drop-glow"></view>
-    </view>
-
-    <!-- Crystal perfume bottle body -->
-    <view class="bottle-body">
-      <view class="bottle-ambient-mist" style="opacity: {{mistOpacity}};"></view>
-
-      <!-- Physical hearts layer (strictly bounded inside crystal walls, zero native canvas) -->
-      <view class="bottle-hearts">
-        <view wx:for="{{renderedHearts}}" wx:key="id" class="phy-heart tone-{{item.tone}}" style="{{item.style}}"></view>
-      </view>
-
-      <!-- Foreground glass specular highlights & bottom crystal base -->
-      <view class="bottle-sheen-left"></view>
-      <view class="bottle-sheen-right"></view>
-      <view class="bottle-base-refract"></view>
-    </view>
+    <!-- Layer 4: Front 3D Curved Studio Specular Highlights, Rim & Thick Crystal Bottom Refraction -->
+    <view class="bottle-shell-front"></view>
   </view>
-  <text class="jar-caption {{isFull ? 'is-full-text' : ''}}">{{isFull ? '满瓶 · 轻点下心心雨' : '期待值 ' + displayPercent + '%'}}</text>
+  <text class="jar-caption {{isFull ? 'is-full-text' : ''}}">{{displayPercent}}%</text>
 </view>

@@ -99,9 +99,10 @@ test('V3 旗舰升级：杂志风大图首屏、1~5+人自适应搭子排布、�
   const jarWxml = read('../components/wishing-jar/index.wxml')
   const jarJs = read('../components/wishing-jar/index.js')
 
-  // 无穿透纯 WXML+SVG 水晶物理心愿瓶（禁用原生 canvas 防止盖住底部弹层）
+  // 无穿透纯 WXML+SVG 3D 水晶物理心愿瓶（禁用原生 canvas 防止盖住底部弹层）
   assert.doesNotMatch(jarWxml, /<canvas/)
-  assert.match(jarWxml, /class="bottle-body"/)
+  assert.match(jarWxml, /bottle-shell-back/)
+  assert.match(jarWxml, /bottle-shell-front/)
   assert.match(jarJs, /jar-physics/)
 
   // 恢复原大卡顺序（顶部倒计时+瓶子 → 中间 1~5+ 人自适应搭子 → 底部封面图）
