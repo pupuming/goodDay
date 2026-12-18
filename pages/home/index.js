@@ -7,6 +7,23 @@ const navigation = require('../../utils/navigation')
 const { chooseEventPlace, destinationImage } = require('../../utils/places')
 const { DEFAULT_CROP, systemCover, coverStyle, coverRevision } = require('../../utils/event-cover')
 const privacy = require('../../utils/privacy')
+const { renderEmoji, firstGrapheme } = require('../../utils/emoji')
+
+const SHOWER_COLORS = ['#D83B68', '#E34A75', '#F77737', '#FCAF45', '#833AB4', '#5B6CFF']
+function buildHeartShower(members, count = 28) {
+  const palette = (members || []).map(m => m.memberColor).filter(Boolean).concat(SHOWER_COLORS)
+  const batch = Date.now()
+  return Array.from({ length: count }, (_, index) => ({
+    id: `shower-${batch}-${index}`,
+    left: 6 + ((index * 19 + (batch % 17)) % 88),
+    delay: (index % 7) * 85 + Math.floor(index / 7) * 55,
+    duration: 1650 + (index % 5) * 210,
+    size: 28 + (index % 5) * 7,
+    drift: ((index % 2 === 0 ? 1 : -1) * (24 + (index % 4) * 18)),
+    spin: ((index % 2 === 0 ? 1 : -1) * (90 + (index % 5) * 35)),
+    color: palette[index % palette.length]
+  }))
+}
 
 const PENDING_INVITE_KEY = 'shiguang-pending-invite-event'
 const ENTRY_MOODS = [
@@ -61,18 +78,33 @@ Page({
   onShareAppMessage: invitation.share,
   data: {
     loadState: 'loading',
-    avatarSrc: '', event: {}, hasEvent: false, countdown: {}, eventBuddy: '', eventDate: '', eventPlace: '', eventRange: '', eventRoute: '', groupPosition: '', hasPreviousGroup: false, hasNextGroup: false, groupMotion: '', groupChanging: false, groupRefreshing: false,
+    avatarSrc: '', event: {}, eventTitleDisplay: '', hasEvent: false, countdown: {}, eventBuddy: '', eventDate: '', eventPlace: '', eventRange: '', eventRoute: '', groupPosition: '', deckTotal: 0, deckIndex: 0, deckDots: [], hasPreviousGroup: false, hasNextGroup: false, groupMotion: '', groupChanging: false, groupRefreshing: false,
+    cardDragging: false, cardDragStyle: '', backCard1Style: '', backCard2Style: '',
     monthLabel: '', approachOffset: 0, memberAvatars: [], memberNames: '', eventPhase: 'before', todayMood: '', todayMoodDisplay: '未记录',
-    lastSeenLabel: '新的故事，从这次开始', topInset: 70, hasOwnDailyMood: false, entryVisible: false, entrySaving: false, entryError: '', entryMoods: ENTRY_MOODS,
+    lastSeenLabel: '新的故事，从这次开始', topInset: 70, menuTop: 48, menuHeight: 32, headerRightInset: 108, hasOwnDailyMood: false, entryVisible: false, entrySaving: false, entryError: '', entryMoods: ENTRY_MOODS,
     selectedEntryMood: '', entryMoodShared: true, themeClass: '', prepCompleted: 0, prepTotal: 0,
-    countdownProgress: 0, dateStamp: '', heroImage: '/assets/travel/travel-hero.jpg', ownStatus: '', anticipationHearts: [], heartOffset: 0, sensorOffset: 0, jarDragging: false,
+    countdownProgress: 0, dateStamp: '', heroImage: '/assets/travel/travel-hero.jpg', ownStatus: '', anticipationHearts: [], heartOffset: 0, heartX: 0, heartY: 0, jarRotateX: 0, jarRotateY: 0, jarTiltZ: 0, jarPouring: false, showerHearts: [], sensorOffset: 0, sensorOffsetY: 0, jarDragging: false,
     buddyStatus: '', coverEditorOpen: false, coverSaving: false, coverDraftSrc: '',
     coverThumbs: [], coverIndex: 0, coverZoom: 1, coverX: 50, coverY: 50, statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusError: '', statusSaving: false, statusKeyboardHeight: 0,
     statusPresets: ['很幸福', '期待见面', '今天也在想你', '准备出发啦', '忙里偷闲中', '保持好心情'],
     createModalOpen: false, createKeyboardHeight: 0, createTitle: '', createStartDate: '', createEndDate: '', createDateError: '', createPlace: null, choosingPlace: false, creating: false,
     inviteModalOpen: false, inviteEvent: {}, inviteMembers: [], inviteMemberCount: 1, inviteFull: false, shareCode: ''
   },
-  onLoad() { this.setData({ topInset: system.contentTopInset() }) },
+  onLoad() { this.updateHeaderMetrics() },
+  onResize() { this.updateHeaderMetrics() },
+  updateHeaderMetrics() {
+    let menu
+    let winWidth = 375
+    try { menu = wx.getMenuButtonBoundingClientRect?.() } catch (_) {}
+    try {
+      const info = typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync?.()
+      if (info?.windowWidth > 0) winWidth = info.windowWidth
+    } catch (_) {}
+    const menuTop = menu?.top > 0 ? menu.top : system.topInset()
+    const menuHeight = menu?.height > 0 ? menu.height : 32
+    const headerRightInset = menu?.left > 0 ? Math.max(96, Math.round(winWidth - menu.left + 12)) : 108
+    this.setData({ topInset: system.contentTopInset(), menuTop, menuHeight, headerRightInset })
+  },
   onReady() {
     if (this.data.loadState === 'loading') this.getTabBar()?.setCovered(true)
     else this.syncTabBarCover()
@@ -194,7 +226,7 @@ Page({
       this.coverEdit = null
       this.lastHomeActiveId = ''
       this.setData({
-        hasEvent: false, event: {}, currentUserId: userId, memberAvatars: [], groupPosition: '',
+        hasEvent: false, event: {}, eventTitleDisplay: '', currentUserId: userId, memberAvatars: [], groupPosition: '', deckTotal: 0, deckIndex: 0, deckDots: [],
         todayMood: ownMoodToday, todayMoodDisplay: ownMoodToday || '未记录', hasOwnDailyMood: Boolean(ownMoodToday),
         hasPreviousGroup: false, hasNextGroup: false, canInvite: false, shareCode: '',
         statusEditorOpen: false, statusKeyboardHeight: 0, coverEditorOpen: false, coverSaving: false,
@@ -226,10 +258,17 @@ Page({
     const dailyMoods = current.dailyMoods || []
     const ownMood = state.user.dailyMoodDate === moodDay ? state.user.dailyMood || '' :
       dailyMoods.find(mood => mood.userId === state.user.id && mood.date === moodDay)?.mood || ''
-    const memberAvatars = store.getEventMembers(current).slice(0, store.MAX_EVENT_MEMBERS).map(item => ({
-      ...item, status: statusOf(item.id), isSelf: item.id === state.user.id,
-      dailyMood: item.id === state.user.id ? '' : dailyMoods.find(mood => mood.userId === item.id)?.mood || ''
-    }))
+    const memberAvatars = store.getEventMembers(current).slice(0, store.MAX_EVENT_MEMBERS).map(item => {
+      const name = renderEmoji(item.name || '')
+      return {
+        ...item,
+        name,
+        initial: firstGrapheme(name, '友'),
+        status: renderEmoji(statusOf(item.id)),
+        isSelf: item.id === state.user.id,
+        dailyMood: item.id === state.user.id ? '' : dailyMoods.find(mood => mood.userId === item.id)?.mood || ''
+      }
+    })
     const memberNames = memberAvatars.map(item => item.name).join('、')
     const lastEvent = events.filter(item => item.id !== current.id && item.endAt <= Date.now() && item.memberIds.some(id => id !== state.user.id && current.memberIds.includes(id))).sort((left, right) => right.endAt - left.endAt)[0]
     const lastSeenLabel = lastEvent ? `上次相聚 · ${Math.max(0, Math.floor((Date.now() - lastEvent.endAt) / 86400000))}天前` : '新的故事，从这次开始'
@@ -241,14 +280,18 @@ Page({
     const inviteKey = JSON.stringify([userId, current.id, current.inviteVersion, current.creatorId, current.memberIds, eventPhase])
     const inviteChanged = this.homeInviteKey !== inviteKey
     if (inviteChanged) this.invitationRequest = null
+    const renderedRoute = (current.stops || []).map(stop => renderEmoji(stop.name)).join(' · ')
     this.setData({
       ...(inviteChanged ? { canInvite: false, shareCode: '', shareFailed: false } : {}),
       ...(!sameEvent ? { coverEditorOpen: false, coverSaving: false, statusEditorOpen: false, statusKeyboardHeight: 0 } : {}),
       groupMotion: motion, hasPreviousGroup: groupIndex > 0, hasNextGroup: groupIndex < groups.length - 1,
+      deckTotal: events.length, deckIndex: groupIndex, deckDots: events.map((_, idx) => idx === groupIndex),
+      cardDragging: false, cardDragStyle: '', backCard1Style: '', backCard2Style: '',
       phaseCopy: PHASE_COPY[eventPhase],
-      event: { ...current, moments: [] }, hasEvent: true, countdown, eventPhase, approachOffset, memberAvatars, memberNames, groupPosition: `${groupIndex + 1} / ${events.length}`,
-      eventDate: date.formatDate(current.startAt, { year: true }), eventPlace: current.stops?.[0]?.name || '地点待定',
-      eventRange: `${date.formatDate(current.startAt, { year: true })} — ${date.formatDate(current.endAt, { year: true })}`, eventRoute: (current.stops || []).map(stop => stop.name).join(' · '),
+      event: { ...current, moments: [] }, eventTitleDisplay: renderEmoji(current.subtitle && current.subtitle !== current.title ? current.subtitle : current.title || ''),
+      hasEvent: true, countdown, eventPhase, approachOffset, memberAvatars, memberNames, groupPosition: `${groupIndex + 1} / ${events.length}`,
+      eventDate: date.formatDate(current.startAt, { year: true }), eventPlace: renderEmoji(current.stops?.[0]?.name || '地点待定'),
+      eventRange: `${date.formatDate(current.startAt, { year: true })} — ${date.formatDate(current.endAt, { year: true })}`, eventRoute: renderedRoute,
       eventBuddy: memberAvatars.slice(1).map(item => item.name).join('、') || '大家', lastSeenLabel, monthLabel: date.businessDateLabel().split('月')[0] + '月', prepItems,
       prepCompleted, prepTotal: prepItems.length, countdownProgress, dateStamp: date.businessTime(Date.now()),
       todayMood: ownMood, todayMoodDisplay: ownMood || '未记录',
@@ -488,6 +531,32 @@ Page({
   enableAnticipationMotion() {
     this.startAnticipationMotion()
   },
+  onJarTap() {
+    this.startAnticipationMotion()
+    this.pourHearts()
+  },
+  pourHearts() {
+    const now = Date.now()
+    if (this.lastPourAt && now - this.lastPourAt < 1100) return
+    this.lastPourAt = now
+    clearTimeout(this.pourPoseTimer)
+    clearTimeout(this.showerTimer)
+    try { wx.vibrateShort?.({ type: 'light' }) } catch (_) {}
+    const showerHearts = buildHeartShower(this.data.memberAvatars, 28)
+    this.setData({ jarPouring: true, jarTiltZ: -26, jarRotateX: 16, heartX: -18, heartY: -26, showerHearts })
+    this.pourPoseTimer = setTimeout(() => {
+      this.setData({
+        jarPouring: false,
+        jarTiltZ: 0,
+        jarRotateX: 0,
+        heartX: this.data.sensorOffset || 0,
+        heartY: this.data.sensorOffsetY || 0
+      })
+    }, 520)
+    this.showerTimer = setTimeout(() => {
+      this.setData({ showerHearts: [] })
+    }, 3200)
+  },
   startAnticipationMotion() {
     if (this.motionListening || this.motionStarting || !this.data.hasEvent) return
     if (typeof wx.startDeviceMotionListening !== 'function' || typeof wx.onDeviceMotionChange !== 'function') {
@@ -506,13 +575,35 @@ Page({
       this.motionHandler = null
       wx.showToast({ title: '未获得方向权限，可拖动爱心', icon: 'none' })
     } })
+    if (typeof wx.startAccelerometer === 'function' && typeof wx.onAccelerometerChange === 'function' && !this.accelListening) {
+      this.accelLast = null
+      this.accelHandler = res => {
+        const x = Number(res?.x) || 0
+        const y = Number(res?.y) || 0
+        const z = Number(res?.z) || 0
+        if (this.accelLast) {
+          const delta = Math.abs(x - this.accelLast.x) + Math.abs(y - this.accelLast.y) + Math.abs(z - this.accelLast.z)
+          if (delta > 1.45) this.pourHearts()
+        }
+        this.accelLast = { x, y, z }
+      }
+      wx.onAccelerometerChange(this.accelHandler)
+      wx.startAccelerometer({ interval: 'ui', success: () => { this.accelListening = true }, fail: () => {} })
+    }
   },
   stopAnticipationMotion() {
+    clearTimeout(this.pourPoseTimer)
+    clearTimeout(this.showerTimer)
     if (this.motionHandler && typeof wx.offDeviceMotionChange === 'function') wx.offDeviceMotionChange(this.motionHandler)
     if (this.motionListening && typeof wx.stopDeviceMotionListening === 'function') wx.stopDeviceMotionListening()
+    if (this.accelHandler && typeof wx.offAccelerometerChange === 'function') wx.offAccelerometerChange(this.accelHandler)
+    if (this.accelListening && typeof wx.stopAccelerometer === 'function') wx.stopAccelerometer()
     this.motionListening = false
     this.motionStarting = false
     this.motionHandler = null
+    this.accelListening = false
+    this.accelHandler = null
+    this.accelLast = null
   },
   onDeviceMotionChange(result) {
     const beta = Number(result?.beta)
@@ -520,18 +611,29 @@ Page({
     if (!Number.isFinite(beta) || !Number.isFinite(gamma)) return
     const info = typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync()
     const landscape = Number(info.windowWidth) > Number(info.windowHeight)
-    const degrees = landscape ? beta : gamma
-    const sensitivity = landscape ? 45 : 30
-    const offset = Math.max(-48, Math.min(48, degrees / sensitivity * 48))
-    this.data.sensorOffset = offset
-    if (!this.data.jarDragging) this.setData({ heartOffset: offset })
+    const xDegrees = landscape ? beta : gamma
+    const yDegrees = landscape ? gamma : (beta - 42)
+    const offsetX = Math.max(-36, Math.min(36, xDegrees / 30 * 36))
+    const offsetY = Math.max(-32, Math.min(32, yDegrees / 35 * 32))
+    const jarRotateY = Math.max(-22, Math.min(22, xDegrees / 35 * 22))
+    const jarRotateX = Math.max(-20, Math.min(20, -yDegrees / 40 * 20))
+    const jarTiltZ = Math.max(-18, Math.min(18, xDegrees / 45 * 18))
+    this.data.sensorOffset = offsetX
+    this.data.sensorOffsetY = offsetY
+    if (!this.data.jarDragging && !this.data.jarPouring) {
+      this.setData({ heartOffset: offsetX, heartX: offsetX, heartY: offsetY, jarRotateX, jarRotateY, jarTiltZ })
+    }
+    if (beta < -22 || Math.abs(gamma) > 64) this.pourHearts()
   },
   onJarTouchStart(event) {
     this.startAnticipationMotion()
     const touch = event.touches?.[0]
     if (!touch) return
     this.jarDragStartX = touch.pageX
-    this.jarDragStartOffset = Number(this.data.heartOffset) || 0
+    this.jarDragStartY = touch.pageY
+    this.jarDragStartOffset = Number(this.data.heartX ?? this.data.heartOffset) || 0
+    this.jarDragStartOffsetY = Number(this.data.heartY) || 0
+    this.jarDidPourDrag = false
     this.setData({ jarDragging: true })
   },
   onJarTouchMove(event) {
@@ -539,12 +641,31 @@ Page({
     if (!touch || this.jarDragStartX == null) return
     const info = typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync()
     const width = Math.max(1, Number(info.windowWidth) || 375)
-    const offset = Math.max(-36, Math.min(36, this.jarDragStartOffset + (touch.pageX - this.jarDragStartX) / width * 120))
-    this.setData({ heartOffset: offset })
+    const dx = touch.pageX - this.jarDragStartX
+    const dy = touch.pageY - (this.jarDragStartY ?? touch.pageY)
+    const offsetX = Math.max(-36, Math.min(36, this.jarDragStartOffset + dx / width * 160))
+    const offsetY = Math.max(-32, Math.min(32, this.jarDragStartOffsetY + dy / width * 160))
+    const jarRotateY = Math.max(-24, Math.min(24, offsetX * 0.65))
+    const jarRotateX = Math.max(-22, Math.min(22, -offsetY * 0.65))
+    const jarTiltZ = Math.max(-22, Math.min(22, offsetX * 0.55))
+    this.setData({ heartOffset: offsetX, heartX: offsetX, heartY: offsetY, jarRotateX, jarRotateY, jarTiltZ })
+    if (!this.jarDidPourDrag && (Math.abs(dx) > 42 || Math.abs(dy) > 36)) {
+      this.jarDidPourDrag = true
+      this.pourHearts()
+    }
   },
   onJarTouchEnd() {
     this.jarDragStartX = null
-    this.setData({ jarDragging: false, heartOffset: this.data.sensorOffset || 0 })
+    this.jarDragStartY = null
+    this.setData({
+      jarDragging: false,
+      heartOffset: this.data.sensorOffset || 0,
+      heartX: this.data.sensorOffset || 0,
+      heartY: this.data.sensorOffsetY || 0,
+      jarRotateX: 0,
+      jarRotateY: 0,
+      jarTiltZ: 0
+    })
   },
   async increaseAnticipation() {
     if (!await store.increaseAnticipation(this.data.event.id)) return
@@ -854,26 +975,60 @@ Page({
     this.groupTimer = null
     this.cardTouch = null
     this.suppressCardTap = false
-    this.setData({ groupChanging: false, groupMotion: '', ...patch })
+    this.setData({ groupChanging: false, groupMotion: '', cardDragging: false, cardDragStyle: '', backCard1Style: '', backCard2Style: '', ...patch })
   },
   onCardTouchStart(event) {
     this.suppressCardTap = false
     const touch = event.touches?.length === 1 && event.touches[0]
-    this.cardTouch = touch && this.canChangeGroup() ? { x: touch.pageX, y: touch.pageY } : null
+    this.cardTouch = touch && this.canChangeGroup() ? { x: touch.pageX, y: touch.pageY, dragging: false } : null
   },
   onCardTouchMove(event) {
-    if (event.touches?.length !== 1) this.cardTouch = null
+    if (event.touches?.length !== 1 || !this.cardTouch) { this.cardTouch = null; return }
+    const touch = event.touches[0]
+    const dx = touch.pageX - this.cardTouch.x
+    const dy = touch.pageY - this.cardTouch.y
+    if (!this.cardTouch.dragging) {
+      if (Math.abs(dx) < 10 || Math.abs(dx) <= Math.abs(dy)) return
+      this.cardTouch.dragging = true
+    }
+    const canMove = dx < 0 ? this.data.hasNextGroup : this.data.hasPreviousGroup
+    const dragX = Math.max(-180, Math.min(180, canMove ? dx * 0.88 : dx * 0.25))
+    const rotate = (dragX * 0.032).toFixed(2)
+    const liftY = Math.round(Math.abs(dragX) * 0.05)
+    const progress = canMove ? Math.min(1, Math.abs(dragX) / 140) : 0
+    const b1Scale = (0.94 + progress * 0.055).toFixed(3)
+    const b1Y = Math.round(22 - progress * 14)
+    const b1Opacity = (0.76 + progress * 0.22).toFixed(2)
+    const b2Scale = (0.88 + progress * 0.055).toFixed(3)
+    const b2Y = Math.round(42 - progress * 14)
+    const b2Opacity = (0.44 + progress * 0.28).toFixed(2)
+    this.setData({
+      cardDragging: true,
+      cardDragStyle: `transform: translate3d(${dragX}px, ${liftY}px, 0) rotate(${rotate}deg);`,
+      backCard1Style: `transform: translateY(${b1Y}rpx) scale(${b1Scale}); opacity: ${b1Opacity};`,
+      backCard2Style: `transform: translateY(${b2Y}rpx) scale(${b2Scale}); opacity: ${b2Opacity};`
+    })
   },
   onCardTouchEnd(event) {
     const start = this.cardTouch
     this.cardTouch = null
     const end = event.changedTouches?.[0]
-    if (!start || !end) return
+    if (!start || !end) {
+      if (this.data.cardDragging) this.setData({ cardDragging: false, cardDragStyle: '', backCard1Style: '', backCard2Style: '' })
+      return
+    }
     const dx = end.pageX - start.x
     const dy = end.pageY - start.y
-    if (Math.abs(dx) < 45 || Math.abs(dx) <= Math.abs(dy)) return
+    if (Math.abs(dx) < 45 || Math.abs(dx) <= Math.abs(dy)) {
+      if (this.data.cardDragging) this.setData({ cardDragging: false, cardDragStyle: '', backCard1Style: '', backCard2Style: '' })
+      return
+    }
     this.suppressCardTap = true
+    this.setData({ cardDragging: false, cardDragStyle: '', backCard1Style: '', backCard2Style: '' })
     this.changeGroup(dx < 0 ? 1 : -1)
   },
-  onCardTouchCancel() { this.cardTouch = null }
+  onCardTouchCancel() {
+    this.cardTouch = null
+    if (this.data.cardDragging) this.setData({ cardDragging: false, cardDragStyle: '', backCard1Style: '', backCard2Style: '' })
+  }
 })

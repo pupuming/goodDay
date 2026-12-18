@@ -1,6 +1,7 @@
 const store = require('../../utils/store')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
+const { renderEmoji, firstGrapheme } = require('../../utils/emoji')
 
 Page({
   data: { companions: [], loaded: false, topInset: 72, themeClass: '' },
@@ -24,11 +25,15 @@ Page({
   },
   load() {
     const events = store.getMemberEvents()
-    const companions = store.getCompanions().map(item => ({
-      ...item,
-      avatarLabel: Array.from(item.name || '友')[0],
-      eventCount: events.filter(event => event.memberIds.includes(item.id)).length
-    }))
+    const companions = store.getCompanions().map(item => {
+      const name = renderEmoji(item.name || '')
+      return {
+        ...item,
+        name,
+        avatarLabel: firstGrapheme(name, '友'),
+        eventCount: events.filter(event => event.memberIds.includes(item.id)).length
+      }
+    })
     this.setData({ companions })
     store.showAvatars?.(this, companions.map(companion => companion.id))
   },

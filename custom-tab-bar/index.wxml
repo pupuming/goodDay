@@ -1,16 +1,16 @@
 <block wx:if="{{!covered}}">
   <view class="tabbar {{themeClass}}">
     <view class="tab {{selected === 0 ? 'selected' : ''}}" data-index="0" bindtap="switchTab" aria-role="tab" aria-selected="{{selected === 0}}" aria-label="拾光">
-      <text class="tab-icon">⌂</text>
-      <text>拾光</text>
+      <view class="tab-icon tab-icon-home" aria-hidden="true"></view>
+      <text class="tab-label">拾光</text>
     </view>
     <view class="tab {{selected === 1 ? 'selected' : ''}}" data-index="1" bindtap="switchTab" aria-role="tab" aria-selected="{{selected === 1}}" aria-label="动态">
-      <text class="tab-icon">◷</text>
-      <text>动态</text>
+      <view class="tab-icon tab-icon-dynamic" aria-hidden="true"></view>
+      <text class="tab-label">动态</text>
     </view>
     <view class="tab {{selected === 2 ? 'selected' : ''}}" data-index="2" bindtap="switchTab" aria-role="tab" aria-selected="{{selected === 2}}" aria-label="记忆">
-      <text class="tab-icon">▦</text>
-      <text>记忆</text>
+      <view class="tab-icon tab-icon-memories" aria-hidden="true"></view>
+      <text class="tab-label">记忆</text>
     </view>
   </view>
   <button class="add-fab {{addMenuOpen ? 'add-fab-open' : ''}}" hover-class="add-fab-pressed" bindtap="{{addMenuOpen ? 'closeAddMenu' : 'openAddMenu'}}" aria-label="{{addMenuOpen ? '关闭添加菜单' : '添加新事件或动态'}}">

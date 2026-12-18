@@ -3,18 +3,36 @@ const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
 
 const { nickname } = require('../../utils/nickname')
+const { renderEmoji } = require('../../utils/emoji')
 const cropper = require('../../utils/avatar-crop')
 const privacy = require('../../utils/privacy')
+const BOOKMARKS_KEY = 'shiguang-bookmarked-moments'
+
+function countBookmarks(userId) {
+  if (!userId) return 0
+  try {
+    const list = wx.getStorageSync(BOOKMARKS_KEY + ':' + userId)
+    return Array.isArray(list) ? list.length : 0
+  } catch (_) { return 0 }
+}
 
 Page({
-  data: { themeClass: '', darkMode: false, notificationEnabled: false, topInset: 32, user: {}, avatarSrc: '', editor: '', saving: false, keyboard: 0,
+  data: { themeClass: '', darkMode: false, notificationEnabled: false, topInset: 32, user: {}, userNameDisplay: '', bookmarkCount: 0, avatarSrc: '', editor: '', saving: false, keyboard: 0,
     canChoose: false, draft: '', nameLength: 0, nameError: '', cropReady: false, accountStatus: '正在连接', accountNumber: '', accountFailed: false },
   onLoad() { this.setData({ topInset: system.contentTopInset(), canChoose: wx.canIUse('button.open-type.chooseAvatar') }) },
   onShow() {
     if (!this.data.editor) this.refreshAccount()
     const settings = store.getSettings()
     const darkMode = settings.theme === 'dark'
-    this.setData({ themeClass: darkMode ? 'dark-theme' : '', darkMode, notificationEnabled: !!settings.notificationEnabled, user: store.getState()?.user || {} })
+    const user = store.getState()?.user || {}
+    this.setData({
+      themeClass: darkMode ? 'dark-theme' : '',
+      darkMode,
+      notificationEnabled: !!settings.notificationEnabled,
+      user,
+      userNameDisplay: renderEmoji(user.name || ''),
+      bookmarkCount: countBookmarks(user.id)
+    })
     this.getTabBar()?.setTheme(darkMode ? 'dark-theme' : '')
   },
   async refreshAccount(event) {
@@ -27,10 +45,10 @@ Page({
       }
       const user = store.getState().user
       if (user.id !== id) throw new Error('请重试')
-      this.setData({ user, accountStatus: '已登录', accountNumber: id.slice(0, 12), accountFailed: false })
+      this.setData({ user, userNameDisplay: renderEmoji(user.name || ''), bookmarkCount: countBookmarks(user.id), accountStatus: '已登录', accountNumber: id.slice(0, 12), accountFailed: false })
       store.showAvatar(this)
     } catch (error) {
-      this.setData({ user: {}, avatarSrc: '', accountStatus: '连接失败，点此重试', accountNumber: '', accountFailed: true })
+      this.setData({ user: {}, userNameDisplay: '', bookmarkCount: 0, avatarSrc: '', accountStatus: '连接失败，点此重试', accountNumber: '', accountFailed: true })
     } finally { this.refreshing = false }
   },
   openEditor(event) {
@@ -123,7 +141,7 @@ Page({
     try {
       const value = editor === 'name' ? draft.trim() : editor === 'crop' ? await cropper.exportImage(this.crop) : ''
       const user = await store.saveProfile(editor === 'name' ? 'name' : 'avatar', value)
-      this.setData({ user, saving: false })
+      this.setData({ user, userNameDisplay: renderEmoji(user.name || ''), saving: false })
       this.closeEditor()
       store.showAvatar(this)
       wx.showToast({ title: editor === 'name' ? '昵称已更新' : '头像已更新', icon: 'success' })
@@ -196,6 +214,7 @@ Page({
       wx.showToast({ title: error.message || '账号删除失败，请重试', icon: 'none' })
     }
   },
+  openBookmarks() { navigation.openPage('/pages/bookmarks/index') },
   openCompanions() { navigation.openPage('/pages/companions/index') },
   showAbout() {
     wx.showModal({ title: '关于拾光', content: '微信账号通过云开发登录。相聚、动态和照片保存在云端，加入相聚的成员可以查看。收藏与主题保存在本机。', confirmText: '隐私指引', cancelText: '知道了', success: result => {

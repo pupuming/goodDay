@@ -11,6 +11,7 @@
     "pages/memories/index",
     "pages/event-list/index",
     "pages/companions/index",
+    "pages/bookmarks/index",
     "pages/settings/index"
   ],
   "window": {

@@ -7,11 +7,12 @@
   left: 0;
   z-index: 10;
   display: flex;
-  height: 110rpx;
+  height: 112rpx;
   align-items: stretch;
   padding: 0 12rpx env(safe-area-inset-bottom);
   border-top: 1rpx solid var(--color-divider);
-  background: rgba(255,255,255,.97);
+  background: rgba(255,255,255,.94);
+  backdrop-filter: blur(18px);
   box-sizing: content-box;
 }
 .tab {
@@ -21,29 +22,79 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8rpx;
+  gap: 6rpx;
   color: var(--color-secondary);
-  font-size: 18rpx;
+  font-size: 20rpx;
+  font-weight: 500;
   line-height: 24rpx;
+  transition: color .2s ease, transform .18s cubic-bezier(.22,1,.36,1);
 }
+.tab:active { transform: scale(.92); }
 .tab-icon {
   display: block;
-  height: 36rpx;
-  font-size: 36rpx;
-  line-height: 36rpx;
+  width: 46rpx;
+  height: 46rpx;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 46rpx 46rpx;
+  transition: transform .22s cubic-bezier(.22,1,.36,1);
 }
-.tab.selected { color: var(--color-brand); }
+.tab-label { display: block; }
+.tab.selected { color: var(--color-brand); font-weight: 650; }
+.tab.selected .tab-icon { animation: tab-pop .26s cubic-bezier(.22,1,.36,1); }
+
+/* 浅色模式未选中图标 (#737373) */
+.tab-icon-home {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.8 10.6L12 3.8l8.2 6.8v8.4a1.8 1.8 0 0 1-1.8 1.8H5.6a1.8 1.8 0 0 1-1.8-1.8v-8.4z'/%3E%3Cpath d='M9.5 20.8v-6.1a2.5 2.5 0 0 1 5 0v6.1'/%3E%3C/svg%3E");
+}
+.tab-icon-dynamic {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='4.2' width='17' height='15.6' rx='4.2'/%3E%3Ccircle cx='12' cy='12' r='3.4'/%3E%3Ccircle cx='16.8' cy='7.6' r='0.9' fill='%23737373' stroke='none'/%3E%3C/svg%3E");
+}
+.tab-icon-memories {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21.2s6.8-5.7 6.8-11A6.8 6.8 0 1 0 5.2 10.2c0 5.3 6.8 11 6.8 11z'/%3E%3Ccircle cx='12' cy='10.2' r='2.5'/%3E%3C/svg%3E");
+}
+
+/* 浅色模式选中图标 (#D83B68) */
+.tab.selected .tab-icon-home {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23D83B68' d='M12 3.2L3.2 10.5a1 1 0 0 0-.3.7v8a2.3 2.3 0 0 0 2.3 2.3h4.3v-6.5a2.5 2.5 0 0 1 5 0v6.5h4.3a2.3 2.3 0 0 0 2.3-2.3v-8a1 1 0 0 0-.3-.7L12 3.2z'/%3E%3C/svg%3E");
+}
+.tab.selected .tab-icon-dynamic {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='3.8' width='18' height='16.4' rx='4.6' fill='%23D83B68'/%3E%3Ccircle cx='12' cy='12' r='3.6' fill='%23FFFFFF'/%3E%3Ccircle cx='17' cy='7.6' r='1.1' fill='%23FFFFFF'/%3E%3C/svg%3E");
+}
+.tab.selected .tab-icon-memories {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23D83B68' d='M12 2.8a7.4 7.4 0 0 0-7.4 7.4c0 5.6 6.7 11.1 7 11.4a.6.6 0 0 0 .8 0c.3-.3 7-5.8 7-11.4A7.4 7.4 0 0 0 12 2.8z'/%3E%3Ccircle cx='12' cy='10.1' r='2.8' fill='%23FFFFFF'/%3E%3C/svg%3E");
+}
+
+/* 深色模式图标 (#A8A8A8 / #E34A75) */
 .tabbar.dark-theme {
   border-color: var(--color-border);
-  background: var(--color-card);
+  background: rgba(28,28,28,.94);
 }
 .dark-theme .tab { color: var(--color-secondary); }
 .dark-theme .tab.selected { color: var(--color-brand); }
+.dark-theme .tab-icon-home {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A8A8A8' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.8 10.6L12 3.8l8.2 6.8v8.4a1.8 1.8 0 0 1-1.8 1.8H5.6a1.8 1.8 0 0 1-1.8-1.8v-8.4z'/%3E%3Cpath d='M9.5 20.8v-6.1a2.5 2.5 0 0 1 5 0v6.1'/%3E%3C/svg%3E");
+}
+.dark-theme .tab-icon-dynamic {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A8A8A8' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='4.2' width='17' height='15.6' rx='4.2'/%3E%3Ccircle cx='12' cy='12' r='3.4'/%3E%3Ccircle cx='16.8' cy='7.6' r='0.9' fill='%23A8A8A8' stroke='none'/%3E%3C/svg%3E");
+}
+.dark-theme .tab-icon-memories {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A8A8A8' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21.2s6.8-5.7 6.8-11A6.8 6.8 0 1 0 5.2 10.2c0 5.3 6.8 11 6.8 11z'/%3E%3Ccircle cx='12' cy='10.2' r='2.5'/%3E%3C/svg%3E");
+}
+.dark-theme .tab.selected .tab-icon-home {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23E34A75' d='M12 3.2L3.2 10.5a1 1 0 0 0-.3.7v8a2.3 2.3 0 0 0 2.3 2.3h4.3v-6.5a2.5 2.5 0 0 1 5 0v6.5h4.3a2.3 2.3 0 0 0 2.3-2.3v-8a1 1 0 0 0-.3-.7L12 3.2z'/%3E%3C/svg%3E");
+}
+.dark-theme .tab.selected .tab-icon-dynamic {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='3.8' width='18' height='16.4' rx='4.6' fill='%23E34A75'/%3E%3Ccircle cx='12' cy='12' r='3.6' fill='%231C1C1C'/%3E%3Ccircle cx='17' cy='7.6' r='1.1' fill='%231C1C1C'/%3E%3C/svg%3E");
+}
+.dark-theme .tab.selected .tab-icon-memories {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23E34A75' d='M12 2.8a7.4 7.4 0 0 0-7.4 7.4c0 5.6 6.7 11.1 7 11.4a.6.6 0 0 0 .8 0c.3-.3 7-5.8 7-11.4A7.4 7.4 0 0 0 12 2.8z'/%3E%3Ccircle cx='12' cy='10.1' r='2.8' fill='%231C1C1C'/%3E%3C/svg%3E");
+}
 
 .add-fab {
   position: fixed;
   right: 36rpx;
-  bottom: calc(128rpx + env(safe-area-inset-bottom));
+  bottom: calc(130rpx + env(safe-area-inset-bottom));
   z-index: 14;
   display: flex;
   width: 102rpx !important;
@@ -60,13 +111,13 @@
   border: 0;
   border-radius: 50%;
   background: linear-gradient(140deg, #833AB4, #D83B68, #F77737, #FCAF45);
-  box-shadow: 0 12rpx 28rpx rgba(216,59,104,.26);
-  transition: transform .2s ease;
+  box-shadow: 0 12rpx 28rpx rgba(216,59,104,.28);
+  transition: transform .22s cubic-bezier(.22,1,.36,1), opacity .18s ease;
 }
 .add-fab::after, .add-option::after { border: 0; }
-.add-fab-pressed { opacity: .88; }
+.add-fab-pressed { transform: scale(.93); opacity: .9; }
 .add-fab-open .add-fab-plus { transform: rotate(45deg); }
-.add-fab-plus { position: relative; width: 40rpx; height: 40rpx; transition: transform .2s ease; }
+.add-fab-plus { position: relative; width: 40rpx; height: 40rpx; transition: transform .24s cubic-bezier(.22,1,.36,1); }
 .add-fab-plus::before,
 .add-fab-plus::after {
   position: absolute;
@@ -74,6 +125,7 @@
   left: 50%;
   width: 40rpx;
   height: 4rpx;
+  border-radius: 999rpx;
   background: var(--color-inverse);
   content: "";
   transform: translate(-50%, -50%);
@@ -84,19 +136,22 @@
   position: fixed;
   z-index: 12;
   inset: 0;
-  background: rgba(0,0,0,.4);
+  background: rgba(0,0,0,.38);
+  animation: fade-in .18s ease;
 }
 .add-menu {
   position: fixed;
   z-index: 13;
   right: 36rpx;
-  bottom: calc(248rpx + env(safe-area-inset-bottom));
-  width: 260rpx;
+  bottom: calc(250rpx + env(safe-area-inset-bottom));
+  width: 264rpx;
   overflow: hidden;
   border: 1rpx solid var(--color-border);
   border-radius: 26rpx;
   background: var(--color-card);
   box-shadow: 0 16rpx 44rpx rgba(0,0,0,.14);
+  transform-origin: bottom right;
+  animation: menu-reveal .22s cubic-bezier(.22,1,.36,1);
 }
 .add-option {
   width: 100%;
@@ -117,3 +172,17 @@
 .add-menu.dark-theme { border-color: var(--color-border); background: var(--color-card); box-shadow: 0 16rpx 44rpx rgba(0,0,0,.38); }
 .dark-theme .add-option { border-color: var(--color-border); color: var(--color-text); }
 .dark-theme .add-option-pressed { background: var(--color-surface); }
+
+@keyframes tab-pop {
+  0% { transform: scale(.86); }
+  55% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes menu-reveal {
+  from { opacity: 0; transform: translateY(16rpx) scale(.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}

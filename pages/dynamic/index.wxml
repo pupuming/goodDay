@@ -11,10 +11,9 @@
       <text class="dynamic-count">{{moments.length}} 条记录</text>
     </view>
   </view>
-  <view wx:if="{{moments.length || onlyBookmarks}}" class="saved-controls"><text class="saved-filter {{onlyBookmarks ? 'selected' : ''}}" aria-role="button" bindtap="toggleBookmarkFilter">{{onlyBookmarks ? '查看全部动态' : '查看我的收藏'}}</text></view>
   <view wx:if="{{!moments.length}}" class="dynamic-empty">
-    <text class="empty-title">{{onlyBookmarks ? '还没有收藏的动态' : '还没有新的动态'}}</text>
-    <text class="empty-copy">{{onlyBookmarks ? '收藏的动态会显示在这里。' : '从右下角的「＋」添加动态。'}}</text>
+    <text class="empty-title">还没有新的动态</text>
+    <text class="empty-copy">点击右下角的「＋」记录这一刻。</text>
   </view>
 
   <view class="dynamic-feed">
@@ -26,9 +25,9 @@
         </view>
         <view class="post-author">
           <text class="author-name">{{item.authorName}}</text>
-          <text class="post-meta">{{item.groupName}}<text wx:if="{{item.locationName}}"> · {{item.locationName}}</text></text>
+          <text class="post-meta">{{item.timeLabel}}<text wx:if="{{item.locationName}}"> · {{item.locationName}}</text><text wx:if="{{item.mood}}"> · {{item.mood}}</text></text>
         </view>
-        <view class="post-menu" aria-role="button" aria-label="动态选项" data-key="{{item.key}}" bindtap="openPostMenu">···</view>
+        <view wx:if="{{item.canEdit}}" class="post-menu" aria-role="button" aria-label="编辑或删除动态" data-key="{{item.key}}" bindtap="openPostMenu">···</view>
       </view>
 
       <view wx:if="{{item.images.length}}" class="post-gallery">
@@ -49,16 +48,17 @@
         <text class="caption-text" user-select>{{item.expanded ? item.text : item.textPreview}}</text>
         <text wx:if="{{item.hasLongText}}" class="caption-more" aria-role="button" data-key="{{item.key}}" catchtap="toggleText">{{item.expanded ? '收起' : '更多'}}</text>
       </view>
-      <view wx:if="{{item.timeLabel || item.mood}}" class="post-footer">
-        <text>{{item.timeLabel}}</text>
-        <text wx:if="{{item.timeLabel && item.mood}}" class="footer-divider">·</text>
-        <text wx:if="{{item.mood}}">{{item.mood}}</text>
-      </view>
       <view class="post-actions">
-        <view class="post-action heart-action {{item.liked ? 'liked' : ''}}" aria-role="button" aria-label="{{item.liked ? '取消点赞' : '点赞'}}" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}} {{item.likeCount}}</view>
-        <view class="post-action comment-action" aria-role="button" aria-label="回应动态，{{item.commentCount}} 条评论" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="addComment"><text class="comment-action-label">评论</text><text class="comment-action-count">{{item.commentCount}}</text></view>
-        <view class="post-action" aria-role="button" aria-label="查看所属事件" data-event-id="{{item.eventId}}" bindtap="openEvent">所属相聚</view>
-        <view class="post-action bookmark-action {{item.bookmarked ? 'bookmarked' : ''}}" aria-role="button" aria-label="{{item.bookmarked ? '取消收藏' : '收藏'}}" data-key="{{item.key}}" bindtap="toggleBookmark"><view class="bookmark-icon" aria-hidden="true"></view>{{item.bookmarked ? '已收藏' : '收藏'}}</view>
+        <view class="memory-origin-pill" aria-role="button" aria-label="查看所属记忆：{{item.groupName}}" data-event-id="{{item.eventId}}" bindtap="openEvent">
+          <text class="memory-origin-dot">✦</text>
+          <text class="memory-origin-name">{{item.groupName}}</text>
+          <text class="memory-origin-arrow">›</text>
+        </view>
+        <view class="post-action-cluster">
+          <view class="post-action heart-action {{item.liked ? 'liked' : ''}}" aria-role="button" aria-label="{{item.liked ? '取消点赞' : '点赞'}}" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="toggleLike">{{item.liked ? '♥' : '♡'}} {{item.likeCount}}</view>
+          <view class="post-action comment-action" aria-role="button" aria-label="回应动态，{{item.commentCount}} 条评论" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="addComment"><text class="comment-action-label">评论</text><text class="comment-action-count">{{item.commentCount}}</text></view>
+          <view class="post-action bookmark-action {{item.bookmarked ? 'bookmarked' : ''}}" aria-role="button" aria-label="{{item.bookmarked ? '取消收藏' : '收藏'}}" data-key="{{item.key}}" bindtap="toggleBookmark"><view class="bookmark-icon" aria-hidden="true"></view></view>
+        </view>
       </view>
       <view wx:if="{{item.commentRows.length}}" class="post-comments-preview" data-event-id="{{item.eventId}}" data-id="{{item.id}}" bindtap="openMomentDetail">
         <view wx:for="{{item.previewComments}}" wx:for-item="comment" wx:key="id" class="comment-preview-row {{comment.isReply ? 'reply' : ''}}">

@@ -3,6 +3,21 @@ const store = require('../../utils/store')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
 const memoryMap = require('../../utils/memory-map')
+const { renderEmoji } = require('../../utils/emoji')
+
+function decorateMemoryEvent(event) {
+  if (!event) return event
+  return {
+    ...event,
+    title: renderEmoji(event.title || ''),
+    placesLabel: renderEmoji(event.placesLabel || ''),
+    reflection: event.reflection ? {
+      ...event.reflection,
+      text: renderEmoji(event.reflection.text || ''),
+      authorName: renderEmoji(event.reflection.authorName || '')
+    } : null
+  }
+}
 
 const DEFAULT_SCALE = 4
 const MAP_PADDING = [54, 64, 58, 54]
@@ -60,7 +75,7 @@ Page({
     }
 
     const state = store.getState()
-    const events = memoryMap.buildMemoryEvents(store.getEvents(), state?.user?.id)
+    const events = memoryMap.buildMemoryEvents(store.getEvents(), state?.user?.id).map(decorateMemoryEvent)
     const selectedEvent = events.find(event => event.id === this.data.selectedEventId)
       || events.find(event => event.id === memoryMap.defaultSelectedEvent(events))
       || null
@@ -83,7 +98,8 @@ Page({
     if (!source) return
     store.loadPhotos(this, source.moments, () => {
       if (this.data.selectedEventId !== event.id) return
-      const [updated] = memoryMap.buildMemoryEvents([source], store.getState().user.id)
+      const [rawUpdated] = memoryMap.buildMemoryEvents([source], store.getState().user.id)
+      const updated = decorateMemoryEvent(rawUpdated)
       const events = this.data.events.map(item => item.id === event.id ? updated : item)
       this.setData({ events, selectedEvent: updated })
     })

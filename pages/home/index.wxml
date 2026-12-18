@@ -2,8 +2,7 @@
 <view wx:elif="{{loadState === 'error'}}" class="retry-sync {{themeClass}}"><text class="retry-sync-title">{{accountDeleted ? '账号已删除' : signedOut ? '已退出当前设备' : '同步失败，请检查网络后重试'}}</text><button wx:if="{{signedOut}}" class="relogin-button" bindtap="resumeAccount">重新开始</button><text wx:elif="{{!accountDeleted}}" class="retry-sync-link" bindtap="onShow">点此重试</text></view>
 <block wx:else>
 <view wx:if="{{hasEvent && !entryVisible}}" class="page-shell home-page {{themeClass}}">
-  <view class="home-capsule-space" style="height: {{topInset}}px;"></view>
-  <view class="home-header">
+  <view class="home-header" style="padding-top: {{menuTop}}px; min-height: {{menuHeight}}px; padding-right: {{headerRightInset}}px;">
     <view class="settings-entry" aria-role="button" aria-label="头像，进入设置" bindtap="openSettings">
       <image wx:if="{{avatarSrc}}" class="user-portrait" src="{{avatarSrc}}" mode="aspectFill" />
       <view wx:else class="user-portrait default-portrait"></view>
@@ -13,54 +12,63 @@
       <text class="home-today-mood-value">{{todayMoodDisplay}}</text>
       <text class="home-today-mood-arrow" aria-hidden="true">⌄</text>
     </view>
-    <view class="group-nav">
-      <button class="group-arrow" aria-label="上一场相聚" disabled="{{!hasPreviousGroup || groupChanging || groupRefreshing}}" bindtap="moveGroup" data-direction="-1">
-        <view class="group-chevron group-chevron-prev" aria-hidden="true"></view>
-      </button>
-      <text class="group-position">{{groupPosition}}</text>
-      <button class="group-arrow" aria-label="下一场相聚" disabled="{{!hasNextGroup || groupChanging || groupRefreshing}}" bindtap="moveGroup" data-direction="1">
-        <view class="group-chevron" aria-hidden="true"></view>
-      </button>
+  </view>
+
+  <view class="group-card-viewport {{deckTotal > 1 ? 'has-stack' : ''}}">
+    <view wx:if="{{deckTotal > 2}}" class="deck-card-back deck-card-back-2" style="{{backCard2Style}}" aria-hidden="true"></view>
+    <view wx:if="{{deckTotal > 1}}" class="deck-card-back deck-card-back-1" style="{{backCard1Style}}" aria-hidden="true"></view>
+    <view class="meet-countdown group-card-{{eventPhase}} {{groupMotion}} {{cardDragging ? 'is-dragging' : ''}}" style="{{cardDragStyle}}" bindtap="openEvent"
+      bindtouchstart="onCardTouchStart" bindtouchmove="onCardTouchMove" bindtouchend="onCardTouchEnd" bindtouchcancel="onCardTouchCancel">
+      <view class="count-summary">
+        <view class="count-copy">
+          <view class="count-phase-pill count-phase-{{eventPhase}}">{{phaseCopy.label}}</view>
+          <view class="count-title-line"><text>{{eventPhase === 'before' ? '还有' : '相聚'}}</text><text class="count-days">{{eventPhase === 'before' ? countdown.days : eventPhase === 'during' ? '今天' : '已珍藏'}}</text><text wx:if="{{eventPhase === 'before'}}">天见面</text></view>
+          <text class="count-subtitle">{{eventDate}}</text>
+        </view>
+        <view class="anticipation-bottle {{jarPouring ? 'is-pouring' : ''}}" aria-label="期待值 {{event.anticipationCount || 0}}%，晃动或轻点撒出心心"
+          catchtouchstart="onJarTouchStart" catchtouchmove="onJarTouchMove" catchtouchend="onJarTouchEnd" catchtouchcancel="onJarTouchEnd" catchtap="onJarTap">
+          <view class="jar-stage">
+            <view class="jar-3d" style="transform: perspective(520rpx) rotateX({{jarRotateX}}deg) rotateY({{jarRotateY}}deg) rotateZ({{jarTiltZ}}deg);">
+              <view class="jar-neck"><view class="jar-lip"></view></view>
+              <view class="jar-body">
+                <view class="jar-glow"></view>
+                <view class="jar-heart-layer" style="transform: translate3d({{heartX}}rpx, {{heartY}}rpx, 0); transition: {{jarDragging ? 'none' : 'transform .2s cubic-bezier(.22,1,.36,1)'}};">
+                  <text wx:for="{{anticipationHearts}}" wx:key="id" class="jar-heart" style="left:{{item.left}}%;top:{{item.top}}%;color:{{item.color}};transform:rotate({{item.rotate}}deg) scale({{item.scale}})">♥</text>
+                </view>
+                <view class="jar-highlight jar-highlight-left"></view>
+                <view class="jar-highlight jar-highlight-right"></view>
+                <view class="jar-top-glint"></view>
+                <view class="jar-base"></view>
+              </view>
+            </view>
+            <view class="jar-shadow"></view>
+          </view>
+          <text class="bottle-label">期待值 {{event.anticipationCount || 0}}%</text>
+        </view>
+      </view>
+      <view class="count-status-row">
+        <view class="member-avatar-grid {{memberAvatars.length === 3 ? 'three' : memberAvatars.length >= 4 ? 'many' : ''}}"><view wx:for="{{memberAvatars}}" wx:key="id" class="member-avatar-item"><view wx:if="{{item.isSelf}}" class="status-pill status-pill-self {{item.status ? 'has-status' : ''}}" aria-role="button" aria-label="{{item.status ? '编辑我的状态：' + item.status : '设置我的状态'}}" catchtap="openStatusEditor">{{item.status || '设置状态'}}</view><view wx:elif="{{item.status}}" class="status-pill status-pill-buddy">{{item.status}}</view><view class="story-ring"><view class="story-avatar {{item.isSelf ? '' : 'companion-avatar'}}">
+          <image wx:if="{{profileAvatars['u' + item.id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.id]}}" mode="aspectFill" />
+          <text wx:else>{{item.initial || item.name[0]}}</text>
+        </view></view><text class="person-name">{{item.name}}</text><text wx:if="{{item.dailyMood}}" class="person-daily-mood">{{item.dailyMood}}</text></view></view>
+      </view>
+      <view class="hero-photo-frame"><event-cover slides="{{coverSlides}}" identity="{{coverKey}}" fallback="{{heroImage}}" paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen}}" bind:failed="onHeroImageError" bind:selected="onCoverSelected"/><button class="hero-cover-edit" aria-label="管理相聚封面" catchtap="openCoverEditor">管理封面</button><view class="hero-caption"><text class="hero-caption-title">{{eventTitleDisplay}}</text><text wx:if="{{eventRoute}}" class="hero-caption-place">{{eventRoute}}</text></view></view>
     </view>
   </view>
 
-  <view class="group-card-viewport">
-  <view class="meet-countdown group-card-{{eventPhase}} {{groupMotion}}" bindtap="openEvent"
-    bindtouchstart="onCardTouchStart" bindtouchmove="onCardTouchMove" bindtouchend="onCardTouchEnd" bindtouchcancel="onCardTouchCancel">
-    <view class="count-summary">
-      <view class="count-copy">
-        <text class="count-kicker">{{phaseCopy.label}} · {{eventBuddy}} {{event.title}}</text>
-        <view class="count-title-line"><text>{{eventPhase === 'before' ? '距离见面还有' : '相聚'}}</text><text class="count-days">{{eventPhase === 'before' ? countdown.days : eventPhase === 'during' ? '今天' : '已珍藏'}}</text><text wx:if="{{eventPhase === 'before'}}">天</text></view>
-        <text class="count-subtitle">{{eventDate}} · {{eventPlace}}</text>
-      </view>
-      <view class="anticipation-bottle" aria-label="期待值 {{event.anticipationCount || 0}}%，可拖动爱心" catchtouchstart="onJarTouchStart" bindtouchmove="onJarTouchMove" bindtouchend="onJarTouchEnd" bindtouchcancel="onJarTouchEnd" catchtap="enableAnticipationMotion">
-        <view class="jar-neck"><view class="jar-lip"></view></view>
-        <view class="jar-body"><view class="jar-heart-layer" style="transform:translateX({{heartOffset}}rpx);transition:{{jarDragging ? 'none' : 'transform .22s ease-out'}}">
-          <text wx:for="{{anticipationHearts}}" wx:key="id" class="jar-heart" style="left:{{item.left}}%;top:{{item.top}}%;color:{{item.color}};transform:rotate({{item.rotate}}deg) scale({{item.scale}})">♥</text>
-        </view><view class="jar-highlight jar-highlight-left"></view><view class="jar-highlight jar-highlight-right"></view><view class="jar-base"></view></view>
-        <text class="bottle-label">期待值 {{event.anticipationCount || 0}}%</text>
-      </view>
+  <view wx:if="{{deckTotal > 1}}" class="deck-pager">
+    <button class="deck-nav-btn" aria-label="上一场相聚" disabled="{{!hasPreviousGroup || groupChanging || groupRefreshing}}" bindtap="moveGroup" data-direction="-1">‹</button>
+    <view class="deck-dots">
+      <view wx:for="{{deckDots}}" wx:key="index" class="deck-dot {{item ? 'active' : ''}}"></view>
     </view>
-    <view class="count-status-row">
-      <view class="member-avatar-grid {{memberAvatars.length === 3 ? 'three' : memberAvatars.length >= 4 ? 'many' : ''}}"><view wx:for="{{memberAvatars}}" wx:key="id" class="member-avatar-item"><view wx:if="{{item.isSelf}}" class="status-pill status-pill-self {{item.status ? 'has-status' : ''}}" aria-role="button" aria-label="{{item.status ? '编辑我的状态：' + item.status : '设置我的状态'}}" catchtap="openStatusEditor">{{item.status || '设置我的状态'}}</view><view wx:elif="{{item.status}}" class="status-pill status-pill-buddy">{{item.status}}</view><view class="story-ring"><view class="story-avatar {{item.isSelf ? '' : 'companion-avatar'}}">
-        <image wx:if="{{profileAvatars['u' + item.id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.id]}}" mode="aspectFill" />
-        <text wx:else>{{item.initial || item.name[0]}}</text>
-      </view></view><text class="person-name">{{item.name}}</text><text wx:if="{{item.dailyMood}}" class="person-daily-mood">今日心情 · <text class="person-daily-mood-value">{{item.dailyMood}}</text></text></view></view>
-    </view>
-    <view class="hero-photo-frame"><event-cover slides="{{coverSlides}}" identity="{{coverKey}}" fallback="{{heroImage}}" paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen}}" bind:failed="onHeroImageError" bind:selected="onCoverSelected"/><button class="hero-cover-edit" aria-label="管理相聚封面" catchtap="openCoverEditor">管理封面</button><view class="hero-caption"><text class="hero-caption-kicker">{{phaseCopy.chapter}}</text><text class="hero-caption-title">{{event.subtitle || event.title}}</text><text class="hero-caption-place">{{eventRoute}}</text></view></view>
-    <view class="count-footer"><text>{{lastSeenLabel}}</text><text class="arrow-link">{{phaseCopy.action}} ↗</text></view>
+    <button class="deck-nav-btn" aria-label="下一场相聚" disabled="{{!hasNextGroup || groupChanging || groupRefreshing}}" bindtap="moveGroup" data-direction="1">›</button>
   </view>
 
-  </view>
-  <view wx:if="{{canInvite && shareEventId === event.id && eventPhase !== 'after'}}"><button wx:if="{{shareFailed}}" class="memory-share" disabled="{{groupChanging || groupRefreshing}}" bindtap="retryInvite">重新生成邀请</button><button wx:else class="memory-share" open-type="share" disabled="{{!shareCode || groupChanging || groupRefreshing}}">{{eventPhase === 'during' ? '分享当前相聚' : '微信邀请好友'}}</button></view>
-  <view class="home-tools">
-    <button class="home-tool" bindtap="openEventList">全部事件</button>
-    <button class="home-tool" bindtap="enterInvite">输入邀请码</button>
-  </view>
+  <view wx:if="{{canInvite && shareEventId === event.id && eventPhase !== 'after'}}" class="home-invite-bar"><button wx:if="{{shareFailed}}" class="memory-share" disabled="{{groupChanging || groupRefreshing}}" bindtap="retryInvite">重新生成邀请</button><button wx:else class="memory-share" open-type="share" disabled="{{!shareCode || groupChanging || groupRefreshing}}">{{eventPhase === 'during' ? '分享当前相聚' : '微信邀请好友'}}</button></view>
 </view>
 
-<view wx:if="{{!hasEvent && !entryVisible}}" class="page-shell empty-home {{themeClass}}" style="padding-top: {{topInset}}px;">
-  <view class="welcome-brand">
+<view wx:if="{{!hasEvent && !entryVisible}}" class="page-shell empty-home {{themeClass}}">
+  <view class="home-header empty-home-header" style="padding-top: {{menuTop}}px; min-height: {{menuHeight}}px; padding-right: {{headerRightInset}}px;">
     <view class="settings-entry" aria-role="button" aria-label="头像，进入设置" bindtap="openSettings">
       <image wx:if="{{avatarSrc}}" class="user-portrait" src="{{avatarSrc}}" mode="aspectFill" />
       <view wx:else class="user-portrait default-portrait"></view>
@@ -74,11 +82,16 @@
       <text class="home-today-mood-arrow" aria-hidden="true">⌄</text>
     </view>
     <text class="empty-title">把想念的日子，过成值得记住的日子。</text>
-    <text class="empty-copy">创建第一场相聚，或输入好友发来的邀请码一起记录。</text>
+    <text class="empty-copy">创建你的第一场相聚，把期待与瞬间一起珍藏。</text>
     <view class="empty-home-actions">
       <button class="primary-button empty-create-button" bindtap="openCreateFromEmpty">创建第一次相聚</button>
-      <button class="home-tool empty-invite-button" bindtap="enterInvite">输入邀请码</button>
     </view>
+  </view>
+</view>
+
+<view wx:if="{{showerHearts.length}}" class="heart-shower-layer" aria-hidden="true">
+  <view wx:for="{{showerHearts}}" wx:key="id" class="shower-heart-wrap" style="left:{{item.left}}%;animation-delay:{{item.delay}}ms;animation-duration:{{item.duration}}ms;">
+    <text class="shower-heart" style="color:{{item.color}};font-size:{{item.size}}rpx;--drift:{{item.drift}}rpx;--spin:{{item.spin}}deg;animation-delay:{{item.delay}}ms;animation-duration:{{item.duration}}ms;">♥</text>
   </view>
 </view>
 
@@ -149,7 +162,7 @@
       </view><text>{{item.name}}</text><text wx:if="{{item.isCreator}}" class="invite-modal-creator">创建者</text></view></view>
     <button wx:if="{{shareFailed}}" class="invite-join-button" bindtap="retryInvite">重新生成邀请</button>
     <button wx:else class="invite-join-button" disabled="{{invitationEnded || inviteFull || !shareCode}}" open-type="share">{{invitationEnded ? '相聚已结束' : inviteFull ? '人数已满' : '微信邀请好友'}}</button>
-    <button class="invite-copy-button" disabled="{{invitationEnded || inviteFull || !shareCode}}" bindtap="copyInvite">复制邀请码</button><button class="invite-open-button" bindtap="openInviteEvent">查看事件详情</button><button wx:if="{{inviteReturnTab}}" class="invite-copy-button" bindtap="closeInviteOverlay">返回原页面</button>
+    <button class="invite-open-button" bindtap="openInviteEvent">查看事件详情</button><button wx:if="{{inviteReturnTab}}" class="invite-copy-button" bindtap="closeInviteOverlay">返回原页面</button>
   </view>
 </view>
 

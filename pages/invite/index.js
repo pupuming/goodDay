@@ -4,6 +4,7 @@ const navigation = require('../../utils/navigation')
 
 const invitation = require('../../utils/invitation')
 const privacy = require('../../utils/privacy')
+const { renderEmoji, firstGrapheme } = require('../../utils/emoji')
 
 Page({
   data: { event: {}, members: [], topInset: 32, themeClass: '', loading: true, joining: false, code: '', syncFailed: false, qrLoading: false },
@@ -30,10 +31,10 @@ Page({
     const event = store.getMemberEvent(this.eventId)
     this.setData({ syncFailed: false, qrSrc: '', qrError: '' })
     if (!event) { this.setData({ event: {}, members: [], loading: false, canInvite: false, shareCode: '' }); return }
-    const members = store.getEventMembers(event)
+    const members = store.getEventMembers(event).map(m => ({ ...m, name: renderEmoji(m.name), initial: firstGrapheme(m.name, '友') }))
     const canManage = event.creatorId === store.getState().user.id
     const full = members.length >= store.MAX_EVENT_MEMBERS
-    this.setData({ event, members, memberCount: members.length, full, canManage, loading: false })
+    this.setData({ event: { ...event, title: renderEmoji(event.title || '') }, members, memberCount: members.length, full, canManage, loading: false })
     store.showAvatars?.(this, members.map(member => member.id))
     await invitation.prepare(this, event.id)
     if (this.data.canInvite && this.data.shareCode) this.loadInviteQRCode(event.id, this.data.shareCode)

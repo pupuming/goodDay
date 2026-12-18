@@ -8,6 +8,7 @@ const flow = require('../../utils/flow')
 const navigation = require('../../utils/navigation')
 const momentActions = require('../../utils/moment-actions')
 const commentView = require('../../utils/comment-view')
+const { renderEmoji, firstGrapheme } = require('../../utils/emoji')
 
 const PHASES = [
   { key: 'before', label: '事前准备', caption: '一起期待', action: '记录一件期待的事', placeholder: '写下期待、准备，或想和大家商量的事…' },
@@ -76,13 +77,20 @@ Page({
     }
     const phase = date.phaseFor(event)
     const userId = store.getState().user.id
-    const memberNames = store.getEventMembers(event).map(member => member.name).join('、')
+    const memberNames = store.getEventMembers(event).map(member => renderEmoji(member.name)).join('、')
     const selectedPhase = this.data.event.id && this.data.selectedPhase !== this.data.actualPhase ? this.data.selectedPhase : phase
     this.setData({
-      event: { ...event, moments: [] }, isCreator: event.creatorId === userId, memberNames,
+      event: {
+        ...event,
+        title: renderEmoji(event.title || ''),
+        subtitle: event.subtitle && event.subtitle !== event.title ? renderEmoji(event.subtitle) : '',
+        moments: []
+      },
+      isCreator: event.creatorId === userId,
+      memberNames,
       eventRange: [event.startAt, event.endAt].map(value => date.formatDate(value, { year: true })).join(' — '),
       place: event.location || event.stops?.[0] || null,
-      routeLabel: (event.stops || []).map(stop => stop.name).join(' → '),
+      routeLabel: (event.stops || []).map(stop => renderEmoji(stop.name)).join(' → '),
 
       selectedPhase, actualPhase: phase
     })
@@ -110,9 +118,14 @@ Page({
     const previousImages = new Map(this.data.filteredMoments.map(item => [item.id, item.imageIndex]))
     const moments = (event.moments || []).filter(item => item.phaseAtCreation === this.data.selectedPhase && !item.deletedAt).sort((a, b) => b.createdAt - a.createdAt).map(item => {
       const commentRows = commentView.commentRows(item, userId)
+      const authorName = renderEmoji(item.authorName || '朋友')
       return {
         ...item,
-        avatarLabel: Array.from(item.authorName || '友')[0],
+        rawText: item.text || '',
+        text: renderEmoji(item.text || ''),
+        authorName,
+        locationName: renderEmoji(item.locationName || ''),
+        avatarLabel: firstGrapheme(authorName, '友'),
         canEdit: item.authorId === userId,
         liked: (item.likedBy || []).includes(userId),
         likeCount: (item.likedBy || []).length,
@@ -124,7 +137,15 @@ Page({
         imageIndex: previousImages.get(item.id) || 0
       }
     })
-    this.setData({ event: { ...event, moments: [] }, filteredMoments: moments })
+    this.setData({
+      event: {
+        ...event,
+        title: renderEmoji(event.title || ''),
+        subtitle: event.subtitle && event.subtitle !== event.title ? renderEmoji(event.subtitle) : '',
+        moments: []
+      },
+      filteredMoments: moments
+    })
     store.showAvatars?.(this, moments.filter(moment => !moment.authorRemoved).map(moment => moment.authorId))
     store.loadPhotos(this, moments, () => this.refreshMoments())
     if (this.pendingEditMomentId) {
@@ -172,7 +193,7 @@ Page({
     this.momentRequestId = momentActions.newRequestId()
     this.historicalStop = moment.stopId ? { id: moment.stopId, name: moment.locationName || '原地点' } : null
     this.setData({
-      composerOpen: true, editingMomentId: moment.id, draftText: moment.text || '', draftImages: moment.images || [],
+      composerOpen: true, editingMomentId: moment.id, draftText: moment.rawText ?? moment.text ?? '', draftImages: moment.images || [],
       selectedMood: moment.mood || '', selectedStopId: moment.stopId || ''
     }, () => wx.pageScrollTo({ selector: '#timeline-composer', duration: 200 }))
     this.loadStopOptions()
@@ -181,7 +202,7 @@ Page({
     const moment = this.data.filteredMoments.find(item => item.id === event.currentTarget.dataset.id)
     if (!moment?.canEdit) return
     wx.showActionSheet({
-      itemList: ['编辑这条动态', '删除这条动态'],
+      itemList: ['编辑', '删除'],
       success: async result => {
         if (result.tapIndex === 0) {
           this.startEditMoment(moment)

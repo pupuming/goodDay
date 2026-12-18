@@ -1,22 +1,25 @@
 const date = require('./date')
+const { renderEmoji, splitGraphemes, firstGrapheme } = require('./emoji')
 
 function makeCommentRow(comment, moment, userId, byId, isReply = false) {
   const reply = comment.replyToId && byId.get(comment.replyToId)
-  const text = comment.deletedAt ? '评论已删除' : comment.text || ''
-  const characters = Array.from(text)
+  const text = comment.deletedAt ? '评论已删除' : renderEmoji(comment.text || '')
+  const characters = splitGraphemes(text)
+  const authorName = renderEmoji(comment.authorName || '朋友')
   return {
     ...comment,
+    authorName,
     isReply,
     author: moment?.authorId === comment.authorId,
     mine: comment.authorId === userId,
-    avatarLabel: Array.from(comment.authorName || '友')[0],
+    avatarLabel: firstGrapheme(authorName, '友'),
     liked: (comment.likedBy || []).includes(userId),
     likes: (comment.likedBy || []).length,
     time: Number.isFinite(comment.createdAt) ? date.formatDate(comment.createdAt, { time: true }) : '',
     displayText: text,
     previewText: characters.length > 30 ? characters.slice(0, 30).join('') + '…' : text,
     replyName: reply && reply.id !== (comment.parentId || comment.id)
-      ? (reply.deletedAt ? '已删除的评论' : reply.authorName)
+      ? (reply.deletedAt ? '已删除的评论' : renderEmoji(reply.authorName || '朋友'))
       : ''
   }
 }

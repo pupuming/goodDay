@@ -41,11 +41,12 @@
 .pencil-icon { position: absolute; right: 6rpx; width: 24rpx; height: 7rpx; border: 3rpx solid var(--color-secondary); border-radius: 3rpx; transform: rotate(-45deg); }
 .pencil-icon::before { content: ""; position: absolute; top: -3rpx; left: -12rpx; border: 6rpx solid transparent; border-right: 6rpx solid var(--color-secondary); }
 .editor-overlay { position: fixed; z-index: 10; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; box-sizing: border-box; }
-.editor-backdrop { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.42); }
+.editor-backdrop { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.42); animation: sg-fade-in .18s ease; }
 .profile-editor {
   position: relative; overflow-y: auto; width: 100%; max-height: 100%; box-sizing: border-box;
   padding: 24rpx 36rpx calc(44rpx + env(safe-area-inset-bottom)); text-align: center;
   background: var(--color-card); border-radius: 36rpx 36rpx 0 0; box-shadow: 0 -12rpx 40rpx rgba(0,0,0,.12);
+  animation: sg-sheet-up .26s cubic-bezier(.22,1,.36,1);
 }
 .editor-overlay.keyboard-open .profile-editor { padding-bottom: 24rpx; }
 .profile-editor button { margin: 0; background: transparent; border: none; padding: 0; font-size: 28rpx; font-weight: 400; color: inherit; }

@@ -4,6 +4,7 @@ const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
 const momentActions = require('../../utils/moment-actions')
 const commentView = require('../../utils/comment-view')
+const { renderEmoji, firstGrapheme } = require('../../utils/emoji')
 
 Page({
   data: { loading: true, syncFailed: false, event: {}, moment: {}, comments: [], profileAvatars: {}, commentCount: 0, imageIndex: 0, topInset: 32, themeClass: '', commentDraft: '', canSend: false, commentMode: '', commentTarget: '', targetLabel: '', commentFocus: false, keyboardHeight: 0, commentBusy: false },
@@ -37,13 +38,19 @@ Page({
     if (!event || !source) return this.setData({ event: event || {}, moment: {}, comments: [], commentCount: 0 })
     const userId = store.getState()?.user?.id
     const previousIndex = this.data.imageIndex
+    const authorName = renderEmoji(source.authorName || '朋友')
     const moment = {
-      ...source, images: source.images || [], avatarLabel: Array.from(source.authorName || '友')[0],
+      ...source,
+      text: renderEmoji(source.text || ''),
+      authorName,
+      locationName: renderEmoji(source.locationName || ''),
+      images: source.images || [],
+      avatarLabel: firstGrapheme(authorName, '友'),
       timeLabel: Number.isFinite(source.createdAt) ? date.formatDate(source.createdAt, { year: true, time: true }) : '',
       canEdit: source.authorId === userId, liked: (source.likedBy || []).includes(userId), likeCount: (source.likedBy || []).length
     }
     const comments = commentView.commentRows(source, userId)
-    this.setData({ event, moment, comments, commentCount: commentView.visibleCommentCount(source), imageIndex: Math.min(previousIndex, Math.max(0, moment.images.length - 1)) })
+    this.setData({ event: { ...event, title: renderEmoji(event.title || '') }, moment, comments, commentCount: commentView.visibleCommentCount(source), imageIndex: Math.min(previousIndex, Math.max(0, moment.images.length - 1)) })
     store.showAvatars?.(this, [moment.authorId].concat(comments.filter(item => item.authorId && !item.authorRemoved).map(item => item.authorId)))
     store.loadPhotos(this, [moment], () => this.loadMoment())
   },
@@ -114,8 +121,9 @@ Page({
   previewPhoto(event) { wx.previewImage({ current: event.currentTarget.dataset.src, urls: this.data.moment.images || [] }) },
   manageMoment() {
     if (!this.data.moment.canEdit) return
-    wx.showActionSheet({ itemList: ['删除这条动态'], success: result => {
-      if (result.tapIndex === 0) momentActions.confirmDeleteMoment(this.eventId, this.momentId, () => navigation.back())
+    wx.showActionSheet({ itemList: ['编辑', '删除'], success: result => {
+      if (result.tapIndex === 0) navigation.openPage(`${navigation.eventUrl('event', this.eventId)}&editMomentId=${encodeURIComponent(this.momentId)}`)
+      else if (result.tapIndex === 1) momentActions.confirmDeleteMoment(this.eventId, this.momentId, () => navigation.back())
     } })
   },
   openEvent() { navigation.openPage(navigation.eventUrl('event', this.eventId)) },

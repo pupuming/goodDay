@@ -58,3 +58,36 @@ test('动态详情禁止回复自己的评论，且删除主评论后子回复�
   assert.equal(rows[2].id, 'c3')
   assert.equal(rows[2].isReply, true)
 })
+
+test('V2 升级：动态收藏迁入设置页、互动聚合一侧、菜单只留编辑删除、TabBar 矢量图标、首页3D瓶与叠层卡片', () => {
+  const dynamicWxml = read('../pages/dynamic/index.wxml')
+  const dynamicJs = read('../pages/dynamic/index.js')
+  const settingsWxml = read('../pages/settings/index.wxml')
+  const tabWxml = read('../custom-tab-bar/index.wxml')
+  const tabWxss = read('../custom-tab-bar/index.wxss')
+  const homeWxml = read('../pages/home/index.wxml')
+  const homeJs = read('../pages/home/index.js')
+
+  assert.doesNotMatch(dynamicWxml, /查看我的收藏/)
+  assert.doesNotMatch(dynamicWxml, /所属相聚/)
+  assert.match(dynamicWxml, /class="memory-origin-pill"/)
+  assert.match(dynamicWxml, /class="post-action-cluster"/)
+  assert.match(dynamicWxml, /wx:if="\{\{item\.canEdit\}\}" class="post-menu"/)
+  assert.doesNotMatch(dynamicJs, /查看所属事件/)
+  assert.doesNotMatch(dynamicJs, /查看动态详情/)
+
+  assert.match(settingsWxml, /我的收藏/)
+  assert.match(settingsWxml, /openBookmarks/)
+
+  assert.doesNotMatch(tabWxml, /[⌂◷▦]/)
+  assert.match(tabWxss, /data:image\/svg\+xml/)
+
+  assert.doesNotMatch(homeWxml, /全部事件/)
+  assert.doesNotMatch(homeWxml, /输入邀请码/)
+  assert.doesNotMatch(homeWxml, /复制邀请码/)
+  assert.match(homeWxml, /class="deck-card-back/)
+  assert.match(homeWxml, /class="jar-3d"/)
+  assert.match(homeWxml, /class="heart-shower-layer"/)
+  assert.match(homeJs, /pourHearts\(/)
+  assert.match(homeJs, /startAccelerometer/)
+})

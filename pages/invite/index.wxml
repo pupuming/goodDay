@@ -26,7 +26,6 @@
       <text wx:elif="{{qrError}}" class="invite-caption">{{qrError}}</text>
       <button wx:if="{{shareFailed}}" class="primary-button" bindtap="retryInvite">重新生成邀请</button>
       <button wx:else class="primary-button" disabled="{{!shareCode}}" open-type="share">微信邀请好友</button>
-      <button class="secondary-button" disabled="{{!shareCode}}" bindtap="copyCode">复制邀请码</button>
     </block>
   </view>
   <text wx:else class="subtitle">这场相聚已无法查看。</text>

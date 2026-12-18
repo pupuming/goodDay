@@ -96,6 +96,13 @@ button.memory-share[disabled] { background: var(--color-surface); color: var(--c
 .dark-theme .default-portrait::before, .dark-theme .default-portrait::after { background: var(--color-secondary); }
 
 .dark-theme { color: var(--color-text); }
-.primary-button:active, .sheet-primary:active, button.memory-share:active { background: var(--color-brand-pressed); color: var(--color-inverse); }
+.primary-button, .sheet-primary, button.memory-share, .route-back { transition: transform .16s cubic-bezier(.22,1,.36,1), opacity .16s ease, background .18s ease; }
+.primary-button:active, .sheet-primary:active, button.memory-share:active { background: var(--color-brand-pressed); color: var(--color-inverse); transform: scale(.98); }
+.route-back:active { transform: scale(.96); opacity: .78; }
 input, textarea { color: var(--color-text); }
 .input-placeholder { color: var(--color-muted); }
+
+@keyframes sg-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sg-sheet-up { from { opacity: .6; transform: translateY(48rpx); } to { opacity: 1; transform: translateY(0); } }
+@keyframes sg-card-in { from { opacity: 0; transform: translateY(16rpx); } to { opacity: 1; transform: translateY(0); } }
+@keyframes sg-icon-bounce { 0% { transform: scale(1); } 40% { transform: scale(1.26); } 75% { transform: scale(.94); } 100% { transform: scale(1); } }

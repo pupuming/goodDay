@@ -5,6 +5,7 @@ const flow = require('../../utils/flow')
 const navigation = require('../../utils/navigation')
 const momentActions = require('../../utils/moment-actions')
 const commentView = require('../../utils/comment-view')
+const { renderEmoji, splitGraphemes, firstGrapheme } = require('../../utils/emoji')
 
 const PHASE_LABELS = { before: '期待中', during: '见面中', after: '回味中' }
 const BOOKMARKS_KEY = 'shiguang-bookmarked-moments'
@@ -22,9 +23,9 @@ function formatTime(timestamp) {
 }
 
 function summarizeText(text) {
-  const trimmed = (text || '').trim()
+  const trimmed = renderEmoji((text || '').trim())
   const singleLine = trimmed.replace(/\s+/g, ' ')
-  const characters = Array.from(singleLine)
+  const characters = splitGraphemes(singleLine)
   const hasLongText = characters.length > 36 || trimmed.split('\n').length > 3
   return { hasLongText, textPreview: hasLongText ? `${characters.slice(0, 36).join('')}…` : trimmed }
 }
@@ -84,11 +85,11 @@ Page({
   load() {
     const state = store.getState() || { user: {}, companions: [] }
     const events = store.getMemberEvents(state.user.id)
-    const groups = events.map(event => ({ id: event.id, name: event.title }))
+    const groups = events.map(event => ({ id: event.id, name: renderEmoji(event.title || '') }))
     const selectedGroupId = groups.some(group => group.id === this.data.selectedGroupId) ? this.data.selectedGroupId : ''
     const targetOptions = [{ id: '', title: '选择一场相聚' }, ...events.map(event => {
       const phase = date.phaseFor(event)
-      return { id: event.id, title: event.title, phaseLabel: PHASE_LABELS[phase] }
+      return { id: event.id, title: renderEmoji(event.title || ''), phaseLabel: PHASE_LABELS[phase] }
     })]
     const resolvedTargetId = flow.resolveComposerTarget(events, this.data.targetEventId, '')
     const target = targetOptions.find(event => event.id === resolvedTargetId)
@@ -101,12 +102,19 @@ Page({
         const previous = displayState.get(key)
         const images = moment.images || []
         const commentRows = commentView.commentRows(moment, state.user.id)
+        const authorName = renderEmoji(moment.authorName || '搭子')
+        const renderedText = renderEmoji(moment.text || '')
         return {
           ...moment,
+          rawText: moment.text || '',
+          text: renderedText,
+          authorName,
+          canEdit: moment.authorId === state.user.id,
           key,
           eventId: event.id,
-          groupName: event.title,
-          avatarLabel: Array.from(moment.authorName || '搭子')[0],
+          groupName: renderEmoji(event.title || ''),
+          locationName: renderEmoji(moment.locationName || ''),
+          avatarLabel: firstGrapheme(authorName, '友'),
           images,
           liked: (moment.likedBy || []).includes(state.user.id),
           likeCount: (moment.likedBy || []).length,
@@ -114,7 +122,7 @@ Page({
           commentRows: commentView.commentRows(moment, state.user.id),
           previewComments: commentRows.slice(0, 2),
           timeLabel: formatTime(moment.createdAt),
-          ...summarizeText(moment.text),
+          ...summarizeText(renderedText),
           imageIndex: Math.min(previous?.imageIndex || 0, Math.max(0, images.length - 1)),
           expanded: previous?.expanded || false,
           bookmarked: bookmarks.has(key)
@@ -284,17 +292,11 @@ Page({
   },
   openPostMenu(event) {
     const moment = this.data.moments.find(item => item.key === event.currentTarget.dataset.key)
-    if (!moment) return
+    if (!moment || moment.authorId !== store.getState()?.user?.id) return
     const actions = [
-      { label: '查看所属事件', run: () => this.openEventFor(moment.eventId) },
-      { label: '查看动态详情', run: () => this.openMoment(moment.eventId, moment.id) }
+      { label: '编辑', run: () => this.editMoment(moment) },
+      { label: '删除', run: () => momentActions.confirmDeleteMoment(moment.eventId, moment.id, () => this.load()) }
     ]
-    if (moment.authorId === store.getState()?.user?.id) {
-      actions.push(
-        { label: '编辑动态', run: () => this.editMoment(moment) },
-        { label: '删除动态', run: () => momentActions.confirmDeleteMoment(moment.eventId, moment.id, () => this.load()) }
-      )
-    }
     wx.showActionSheet({ itemList: actions.map(action => action.label), success: async result => actions[result.tapIndex]?.run() })
   },
   editMoment(moment) {
@@ -303,7 +305,7 @@ Page({
     this.momentRequestId = momentActions.newRequestId()
     this.setData({
       composerOpen: true, targetEventId: moment.eventId, editingMomentId: moment.id,
-      draftText: moment.text || '', draftImages: moment.images || [], selectedMood: moment.mood || '',
+      draftText: moment.rawText ?? moment.text ?? '', draftImages: moment.images || [], selectedMood: moment.mood || '',
       selectedStopId: moment.stopId || '', historicalStop: moment.stopId ? { id: moment.stopId, name: moment.locationName || '原地点' } : null
     })
     this.load()

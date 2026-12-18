@@ -3,6 +3,7 @@ const store = require('../../utils/store')
 const date = require('../../utils/date')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
+const { renderEmoji } = require('../../utils/emoji')
 
 Page({
   data: { events: [], visibleEvents: [], filter: 'all', loaded: false, topInset: 32, themeClass: '' },
@@ -29,10 +30,10 @@ Page({
     const events = store.getMemberEvents().map(event => {
       const phase = date.phaseFor(event, now)
       return {
-        ...event, moments: [], coverSrc: systemCover(event), coverStyle: '',
-        memberNames: store.getEventMembers(event).map(member => member.name).join('、'),
+        ...event, title: renderEmoji(event.title || ''), moments: [], coverSrc: systemCover(event), coverStyle: '',
+        memberNames: store.getEventMembers(event).map(member => renderEmoji(member.name)).join('、'),
         dateRange: date.durationLabel(event.startAt, event.endAt),
-        route: (event.stops || []).map(stop => stop.name).join(' → ') || event.location?.name || '地点待添加',
+        route: (event.stops || []).map(stop => renderEmoji(stop.name)).join(' → ') || renderEmoji(event.location?.name || '') || '地点待添加',
         phase,
         phaseLabel: ({ before: '期待中', during: '进行中', after: '已完成' })[phase]
       }

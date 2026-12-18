@@ -4,6 +4,7 @@ const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
 const momentActions = require('../../utils/moment-actions')
 const commentView = require('../../utils/comment-view')
+const { renderEmoji, firstGrapheme } = require('../../utils/emoji')
 
 Page({
   data: { loading: true, event: {}, moments: [], members: [], dayNumber: 1, dayPillText: '见面中 · 第 1 天', dateLabel: '', activeStopName: '相聚中', topInset: 32, themeClass: '', actualPhase: 'during', phaseLabel: '见面中' },
@@ -42,9 +43,13 @@ Page({
     const previousImages = new Map(this.data.moments.map(item => [item.id, item.imageIndex]))
     const moments = (event.moments || []).filter(item => item.phaseAtCreation === actualPhase && !item.deletedAt).sort((a, b) => b.createdAt - a.createdAt).map(item => {
       const commentRows = commentView.commentRows(item, state.user.id)
+      const authorName = renderEmoji(item.authorName || '朋友')
       return {
         ...item,
-        avatarLabel: Array.from(item.authorName || '友')[0],
+        text: renderEmoji(item.text || ''),
+        authorName,
+        locationName: renderEmoji(item.locationName || ''),
+        avatarLabel: firstGrapheme(authorName, '友'),
         images: item.images || [],
         canEdit: item.authorId === state.user.id,
         liked: (item.likedBy || []).includes(state.user.id),
@@ -56,7 +61,7 @@ Page({
         imageIndex: previousImages.get(item.id) || 0
       }
     })
-    this.setData({ event: { ...event, moments: [] }, members, dayNumber, dayPillText, moments, actualPhase, phaseLabel })
+    this.setData({ event: { ...event, title: renderEmoji(event.title || ''), moments: [] }, members: members.map(m => ({ ...m, name: renderEmoji(m.name), initial: firstGrapheme(m.name, '友') })), dayNumber, dayPillText, moments, actualPhase, phaseLabel })
     store.showAvatars?.(this, members.map(member => member.id).concat(moments.filter(moment => !moment.authorRemoved).map(moment => moment.authorId)))
     store.loadPhotos(this, moments, () => this.load())
   },
@@ -82,7 +87,7 @@ Page({
   manageMoment(event) {
     const moment = this.data.moments.find(item => item.id === event.currentTarget.dataset.id)
     if (!moment?.canEdit) return
-    wx.showActionSheet({ itemList: ['编辑这条动态', '删除这条动态'], success: result => {
+    wx.showActionSheet({ itemList: ['编辑', '删除'], success: result => {
       if (result.tapIndex === 1) momentActions.confirmDeleteMoment(this.eventId, moment.id, () => this.load())
       else if (result.tapIndex === 0) navigation.openPage(`${navigation.eventUrl('event', this.eventId)}&editMomentId=${encodeURIComponent(moment.id)}`)
     } })
