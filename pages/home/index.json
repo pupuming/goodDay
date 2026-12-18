@@ -1,7 +1,9 @@
 {
   "navigationBarTitleText": "拾光",
   "usingComponents": {
-    "event-cover": "/components/event-cover/index"
+    "event-cover": "/components/event-cover/index",
+    "wishing-jar": "/components/wishing-jar/index",
+    "brand-loading": "/components/brand-loading/index"
   },
   "enablePullDownRefresh": true
 }

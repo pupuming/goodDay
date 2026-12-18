@@ -1,9 +1,9 @@
-<view wx:if="{{loading}}" class="entry-loading {{themeClass}}">正在加载动态…</view>
-<view wx:elif="{{syncFailed}}" class="moment-detail-page {{themeClass}}" style="padding-top:{{topInset}}px">
+<brand-loading wx:if="{{loading}}" variant="detail" hint="正在展开动态…" themeClass="{{themeClass}}" topInset="{{topInset}}" />
+<view wx:elif="{{syncFailed}}" class="moment-detail-page page-reveal {{themeClass}}" style="padding-top:{{topInset}}px">
   <view class="route-back-row"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text></view>
   <view class="retry-sync" bindtap="onShow">同步失败，点此重试</view>
 </view>
-<view wx:else class="moment-detail-page {{themeClass}}" style="padding-top:{{topInset}}px">
+<view wx:else class="moment-detail-page page-reveal {{themeClass}}" style="padding-top:{{topInset}}px">
   <view class="route-back-row"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text></view>
   <view wx:if="{{moment.id}}" class="detail-post">
     <view class="detail-context" bindtap="openEvent">{{event.title}} ›</view>

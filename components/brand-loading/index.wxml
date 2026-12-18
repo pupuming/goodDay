@@ -1,0 +1,58 @@
+<view class="brand-loading {{themeClass}}" style="padding-top: {{topInset}}px;">
+  <view class="brand-loading-head">
+    <text class="brand-wordmark">拾光</text>
+    <view class="brand-dots" aria-hidden="true">
+      <view class="brand-dot dot-1"></view>
+      <view class="brand-dot dot-2"></view>
+      <view class="brand-dot dot-3"></view>
+    </view>
+    <text class="brand-subtitle">{{hint || '正在翻开共同的记忆…'}}</text>
+  </view>
+
+  <view wx:if="{{variant === 'home'}}" class="skeleton-card skeleton-home">
+    <view class="shimmer-box sk-cover"></view>
+    <view class="sk-dock">
+      <view class="sk-dock-left">
+        <view class="shimmer-box sk-line sk-w-sm"></view>
+        <view class="shimmer-box sk-line sk-w-md"></view>
+        <view class="sk-avatars">
+          <view class="shimmer-box sk-circle"></view>
+          <view class="shimmer-box sk-circle"></view>
+        </view>
+      </view>
+      <view class="shimmer-box sk-jar"></view>
+    </view>
+  </view>
+
+  <view wx:elif="{{variant === 'detail'}}" class="skeleton-stack">
+    <view class="skeleton-card">
+      <view class="shimmer-box sk-line sk-w-sm"></view>
+      <view class="shimmer-box sk-line sk-w-lg"></view>
+      <view class="shimmer-box sk-banner"></view>
+    </view>
+    <view class="skeleton-card">
+      <view class="sk-row">
+        <view class="shimmer-box sk-avatar-sm"></view>
+        <view class="sk-col">
+          <view class="shimmer-box sk-line sk-w-sm"></view>
+          <view class="shimmer-box sk-line sk-w-xs"></view>
+        </view>
+      </view>
+      <view class="shimmer-box sk-line sk-w-full"></view>
+      <view class="shimmer-box sk-line sk-w-md"></view>
+    </view>
+  </view>
+
+  <view wx:else class="skeleton-stack">
+    <view class="skeleton-card" wx:for="{{[1, 2]}}" wx:key="*this">
+      <view class="sk-row">
+        <view class="shimmer-box sk-avatar-sm"></view>
+        <view class="sk-col">
+          <view class="shimmer-box sk-line sk-w-md"></view>
+          <view class="shimmer-box sk-line sk-w-sm"></view>
+        </view>
+      </view>
+      <view class="shimmer-box sk-line sk-w-full"></view>
+    </view>
+  </view>
+</view>

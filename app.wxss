@@ -105,4 +105,6 @@ input, textarea { color: var(--color-text); }
 @keyframes sg-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sg-sheet-up { from { opacity: .6; transform: translateY(48rpx); } to { opacity: 1; transform: translateY(0); } }
 @keyframes sg-card-in { from { opacity: 0; transform: translateY(16rpx); } to { opacity: 1; transform: translateY(0); } }
+@keyframes sg-page-reveal { from { opacity: 0; transform: translateY(14rpx); } to { opacity: 1; transform: translateY(0); } }
 @keyframes sg-icon-bounce { 0% { transform: scale(1); } 40% { transform: scale(1.26); } 75% { transform: scale(.94); } 100% { transform: scale(1); } }
+.page-reveal { animation: sg-page-reveal .32s cubic-bezier(.22,1,.36,1); }

@@ -1,0 +1,38 @@
+@import "../../utils/theme.wxss";
+
+.wishing-jar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 192rpx;
+  transition: transform .18s cubic-bezier(.22,1,.36,1);
+}
+.wishing-jar:active { transform: scale(.95); }
+.jar-canvas {
+  display: block;
+  width: 184rpx;
+  height: 238rpx;
+  border-radius: 30rpx;
+}
+.wishing-jar.is-full .jar-canvas {
+  animation: jar-full-pulse 1.9s ease-in-out infinite;
+}
+.jar-caption {
+  margin-top: 6rpx;
+  color: var(--color-secondary);
+  font-size: 19rpx;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.jar-caption.is-full-text {
+  color: var(--color-brand);
+  font-weight: 650;
+}
+.wishing-jar.is-dark .jar-caption { color: var(--color-secondary); }
+.wishing-jar.is-dark .jar-caption.is-full-text { color: var(--color-brand); }
+
+@keyframes jar-full-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(216,59,104,.24); }
+  50% { box-shadow: 0 0 0 18rpx rgba(216,59,104,0); }
+}

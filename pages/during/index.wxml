@@ -1,10 +1,10 @@
-<view wx:if="{{syncFailed}}" class="page-shell during-page {{themeClass}}" style="padding-top:{{topInset}}px">
+<view wx:if="{{syncFailed}}" class="page-shell during-page page-reveal {{themeClass}}" style="padding-top:{{topInset}}px">
   <view class="route-back-row"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text></view>
   <view class="retry-sync" bindtap="onShow">同步失败，点此重试</view>
 </view>
-<view wx:elif="{{loading}}" class="entry-loading {{themeClass}}">正在加载相聚…</view>
+<brand-loading wx:elif="{{loading}}" variant="detail" hint="正在整理这一刻…" themeClass="{{themeClass}}" topInset="{{topInset}}" />
 <block wx:else>
-<view class="page-shell during-page {{themeClass}}" style="padding-top:{{topInset}}px">
+<view class="page-shell during-page page-reveal {{themeClass}}" style="padding-top:{{topInset}}px">
   <view class="route-back-row"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text></view>
   <block wx:if="{{event.id}}">
   <view class="during-header"><view class="during-heading-block"><text class="eyebrow">{{phaseLabel}}</text><text class="page-heading">{{actualPhase === 'before' ? '一起期待' : actualPhase === 'during' ? '我们见面啦' : '这段相聚已珍藏'}}</text></view><text class="day-pill">{{dayPillText}}</text></view>

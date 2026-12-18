@@ -235,9 +235,10 @@ function togglePreparation(eventId, itemId, actorId = getState()?.user?.id) {
   })
 }
 
-function increaseAnticipation(eventId) {
+function increaseAnticipation(eventId, step = 1) {
+  const delta = Number.isInteger(step) && step >= 1 && step <= 10 ? step : 1
   return mutateEvent(eventId, event => {
-    event.anticipationCount = Math.min(100, (event.anticipationCount || 0) + 1)
+    event.anticipationCount = Math.min(100, (event.anticipationCount || 0) + delta)
   })
 }
 

@@ -703,3 +703,18 @@ test('旧单图首次保存迁移，旧客户端仍可调整单张构图并恢�
   assert.equal((await call('甲','saveEventCover',event.id,'restore','',null,changed.coverVersion)).ok,true)
   assert.equal(call.tables.get('moment_media').size,0)
 })
+
+test('拍一拍期待值支持 step 步进（上限 100 且非法步幅回退为 1）', async () => {
+  const call = setup()
+  const created = await call('甲', 'upsertEvent', { ...event, id: 'pat-trip' })
+  assert.equal(created.state.events[0].anticipationCount, 0)
+  const stepped = await call('甲', 'increaseAnticipation', 'pat-trip', 5)
+  assert.equal(stepped.state.events[0].anticipationCount, 5)
+  const fallbackStep = await call('甲', 'increaseAnticipation', 'pat-trip', 99)
+  assert.equal(fallbackStep.state.events[0].anticipationCount, 6)
+  let latest
+  for (let i = 0; i < 10; i += 1) {
+    latest = await call('甲', 'increaseAnticipation', 'pat-trip', 10)
+  }
+  assert.equal(latest.state.events[0].anticipationCount, 100)
+})

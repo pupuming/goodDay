@@ -2,6 +2,7 @@
   "navigationBarTitleText": "时间线",
   "enablePullDownRefresh": true,
   "usingComponents": {
-    "event-cover": "/components/event-cover/index"
+    "event-cover": "/components/event-cover/index",
+    "brand-loading": "/components/brand-loading/index"
   }
 }

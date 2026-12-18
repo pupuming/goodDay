@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "见面中",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "brand-loading": "/components/brand-loading/index"
+  }
 }

@@ -86,8 +86,47 @@ test('V2 升级：动态收藏迁入设置页、互动聚合一侧、菜单只�
   assert.doesNotMatch(homeWxml, /输入邀请码/)
   assert.doesNotMatch(homeWxml, /复制邀请码/)
   assert.match(homeWxml, /class="deck-card-back/)
-  assert.match(homeWxml, /class="jar-3d"/)
+  assert.match(homeWxml, /<wishing-jar/)
   assert.match(homeWxml, /class="heart-shower-layer"/)
   assert.match(homeJs, /pourHearts\(/)
   assert.match(homeJs, /startAccelerometer/)
+})
+
+test('V3 旗舰升级：杂志风大图首屏、1~5+人自适应搭子排布、拍一拍攒满心心雨、文艺渐现心情页与品牌加载骨架', () => {
+  const homeWxml = read('../pages/home/index.wxml')
+  const homeJs = read('../pages/home/index.js')
+  const homeWxss = read('../pages/home/index.wxss')
+  const jarWxml = read('../components/wishing-jar/index.wxml')
+  const jarJs = read('../components/wishing-jar/index.js')
+
+  // 物理心愿瓶基于 canvas 2d + 独立物理引擎
+  assert.match(jarWxml, /<canvas[^>]*type="2d"/)
+  assert.match(jarJs, /jar-physics/)
+
+  // 杂志风首屏与 1~5+ 人自适应布局
+  assert.match(homeWxml, /hero-editorial-frame/)
+  assert.match(homeWxml, /class="duo-stage"/)
+  assert.match(homeWxml, /class="grid-stage grid-\{\{companionLayout\}\}"/)
+  assert.match(homeWxml, /class="many-stage"/)
+  assert.match(homeWxml, /class="avatar-mood-badge"/)
+
+  // 拍一拍互动 + 攒满触发心心雨
+  assert.match(homeWxml, /catchtap="onAvatarTap"/)
+  assert.match(homeWxml, /class="flying-heart"/)
+  assert.match(homeJs, /patMember\(/)
+  assert.match(homeJs, /onJarTap\(/)
+  assert.match(homeJs, /increaseAnticipation\([^)]*5\)/)
+
+  // 文艺渐现心情页
+  assert.match(homeWxml, /entry-stagger/)
+  assert.match(homeWxml, /entry-hairline/)
+  assert.match(homeWxml, /entry-mood-whisper/)
+  assert.match(homeWxss, /@keyframes entry-literary-in/)
+
+  // 全站品牌加载过渡
+  for (const page of ['home', 'event', 'during', 'moment-detail', 'bookmarks']) {
+    const tpl = read(`../pages/${page}/index.wxml`)
+    assert.match(tpl, /<brand-loading/, `${page} 应接入 brand-loading 组件`)
+    assert.match(tpl, /page-reveal/, `${page} 应具备内容平滑渐现过渡`)
+  }
 })

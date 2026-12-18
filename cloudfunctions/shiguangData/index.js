@@ -533,7 +533,8 @@ async function mutate(tx, uid, request, legacyPhotos) {
     await change(tx, 'event_members', key(eventId, uid), { statusText: status, updatedAt: now })
     if (status && wasEmpty) await awardAnticipation(tx, event, uid, 'status', dateKey(now), now)
   } else if (action === 'increaseAnticipation') {
-    await change(tx, 'events', eventId, { anticipationCount: Math.min(100, event.anticipationCount + 1) })
+    const step = Number.isInteger(id) && id >= 1 && id <= 10 ? id : 1
+    await change(tx, 'events', eventId, { anticipationCount: Math.min(100, event.anticipationCount + step) })
   } else if (['savePreparation','deletePreparation','togglePreparation'].includes(action)) {
     if (id) {
       const prep = await read(tx, 'preparations', id)

@@ -1,0 +1,5 @@
+<view class="wishing-jar {{isFull ? 'is-full' : ''}} {{dark ? 'is-dark' : ''}}"
+  catchtouchstart="onTouchStart" catchtouchmove="onTouchMove" catchtouchend="onTouchEnd" catchtouchcancel="onTouchEnd" catchtap="onTapJar">
+  <canvas type="2d" id="wishing-jar-canvas" class="jar-canvas"></canvas>
+  <text class="jar-caption {{isFull ? 'is-full-text' : ''}}">{{isFull ? '满啦 · 点我下心心雨 ✨' : '期待值 ' + displayPercent + '%'}}</text>
+</view>

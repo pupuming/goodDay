@@ -27,13 +27,21 @@ function buildHeartShower(members, count = 28) {
 
 const PENDING_INVITE_KEY = 'shiguang-pending-invite-event'
 const ENTRY_MOODS = [
-  { label: '开心', emoji: '😊' },
-  { label: '期待', emoji: '🤩' },
-  { label: '平静', emoji: '😌' },
-  { label: '疲惫', emoji: '😮‍💨' },
-  { label: '低落', emoji: '😔' },
-  { label: '烦躁', emoji: '😣' }
+  { label: '开心', emoji: '😊', whisper: '心里亮着小灯' },
+  { label: '期待', emoji: '🤩', whisper: '好事正在路上' },
+  { label: '平静', emoji: '😌', whisper: '风很轻，心很慢' },
+  { label: '疲惫', emoji: '😮‍💨', whisper: '允许自己歇一歇' },
+  { label: '低落', emoji: '😔', whisper: '乌云也会散开' },
+  { label: '烦躁', emoji: '😣', whisper: '深呼吸，慢半拍' }
 ]
+const MOOD_EMOJI_MAP = Object.fromEntries(ENTRY_MOODS.map(item => [item.label, item.emoji]))
+const MONTHS_EN = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+function poeticTimeKicker(now = Date.now()) {
+  const d = new Date(now)
+  const h = d.getHours()
+  const period = h >= 5 && h < 11 ? '清晨微光' : h >= 11 && h < 17 ? '午后晴空' : h >= 17 && h < 21 ? '傍晚晚风' : '深夜微光'
+  return `${MONTHS_EN[d.getMonth()]} ${String(d.getDate()).padStart(2, '0')} · ${period}`
+}
 const PHASE_ORDER = { before: 0, during: 1, after: 2 }
 const PHASE_COPY = {
   before: { label: '期待中', chapter: 'NEXT CHAPTER', action: '打开相聚' },
@@ -81,9 +89,9 @@ Page({
     avatarSrc: '', event: {}, eventTitleDisplay: '', hasEvent: false, countdown: {}, eventBuddy: '', eventDate: '', eventPlace: '', eventRange: '', eventRoute: '', groupPosition: '', deckTotal: 0, deckIndex: 0, deckDots: [], hasPreviousGroup: false, hasNextGroup: false, groupMotion: '', groupChanging: false, groupRefreshing: false,
     cardDragging: false, cardDragStyle: '', backCard1Style: '', backCard2Style: '',
     monthLabel: '', approachOffset: 0, memberAvatars: [], memberNames: '', eventPhase: 'before', todayMood: '', todayMoodDisplay: '未记录',
-    lastSeenLabel: '新的故事，从这次开始', topInset: 70, menuTop: 48, menuHeight: 32, headerRightInset: 108, hasOwnDailyMood: false, entryVisible: false, entrySaving: false, entryError: '', entryMoods: ENTRY_MOODS,
+    lastSeenLabel: '新的故事，从这次开始', topInset: 70, menuTop: 48, menuHeight: 32, headerRightInset: 108, hasOwnDailyMood: false, entryVisible: false, entryClosing: false, entryTimeKicker: poeticTimeKicker(), entrySaving: false, entryError: '', entryMoods: ENTRY_MOODS,
     selectedEntryMood: '', entryMoodShared: true, themeClass: '', prepCompleted: 0, prepTotal: 0,
-    countdownProgress: 0, dateStamp: '', heroImage: '/assets/travel/travel-hero.jpg', ownStatus: '', anticipationHearts: [], heartOffset: 0, heartX: 0, heartY: 0, jarRotateX: 0, jarRotateY: 0, jarTiltZ: 0, jarPouring: false, showerHearts: [], sensorOffset: 0, sensorOffsetY: 0, jarDragging: false,
+    countdownProgress: 0, dateStamp: '', heroImage: '/assets/travel/travel-hero.jpg', ownStatus: '', anticipationHearts: [], displayAnticipation: 0, jarColors: [], companionLayout: 'two', pattedMemberId: '', patActive: false, patNotice: '轻点搭子头像拍一拍，装满心愿瓶', flyingHeart: null, heartOffset: 0, heartX: 0, heartY: 0, jarRotateX: 0, jarRotateY: 0, jarTiltZ: 0, jarPouring: false, showerHearts: [], sensorOffset: 0, sensorOffsetY: 0, jarDragging: false,
     buddyStatus: '', coverEditorOpen: false, coverSaving: false, coverDraftSrc: '',
     coverThumbs: [], coverIndex: 0, coverZoom: 1, coverX: 50, coverY: 50, statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusError: '', statusSaving: false, statusKeyboardHeight: 0,
     statusPresets: ['很幸福', '期待见面', '今天也在想你', '准备出发啦', '忙里偷闲中', '保持好心情'],
@@ -260,15 +268,26 @@ Page({
       dailyMoods.find(mood => mood.userId === state.user.id && mood.date === moodDay)?.mood || ''
     const memberAvatars = store.getEventMembers(current).slice(0, store.MAX_EVENT_MEMBERS).map(item => {
       const name = renderEmoji(item.name || '')
+      const isSelf = item.id === state.user.id
+      const memberMood = isSelf ? ownMood : (dailyMoods.find(mood => mood.userId === item.id)?.mood || '')
       return {
         ...item,
         name,
         initial: firstGrapheme(name, '友'),
         status: renderEmoji(statusOf(item.id)),
-        isSelf: item.id === state.user.id,
-        dailyMood: item.id === state.user.id ? '' : dailyMoods.find(mood => mood.userId === item.id)?.mood || ''
+        isSelf,
+        dailyMood: isSelf ? '' : memberMood,
+        moodEmoji: MOOD_EMOJI_MAP[memberMood] || ''
       }
     })
+    const companionLayout = memberAvatars.length <= 1 ? 'one' : memberAvatars.length === 2 ? 'two' : memberAvatars.length === 3 ? 'three' : memberAvatars.length === 4 ? 'four' : 'many'
+    const displayAnticipation = Math.max(0, Math.min(100, Number(current.anticipationCount) || 0))
+    const jarColors = memberAvatars.map(m => m.memberColor).filter(Boolean).concat(SHOWER_COLORS)
+    const defaultPatNotice = displayAnticipation >= 100
+      ? '✨ 心愿瓶满啦，点瓶子下心心雨'
+      : memberAvatars.length > 1
+        ? '轻点搭子头像拍一拍，装满心愿瓶'
+        : '邀请搭子一起拍拍，装满心愿瓶'
     const memberNames = memberAvatars.map(item => item.name).join('、')
     const lastEvent = events.filter(item => item.id !== current.id && item.endAt <= Date.now() && item.memberIds.some(id => id !== state.user.id && current.memberIds.includes(id))).sort((left, right) => right.endAt - left.endAt)[0]
     const lastSeenLabel = lastEvent ? `上次相聚 · ${Math.max(0, Math.floor((Date.now() - lastEvent.endAt) / 86400000))}天前` : '新的故事，从这次开始'
@@ -296,7 +315,10 @@ Page({
       prepCompleted, prepTotal: prepItems.length, countdownProgress, dateStamp: date.businessTime(Date.now()),
       todayMood: ownMood, todayMoodDisplay: ownMood || '未记录',
       hasOwnDailyMood: Boolean(ownMood), ownStatus, buddyStatus, currentUserId: state.user.id,
+      companionLayout, displayAnticipation, jarColors,
+      ...(!sameEvent || !this.data.patActive ? { patNotice: defaultPatNotice } : {}),
       anticipationHearts: anticipationHearts(current.anticipationCount, memberAvatars), heartOffset: this.data.heartOffset || 0,
+      entryTimeKicker: poeticTimeKicker(now),
       canEditCover: current.memberIds.includes(state.user.id),
       customCoverVersion: current.customCoverVersion || ''
     })
@@ -528,12 +550,68 @@ Page({
       else wx.showToast({ title: '准备事项更新失败', icon: 'none' })
     } finally { this.preparationBusy = false }
   },
+  getJarComponent() {
+    return typeof this.selectComponent === 'function' ? this.selectComponent('#wishing-jar') : null
+  },
   enableAnticipationMotion() {
     this.startAnticipationMotion()
   },
+  onAvatarTap(event) {
+    const id = event.currentTarget.dataset.id
+    const member = (this.data.memberAvatars || []).find(item => item.id === id)
+    if (!member) return
+    if (member.isSelf) {
+      this.openStatusEditor()
+      return
+    }
+    this.patMember(member)
+  },
+  async patMember(member) {
+    if (!this.data.event?.id || !member) return
+    const now = Date.now()
+    if (this.lastPatAt && now - this.lastPatAt < 260) return
+    this.lastPatAt = now
+    clearTimeout(this.patResetTimer)
+    clearTimeout(this.flyHeartTimer)
+    try { wx.vibrateShort?.({ type: 'light' }) } catch (_) {}
+    const color = member.memberColor || '#D83B68'
+    const nextPercent = Math.min(100, (Number(this.data.displayAnticipation) || 0) + 5)
+    const notice = nextPercent >= 100
+      ? `✨ 拍了拍 ${member.name}，心愿瓶满啦！点瓶子下心心雨`
+      : `你拍了拍 ${member.name} 的头像 💗`
+    this.setData({
+      pattedMemberId: member.id,
+      patActive: true,
+      patNotice: notice,
+      displayAnticipation: nextPercent,
+      flyingHeart: { id: now, color }
+    })
+    this.flyHeartTimer = setTimeout(() => {
+      this.getJarComponent()?.dropHeart(color)
+      this.setData({ flyingHeart: null })
+    }, 360)
+    this.patResetTimer = setTimeout(() => {
+      this.setData({ pattedMemberId: '' })
+    }, 520)
+    try {
+      const saved = await store.increaseAnticipation(this.data.event.id, 5)
+      if (saved && getCurrentPages().slice(-1)[0] === this) {
+        const latest = store.getMemberEvent(this.data.event.id)
+        if (latest) this.setData({ displayAnticipation: Math.max(nextPercent, Math.min(100, Number(latest.anticipationCount) || 0)) })
+      }
+    } catch (_) {}
+  },
   onJarTap() {
     this.startAnticipationMotion()
-    this.pourHearts()
+    const current = Number(this.data.displayAnticipation) || 0
+    if (current >= 100) {
+      this.pourHearts()
+      this.setData({ patActive: true, patNotice: '✨ 心愿瓶满溢，为你下一场心心雨！' })
+    } else {
+      this.getJarComponent()?.shake(8.5)
+      try { wx.vibrateShort?.({ type: 'light' }) } catch (_) {}
+      this.setData({ patActive: true, patNotice: `还差 ${100 - current}% 满瓶，拍拍搭子头像装满它` })
+    }
   },
   pourHearts() {
     const now = Date.now()
@@ -542,16 +620,11 @@ Page({
     clearTimeout(this.pourPoseTimer)
     clearTimeout(this.showerTimer)
     try { wx.vibrateShort?.({ type: 'light' }) } catch (_) {}
-    const showerHearts = buildHeartShower(this.data.memberAvatars, 28)
-    this.setData({ jarPouring: true, jarTiltZ: -26, jarRotateX: 16, heartX: -18, heartY: -26, showerHearts })
+    this.getJarComponent()?.shake(12)
+    const showerHearts = buildHeartShower(this.data.memberAvatars, 32)
+    this.setData({ jarPouring: true, showerHearts })
     this.pourPoseTimer = setTimeout(() => {
-      this.setData({
-        jarPouring: false,
-        jarTiltZ: 0,
-        jarRotateX: 0,
-        heartX: this.data.sensorOffset || 0,
-        heartY: this.data.sensorOffsetY || 0
-      })
+      this.setData({ jarPouring: false })
     }, 520)
     this.showerTimer = setTimeout(() => {
       this.setData({ showerHearts: [] })
@@ -583,7 +656,10 @@ Page({
         const z = Number(res?.z) || 0
         if (this.accelLast) {
           const delta = Math.abs(x - this.accelLast.x) + Math.abs(y - this.accelLast.y) + Math.abs(z - this.accelLast.z)
-          if (delta > 1.45) this.pourHearts()
+          if (delta > 1.45) {
+            this.getJarComponent()?.shake(11)
+            if ((Number(this.data.displayAnticipation) || 0) >= 100) this.pourHearts()
+          }
         }
         this.accelLast = { x, y, z }
       }
@@ -594,6 +670,8 @@ Page({
   stopAnticipationMotion() {
     clearTimeout(this.pourPoseTimer)
     clearTimeout(this.showerTimer)
+    clearTimeout(this.patResetTimer)
+    clearTimeout(this.flyHeartTimer)
     if (this.motionHandler && typeof wx.offDeviceMotionChange === 'function') wx.offDeviceMotionChange(this.motionHandler)
     if (this.motionListening && typeof wx.stopDeviceMotionListening === 'function') wx.stopDeviceMotionListening()
     if (this.accelHandler && typeof wx.offAccelerometerChange === 'function') wx.offAccelerometerChange(this.accelHandler)
@@ -615,15 +693,13 @@ Page({
     const yDegrees = landscape ? gamma : (beta - 42)
     const offsetX = Math.max(-36, Math.min(36, xDegrees / 30 * 36))
     const offsetY = Math.max(-32, Math.min(32, yDegrees / 35 * 32))
-    const jarRotateY = Math.max(-22, Math.min(22, xDegrees / 35 * 22))
-    const jarRotateX = Math.max(-20, Math.min(20, -yDegrees / 40 * 20))
-    const jarTiltZ = Math.max(-18, Math.min(18, xDegrees / 45 * 18))
     this.data.sensorOffset = offsetX
     this.data.sensorOffsetY = offsetY
-    if (!this.data.jarDragging && !this.data.jarPouring) {
-      this.setData({ heartOffset: offsetX, heartX: offsetX, heartY: offsetY, jarRotateX, jarRotateY, jarTiltZ })
+    this.getJarComponent()?.setTilt(xDegrees, yDegrees)
+    if (!this.data.jarDragging) {
+      this.setData({ heartOffset: offsetX, heartX: offsetX, heartY: offsetY })
     }
-    if (beta < -22 || Math.abs(gamma) > 64) this.pourHearts()
+    if ((beta < -22 || Math.abs(gamma) > 64) && (Number(this.data.displayAnticipation) || 0) >= 100) this.pourHearts()
   },
   onJarTouchStart(event) {
     this.startAnticipationMotion()

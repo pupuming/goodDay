@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "动态详情",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "brand-loading": "/components/brand-loading/index"
+  }
 }

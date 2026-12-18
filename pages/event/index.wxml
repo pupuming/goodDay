@@ -1,10 +1,10 @@
-<view wx:if="{{loadState === 'loading'}}" class="entry-loading {{themeClass}}">正在加载相聚…</view>
-<view wx:elif="{{loadState === 'error'}}" class="page-shell event-page {{themeClass}}" style="padding-top:{{topInset}}px">
+<brand-loading wx:if="{{loadState === 'loading'}}" variant="detail" hint="正在铺开这段相聚…" themeClass="{{themeClass}}" topInset="{{topInset}}" />
+<view wx:elif="{{loadState === 'error'}}" class="page-shell event-page page-reveal {{themeClass}}" style="padding-top:{{topInset}}px">
   <view class="route-back-row"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text></view>
   <view class="retry-sync" bindtap="onShow">同步失败，点此重试</view>
 </view>
 <block wx:else>
-<view class="page-shell event-page {{themeClass}}" style="padding-top:{{topInset}}px">
+<view class="page-shell event-page page-reveal {{themeClass}}" style="padding-top:{{topInset}}px">
   <view class="route-back-row"><text class="route-back" aria-role="button" bindtap="goBack">‹ 返回</text><text wx:if="{{event.id && isCreator}}" class="timeline-delete" aria-role="button" bindtap="deleteEvent">删除事件</text></view>
   <block wx:if="{{event.id}}">
   <view class="event-topbar"><view class="event-heading-block"><text class="eyebrow">{{phaseCaption}} · {{countdownText}}</text><text class="page-heading">{{event.title || '共同时间线'}}</text></view><view class="top-actions"><button class="more-button" bindtap="openInvite">成员</button><button class="more-button" wx:if="{{isCreator}}" bindtap="editEvent">编辑</button></view></view>
