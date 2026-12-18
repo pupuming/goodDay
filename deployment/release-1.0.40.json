@@ -1,0 +1,17 @@
+{
+  "version": "1.0.40",
+  "appId": "wx3010a5fbe5e2a213",
+  "uploadedAt": "2026-12-19T03:20:51+08:00",
+  "packageBytes": 1626129,
+  "description": "云朵小精灵替代悬浮球、首页Ins×Apple升级、远方来信与宫崎骏画风、皮肤收进设置、动态防闪空与AI预热极速",
+  "experienceVersion": true,
+  "cloudFunctions": [
+    {
+      "name": "shiguangAI",
+      "environment": "nonline-d5gidzvdec12faa19",
+      "deployed": true,
+      "status": "Active",
+      "runtime": "Nodejs24.11"
+    }
+  ]
+}

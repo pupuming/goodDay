@@ -464,6 +464,12 @@ Page({
     ai.preloadPatEchoes(eventId)
     this.loadDailyGreetingCard(eventId, day, false)
     this.refreshGreetingBox(eventId, true)
+    clearTimeout(this.aiWarmupTimer)
+    this.aiWarmupTimer = setTimeout(() => {
+      if (getCurrentPages().slice(-1)[0] === this && this.data.event?.id === eventId) {
+        ai.warmupAssistant(eventId)
+      }
+    }, 900)
     ai.getGroupQuest(eventId, day).then(res => {
       if (!res.ok || this.data.event?.id !== eventId) return
       this.setData({ groupQuest: res.data?.quest || null })
@@ -532,6 +538,24 @@ Page({
       this.setData({ selfSpeechText: '', selfSpeechMode: '', noteFlying: false, dialogueActive: false })
     }
   },
+  openAICompanion() {
+    this.getTabBar()?.openAssistant?.()
+  },
+  ghibliAssetFor(style = '') {
+    if (style === 'sakura') return '/assets/greeting-cards/ghibli-town.jpg'
+    if (style === 'castle' || style === 'christmas' || style === 'birthday') return '/assets/greeting-cards/ghibli-starlight.jpg'
+    return '/assets/greeting-cards/ghibli-twilight.jpg'
+  },
+  decorateSingleCard(card) {
+    if (!card) return null
+    const displayImage = card.imageUrl || card.imageFileID || this.ghibliAssetFor(card.artStyle)
+    return {
+      ...card,
+      displayImage,
+      fromName: card.fromUserId ? this.resolveMemberDisplayName(card.fromUserId, card.fromName || '搭子') : (card.fromName || ''),
+      toName: card.toUserId ? (card.toUserId === this.data.currentUserId ? '我' : this.resolveMemberDisplayName(card.toUserId, card.toName || '我')) : (card.toName || '')
+    }
+  },
   async loadDailyGreetingCard(eventId = this.data.event?.id, day = date.localDay(), forceNew = false) {
     if (!eventId || typeof wx === 'undefined' || !wx.cloud?.callFunction) return
     if (this.dailyCardReqBusy && !forceNew) return
@@ -548,21 +572,39 @@ Page({
       })
       if (this.dailyCardReqId !== reqId) return
       if (res.ok && res.data?.card) {
-        this.setData({ dailyCard: res.data.card, dailyCardLoading: false })
+        const card = this.decorateSingleCard(res.data.card)
+        this.setData({ dailyCard: card, dailyCardLoading: false })
+        if (!card.imageFileID && !card.imageUrl) {
+          this.asyncPaintDailyGreetingCard(eventId, card.id)
+        }
       } else {
         this.setData({ dailyCardLoading: false })
-        if (forceNew) wx.showToast({ title: res.error || '贺卡生成失败，请稍后重试', icon: 'none' })
+        if (forceNew) wx.showToast({ title: res.error || '远方来信生成失败，请稍后重试', icon: 'none' })
       }
     } finally {
       if (this.dailyCardReqId === reqId) this.dailyCardReqBusy = false
     }
   },
+  async asyncPaintDailyGreetingCard(eventId, cardId) {
+    if (!eventId || !cardId || this.dailyCardArtBusy) return
+    this.dailyCardArtAttempted = this.dailyCardArtAttempted || new Set()
+    const key = `${eventId}:${cardId}`
+    if (this.dailyCardArtAttempted.has(key)) return
+    this.dailyCardArtAttempted.add(key)
+    this.dailyCardArtBusy = true
+    this.setData({ dailyCardArtPainting: true })
+    try {
+      const res = await ai.generateGreetingCardArt({ eventId, cardId, skin: this.data.skin || 'default' })
+      if (res.ok && res.data?.card && this.data.dailyCard?.id === cardId) {
+        this.setData({ dailyCard: this.decorateSingleCard(res.data.card) })
+      }
+    } finally {
+      this.dailyCardArtBusy = false
+      this.setData({ dailyCardArtPainting: false })
+    }
+  },
   decorateGreetingCards(cards = []) {
-    return (Array.isArray(cards) ? cards : []).map(item => ({
-      ...item,
-      fromName: this.resolveMemberDisplayName(item.fromUserId, item.fromName || '搭子'),
-      toName: item.toUserId === this.data.currentUserId ? '我' : this.resolveMemberDisplayName(item.toUserId, item.toName || '我')
-    }))
+    return (Array.isArray(cards) ? cards : []).map(item => this.decorateSingleCard(item))
   },
   async refreshGreetingBox(eventId = this.data.event?.id, autoOpen = false) {
     if (typeof wx === 'undefined' || !wx.cloud?.callFunction) return
@@ -702,7 +744,7 @@ Page({
     const selfMember = members.find(item => item.isSelf) || members[0]
     const partner = members.find(item => item.id === partnerId) || members.find(item => !item.isSelf)
     this.setData({
-      selfSpeechText: `寄给 ${partnerName || '搭子'} 一封今日贺卡 ✉`,
+      selfSpeechText: `寄给 ${partnerName || '搭子'} 一封远方来信 ✉`,
       selfSpeechMode: 'send',
       pattedMemberId: selfMember?.id || '',
       noteFlying: Boolean(partner),

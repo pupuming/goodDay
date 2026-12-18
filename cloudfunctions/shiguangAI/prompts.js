@@ -238,18 +238,18 @@ function greetingCardPrompt({ selfName, eventTitle, placeName, skin = 'default',
 
 function greetingCardArtPrompt({ artScene, eventTitle, placeName, skin = 'default' }) {
   const defaultScene = skin === 'christmas'
-    ? 'snowy Parisian balcony with warm champagne candlelight and crimson winter berries'
+    ? 'cozy Studio Ghibli winter hillside town under softly falling snow, warm glowing cottage windows and twilight rose sky'
     : skin === 'disney'
-      ? 'fairytale castle spires under twilight periwinkle sky with golden shooting stars and pink fireworks'
+      ? 'dreamy Studio Ghibli cloud castle spires under luminous twilight periwinkle sky with golden shooting stars'
       : skin === 'birthday'
-        ? 'warm pastel candlelight cake table with floating rose and champagne balloons'
-        : 'sunlit boutique café window with blush rose petals, coffee cup and soft twilight sky'
+        ? 'warm Studio Ghibli afternoon bakery window with candlelight pastry, rose petals and billowing cream clouds'
+        : 'classic Studio Ghibli seaside train gliding across calm mirror twilight ocean under towering rose-gold and periwinkle cumulus clouds'
   return [
-    'Minimalist luxury gallery greeting card illustration in delicate French watercolor and luminous gouache on warm cotton paper,',
+    'Authentic Studio Ghibli and Hayao Miyazaki hand-painted gouache and luminous watercolor background art,',
     `${artScene || defaultScene},`,
     eventTitle ? `inspired by "${eventTitle}",` : '',
     placeName ? `atmosphere of ${placeName},` : '',
-    'soft rose blush, warm champagne cream, twilight periwinkle palette, airy editorial negative space, no text, no letters, no watermark.'
+    'poetic golden-hour sunlight, soft blush rose, warm champagne cream and twilight periwinkle sky, painterly brushwork, avoid harsh green neon, no text, no letters, no watermark.'
   ].filter(Boolean).join(' ')
 }
 

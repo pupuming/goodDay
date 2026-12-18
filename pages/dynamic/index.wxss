@@ -23,6 +23,9 @@
   width: 0;
   white-space: nowrap;
 }
+.dynamic-empty-wrap { position: relative; margin-top: 42rpx; }
+.dynamic-feed { position: relative; margin-top: 32rpx; }
+.dynamic-cloud-perch { position: absolute; top: -54rpx; right: 24rpx; z-index: 6; }
 .group-chip {
   display: inline-block;
   margin-right: 14rpx;

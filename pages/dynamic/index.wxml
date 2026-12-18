@@ -1,4 +1,5 @@
-<view wx:if="{{syncFailed}}" class="retry-sync {{themeClass}}" bindtap="onShow">同步失败，点此重试</view>
+<brand-loading wx:if="{{!hydrated && !moments.length && !syncFailed}}" variant="list" hint="正在铺开共同的动态…" themeClass="{{themeClass}}" topInset="{{topInset}}" />
+<view wx:elif="{{syncFailed}}" class="retry-sync {{themeClass}}" bindtap="onShow">同步失败，点此重试</view>
 <block wx:else>
 <view class="page-shell dynamic-page page-reveal {{themeClass}}">
   <view class="dynamic-header" style="padding-top:{{topInset}}px">
@@ -11,12 +12,16 @@
       <text class="dynamic-count">{{moments.length}} 条记录</text>
     </view>
   </view>
-  <view wx:if="{{!moments.length}}" class="dynamic-empty">
-    <text class="empty-title">还没有新的动态</text>
-    <text class="empty-copy">点击右下角的「＋」记录这一刻。</text>
+  <view wx:if="{{hydrated && !moments.length}}" class="dynamic-empty-wrap">
+    <cloud-companion class="dynamic-cloud-perch" compact="{{true}}" dark="{{!!themeClass}}" paused="{{composerOpen || commentSheetOpen}}" bind:tapcompanion="openAICompanion" />
+    <view class="dynamic-empty">
+      <text class="empty-title">还没有新的动态</text>
+      <text class="empty-copy">点击右下角的「＋」记录这一刻。</text>
+    </view>
   </view>
 
-  <view class="dynamic-feed">
+  <view wx:if="{{moments.length}}" class="dynamic-feed">
+    <cloud-companion class="dynamic-cloud-perch" compact="{{true}}" dark="{{!!themeClass}}" paused="{{composerOpen || commentSheetOpen}}" bind:tapcompanion="openAICompanion" />
     <view wx:for="{{moments}}" wx:key="key" class="dynamic-post">
       <view class="post-header">
         <view class="post-avatar">

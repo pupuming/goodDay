@@ -2,18 +2,19 @@
 
 .tabbar {
   position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  right: 152rpx;
+  bottom: calc(20rpx + env(safe-area-inset-bottom));
+  left: 28rpx;
   z-index: 10;
   display: flex;
-  height: 112rpx;
+  height: 104rpx;
   align-items: stretch;
-  padding: 0 12rpx env(safe-area-inset-bottom);
-  border-top: 1rpx solid var(--color-divider);
-  background: rgba(255,255,255,.94);
-  backdrop-filter: blur(18px);
-  box-sizing: content-box;
+  padding: 0 12rpx;
+  border: 1.5rpx solid rgba(255,255,255,.92);
+  border-radius: 999rpx;
+  background: rgba(255,255,255,.88);
+  box-shadow: 0 16rpx 40rpx rgba(23,23,23,.09), inset 0 1rpx 0 rgba(255,255,255,.96);
+  box-sizing: border-box;
 }
 .tab {
   display: flex;
@@ -69,7 +70,8 @@
 /* 深色模式图标 (#A8A8A8 / #E34A75) */
 .tabbar.dark-theme {
   border-color: var(--color-border);
-  background: rgba(28,28,28,.94);
+  background: rgba(28,28,28,.92);
+  box-shadow: 0 16rpx 40rpx rgba(0,0,0,.42);
 }
 .dark-theme .tab { color: var(--color-secondary); }
 .dark-theme .tab.selected { color: var(--color-brand); }
@@ -94,8 +96,8 @@
 
 .add-fab {
   position: fixed;
-  right: 36rpx;
-  bottom: calc(130rpx + env(safe-area-inset-bottom));
+  right: 28rpx;
+  bottom: calc(21rpx + env(safe-area-inset-bottom));
   z-index: 14;
   display: flex;
   width: 102rpx !important;
@@ -143,8 +145,8 @@
 .add-menu {
   position: fixed;
   z-index: 13;
-  right: 36rpx;
-  bottom: calc(250rpx + env(safe-area-inset-bottom));
+  right: 28rpx;
+  bottom: calc(144rpx + env(safe-area-inset-bottom));
   width: 264rpx;
   overflow: hidden;
   border: 1rpx solid var(--color-border);

@@ -8,7 +8,8 @@
     "brand-loading": "/components/brand-loading/index",
     "theme-particles": "/components/theme-particles/index",
     "easter-egg-stage": "/components/easter-egg-stage/index",
-    "greeting-envelope": "/components/greeting-envelope/index"
+    "greeting-envelope": "/components/greeting-envelope/index",
+    "cloud-companion": "/components/cloud-companion/index"
   },
   "enablePullDownRefresh": true
 }

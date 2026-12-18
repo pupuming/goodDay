@@ -32,6 +32,16 @@
   border-radius: 4rpx;
   background: var(--color-surface);
 }
+.memory-map-stage {
+  position: relative;
+  margin-top: 26rpx;
+}
+.memory-cloud-perch {
+  position: absolute;
+  top: -54rpx;
+  right: 22rpx;
+  z-index: 6;
+}
 .memory-map-frame {
   position: relative;
   height: 580rpx;

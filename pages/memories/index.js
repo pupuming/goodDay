@@ -229,6 +229,10 @@ Page({
     this.setData({ aiRecapTone: tone }, () => this.generateMemoryRecap(false))
   },
 
+  openAICompanion() {
+    this.getTabBar()?.openAssistant?.()
+  },
+
   refreshMemoryRecap() {
     this.generateMemoryRecap(true)
   }

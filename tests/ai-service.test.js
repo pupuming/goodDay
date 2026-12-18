@@ -502,6 +502,51 @@ test('dailyGreetingCard, sendGreetingCard, getGreetingBox, and openGreetingCard 
   assert.equal(boxAfter.data.received.length, 1)
 })
 
+test('shiguangAI warmup preheats context with zero quota cost and Fast-Path skips LLM for eggs/skins/quests', async () => {
+  const env = createMockEnv()
+  const aliceUid = uidOf('openid-alice')
+  const bobUid = uidOf('openid-bob')
+  env.seed('users', aliceUid, { displayName: '小美' })
+  env.seed('users', bobUid, { displayName: 'Bob' })
+  env.seed('companion_links', 'lk-1', { ownerId: aliceUid, peerId: bobUid, nickname: '噜妹' })
+  env.seed('events', 'evt-fast', { title: '海边周末', memberIds: [aliceUid, bobUid], startAt: Date.now() + 86400000 })
+
+  let textCalls = 0
+  let preconnectCalls = 0
+  const handler = createHandler({
+    cloud: env.cloud,
+    db: env.db,
+    minimax: {
+      extractJson: minimax.extractJson,
+      async preconnect() { preconnectCalls += 1; return true },
+      async callText() { textCalls += 1; return { text: '{"reply":"大家都在期待海边周末呢！","intent":"chat"}' } },
+      async callImage() { return { buffer: Buffer.from('ghibli-jpg'), model: 'image-01', mimeType: 'image/jpeg', imageSize: 10 } }
+    }
+  })
+
+  // 1) Warmup preheats context + TLS with zero LLM calls and zero quota bump
+  const warm = await handler({ action: 'warmup', params: { eventId: 'evt-fast' } })
+  assert.equal(warm.ok, true)
+  assert.equal(warm.data.warm, true)
+  assert.equal(warm.data.cached, true)
+  assert.equal(preconnectCalls, 1)
+  assert.equal(textCalls, 0)
+
+  // 2) Deterministic egg command skips LLM completely (textCalls stays 0!)
+  const egg = await handler({ action: 'assistantTurn', params: { eventId: 'evt-fast', text: '放烟花' } })
+  assert.equal(egg.ok, true)
+  assert.equal(egg.data.fastPath, true)
+  assert.equal(egg.data.easterEgg.eggType, 'fireworks')
+  assert.deepEqual(egg.data.easterEgg.targetNames, ['噜妹'])
+  assert.equal(textCalls, 0)
+
+  // 3) Free-form chat still invokes LLM cleanly using warmed context
+  const chat = await handler({ action: 'assistantTurn', params: { eventId: 'evt-fast', text: '大家今天状态怎么样？' } })
+  assert.equal(chat.ok, true)
+  assert.equal(textCalls, 1)
+  assert.match(chat.data.reply, /海边周末/)
+})
+
 test('new AI styles follow 色彩规范.md (no green hex values introduced)', () => {
   const files = ['pages/home/index.wxss', 'pages/event/index.wxss', 'pages/memories/index.wxss']
   for (const rel of files) {

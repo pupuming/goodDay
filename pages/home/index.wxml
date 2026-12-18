@@ -12,24 +12,23 @@
       <text class="home-today-mood-value">{{todayMoodDisplay}}</text>
       <text class="home-today-mood-arrow" aria-hidden="true">⌄</text>
     </view>
-    <view class="home-skin-pill" aria-role="button" aria-label="切换主题皮肤" bindtap="openSkinSheet">
-      <text class="home-skin-badge">{{skinMeta.badge}}</text>
-      <text>{{skinMeta.shortName}}</text>
-    </view>
   </view>
   <theme-particles id="theme-particles" skin="{{skin}}" dark="{{isDark}}"
-    paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || skinSheetOpen || greetingBoxOpen || envelopeOpen}}" />
+    paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || greetingBoxOpen || envelopeOpen}}" />
 
   <view class="group-card-viewport {{deckTotal > 1 ? 'has-stack' : ''}}">
+    <cloud-companion id="home-companion" class="home-cloud-perch" dark="{{isDark}}"
+      paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || greetingBoxOpen || envelopeOpen}}"
+      bind:tapcompanion="openAICompanion" />
     <view wx:if="{{deckTotal > 2}}" class="deck-card-back deck-card-back-2" style="{{backCard2Style}}" aria-hidden="true"></view>
     <view wx:if="{{deckTotal > 1}}" class="deck-card-back deck-card-back-1" style="{{backCard1Style}}" aria-hidden="true"></view>
     <view class="meet-countdown editorial-card group-card-{{eventPhase}} skin-card-{{skin}} {{groupMotion}} {{cardDragging ? 'is-dragging' : ''}}" style="{{cardDragStyle}}" bindtap="openEvent"
       bindtouchstart="onCardTouchStart" bindtouchmove="onCardTouchMove" bindtouchend="onCardTouchEnd" bindtouchcancel="onCardTouchCancel">
       <view wx:if="{{skin !== 'default'}}" class="skin-card-ornament skin-ornament-{{skin}}" aria-hidden="true"></view>
-      <!-- 1. Top Row: Phase + Countdown/Title (Left) & Crystal Wishing Bottle (Right) -->
+      <!-- 1. Top Row: Editorial Kicker + Headline + Date Pill (Left) & Crystal Wishing Bottle (Right) -->
       <view class="card-top-row">
         <view class="card-top-meta">
-          <view class="phase-pill phase-pill-{{eventPhase}}">{{phaseCopy.label}}</view>
+          <text class="editorial-kicker">{{eventPhase === 'before' ? 'DAYS TO MEET' : eventPhase === 'during' ? 'IN PROGRESS' : 'CHERISHED MEMORY'}}</text>
           <view class="count-headline">
             <block wx:if="{{eventPhase === 'before'}}">
               <text class="count-prefix">还有</text>
@@ -37,19 +36,21 @@
               <text class="count-unit">天见面</text>
             </block>
             <block wx:elif="{{eventPhase === 'during'}}">
-              <text class="count-prefix">相聚</text>
+              <text class="count-prefix">相聚 ·</text>
               <text class="count-days">进行中</text>
             </block>
             <block wx:else>
-              <text class="count-prefix">相聚</text>
+              <text class="count-prefix">相聚 ·</text>
               <text class="count-days">已珍藏</text>
             </block>
           </view>
-          <text class="card-date-line">{{eventDate}}</text>
+          <view class="card-date-pill">
+            <text class="card-date-line">{{eventDate}}</text>
+          </view>
         </view>
         <view class="card-top-jar">
           <wishing-jar id="wishing-jar" percent="{{displayAnticipation}}" colors="{{jarColors}}" skin="{{skin}}" dark="{{isDark}}"
-            paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || skinSheetOpen}}"
+            paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || greetingBoxOpen || envelopeOpen}}"
             bind:jartap="onJarTap" bind:jarinteract="startAnticipationMotion" />
         </view>
       </view>
@@ -157,10 +158,9 @@
         <view class="home-ritual-row">
           <view class="bottle-album-trigger {{unopenedCards.length ? 'is-unread' : ''}}" aria-role="button" catchtap="openGreetingBox">
             <text class="ai-spark">✉</text>
-            <text wx:if="{{unopenedCards.length}}">收到 {{unopenedCards.length}} 封新贺卡</text>
-            <text wx:elif="{{receivedCards.length}}">贺卡箱 · 收到 {{receivedCards.length}}</text>
-            <text wx:elif="{{dailyCard}}">今日贺卡 · 去寄出</text>
-            <text wx:else>今日贺卡 · 绘图中</text>
+            <text wx:if="{{unopenedCards.length}}" class="ritual-copy">远方来信 · {{unopenedCards.length}} 封未拆</text>
+            <text wx:elif="{{receivedCards.length}}" class="ritual-copy">远方来信 · {{receivedCards.length}}</text>
+            <text wx:else class="ritual-copy">远方来信</text>
             <text class="bottle-album-arrow">›</text>
           </view>
           <view wx:if="{{groupQuest}}" class="group-quest-pill {{groupQuest.mineCompleted ? 'is-done' : ''}}" aria-role="button" catchtap="completeHomeGroupQuest">
@@ -219,29 +219,6 @@
 <heart-rain id="heart-rain" class="heart-shower-layer" bind:done="onHeartRainDone" />
 <easter-egg-stage id="home-egg-stage" />
 <greeting-envelope id="greeting-envelope" themeClass="{{themeClass}}" bind:opened="onEnvelopeOpened" bind:reply="onEnvelopeReply" bind:close="onEnvelopeClose" />
-
-<view wx:if="{{skinSheetOpen}}" class="status-editor-backdrop {{themeClass}}" catchtap="closeSkinSheet">
-  <view class="status-editor-sheet skin-picker-sheet {{themeClass}}" catchtap="noop">
-    <view class="status-editor-head">
-      <view>
-        <text class="status-editor-title">主题皮肤</text>
-        <text class="status-editor-copy">切换全站配色、首页限定装扮与专属氛围粒子</text>
-      </view>
-      <text class="status-editor-close" aria-role="button" bindtap="closeSkinSheet">×</text>
-    </view>
-    <view class="home-skin-grid">
-      <view wx:for="{{skins}}" wx:key="id" class="home-skin-card {{skin === item.id ? 'is-active' : ''}}" data-skin="{{item.id}}" aria-role="button" bindtap="chooseSkin">
-        <view class="home-skin-swatch" style="background: {{item.previewBg}};">
-          <view class="home-skin-dot" style="background: {{item.previewAccent}};"></view>
-          <view class="home-skin-dot is-sub" style="background: {{item.previewAccent2}};"></view>
-          <text class="home-skin-mark" style="color: {{item.previewAccent}};">{{item.badge}}</text>
-        </view>
-        <text class="home-skin-name">{{item.name}}</text>
-        <text class="home-skin-desc">{{item.desc}}</text>
-      </view>
-    </view>
-  </view>
-</view>
 
 <view wx:if="{{statusEditorOpen}}" class="status-editor-backdrop {{themeClass}}" style="padding-bottom: {{statusKeyboardHeight}}px" catchtap="closeStatusEditor">
   <view class="status-editor-sheet {{themeClass}} {{statusEditMode ? 'is-editing' : 'is-preset-list'}}" catchtap="noop">
@@ -368,46 +345,42 @@
   <view class="gallery-deck-wrap greeting-box-wrap" catchtap="noop">
     <view class="gallery-deck-head">
       <view class="gallery-head-left">
-        <text class="gallery-deck-title">gooddays 贺卡箱</text>
+        <text class="gallery-deck-title">远方来信</text>
       </view>
       <text class="gallery-deck-close" aria-role="button" bindtap="closeGreetingBox">×</text>
     </view>
 
     <view class="greeting-box-tabs">
-      <view class="greeting-tab {{greetingBoxTab === 'today' ? 'is-active' : ''}}" data-tab="today" bindtap="switchGreetingTab">今日贺卡</view>
+      <view class="greeting-tab {{greetingBoxTab === 'today' ? 'is-active' : ''}}" data-tab="today" bindtap="switchGreetingTab">今日来信</view>
       <view class="greeting-tab {{greetingBoxTab === 'received' ? 'is-active' : ''}}" data-tab="received" bindtap="switchGreetingTab">
-        <text>我收到的</text>
+        <text>收到的信</text>
         <text wx:if="{{receivedCards.length}}" class="greeting-tab-badge">{{receivedCards.length}}</text>
       </view>
     </view>
 
-    <!-- Tab 1: Today's Async Daily Greeting Card -->
+    <!-- Tab 1: Today's Async Ghibli Letter -->
     <view wx:if="{{greetingBoxTab === 'today'}}" class="greeting-today-stage">
       <view class="art-ticket-card is-single">
         <view wx:if="{{dailyCardLoading && !dailyCard}}" class="ai-card-loading">
           <view class="ai-breathe-dot"></view>
-          <text class="ai-loading-text">正在异步绘制今日专属贺卡…</text>
+          <text class="ai-loading-text">正在折好今天的远方来信…</text>
         </view>
         <block wx:elif="{{dailyCard}}">
           <view class="art-ticket-frame curated-art-{{dailyCard.artStyle || 'twilight'}}">
-            <image wx:if="{{dailyCard.imageUrl}}" class="art-ticket-img" src="{{dailyCard.imageUrl}}" mode="aspectFill" data-src="{{dailyCard.imageUrl}}" bindtap="previewGreetingArt" />
-            <view wx:elif="{{dailyCardLoading}}" class="art-ticket-painting">
-              <view class="ai-breathe-dot"></view>
-              <text class="art-painting-copy">正在重绘专属贺卡…</text>
-            </view>
+            <image class="art-ticket-img" src="{{dailyCard.displayImage || dailyCard.imageUrl || '/assets/greeting-cards/ghibli-twilight.jpg'}}" mode="aspectFill" data-src="{{dailyCard.displayImage || dailyCard.imageUrl || '/assets/greeting-cards/ghibli-twilight.jpg'}}" bindtap="previewGreetingArt" />
             <text class="art-stamp-code">{{dailyCard.day || 'TODAY'}}</text>
-            <text class="art-stamp-seal">{{dailyCard.tag || '今日限定'}}</text>
+            <text class="art-stamp-seal">{{dailyCardArtPainting ? '宫崎骏手绘绘制中…' : (dailyCard.tag || '远方来信')}}</text>
           </view>
           <view class="art-ticket-seam"><view class="art-seam-line"></view></view>
           <view class="art-ticket-body">
             <view class="sb-accent-bar"></view>
             <text wx:if="{{dailyCard.title}}" class="greeting-card-title">「{{dailyCard.title}}」</text>
             <text class="sb-quote">{{dailyCard.text}}</text>
-            <text class="sb-sign">— gooddays · 今日专属贺卡</text>
+            <text class="sb-sign">— gooddays · 远方来信</text>
           </view>
 
           <view class="greeting-peer-section">
-            <text class="greeting-peer-label">选择收件搭子（备注优先）</text>
+            <text class="greeting-peer-label">寄给哪位搭子（备注优先）</text>
             <scroll-view wx:if="{{memberPeers.length}}" class="greeting-peer-scroll" scroll-x show-scrollbar="{{false}}">
               <view class="greeting-peer-row">
                 <view wx:for="{{memberPeers}}" wx:key="id" class="greeting-peer-chip {{cardTargetId === item.id ? 'is-selected' : ''}}" data-id="{{item.id}}" bindtap="selectCardTarget">
@@ -416,38 +389,38 @@
                 </view>
               </view>
             </scroll-view>
-            <text wx:else class="greeting-peer-empty">邀请搭子加入这场相聚后，就可以把今日贺卡装进信封寄给 TA 啦</text>
+            <text wx:else class="greeting-peer-empty">邀请搭子加入这场相聚后，就可以把这封远方来信寄给 TA 啦</text>
           </view>
 
           <view class="art-ticket-foot">
-            <text class="sb-link" aria-role="button" bindtap="refreshDailyCard">{{dailyCardLoading ? '绘图中…' : '换一张'}}</text>
-            <button wx:if="{{memberPeers.length}}" class="sb-pill-btn is-brand" loading="{{cardSending}}" disabled="{{cardSending || dailyCardLoading}}" bindtap="sendDailyGreetingCard">💌 寄给 {{selectedCardTargetName}}</button>
+            <text class="sb-link" aria-role="button" bindtap="refreshDailyCard">{{dailyCardLoading ? '写信中…' : '换一封'}}</text>
+            <button wx:if="{{memberPeers.length}}" class="sb-pill-btn is-brand" loading="{{cardSending}}" disabled="{{cardSending || dailyCardLoading}}" bindtap="sendDailyGreetingCard">✉ 寄给 {{selectedCardTargetName}}</button>
             <button wx:else class="sb-pill-btn" bindtap="closeGreetingBox">收好</button>
           </view>
         </block>
         <view wx:else class="ai-card-loading">
-          <text class="ai-loading-text">今日贺卡准备中</text>
-          <button class="sb-pill-btn is-brand" bindtap="refreshDailyCard">生成今日贺卡</button>
+          <text class="ai-loading-text">今日远方来信准备中</text>
+          <button class="sb-pill-btn is-brand" bindtap="refreshDailyCard">生成今日来信</button>
         </view>
       </view>
     </view>
 
-    <!-- Tab 2: Received Greeting Cards Gallery -->
+    <!-- Tab 2: Received Letters Gallery -->
     <block wx:else>
       <view wx:if="{{!receivedCards.length}}" class="greeting-empty-card">
         <text class="greeting-empty-icon">✉</text>
-        <text class="greeting-empty-title">还没有收到搭子的贺卡</text>
-        <text class="greeting-empty-copy">先寄一封今日贺卡给搭子吧，对方打开屏幕时会收到带火漆印的温暖信封，收到的每一张贺卡都会永久珍藏在这里。</text>
-        <button class="sb-pill-btn is-brand" data-tab="today" bindtap="switchGreetingTab">去寄今日贺卡</button>
+        <text class="greeting-empty-title">信箱里还没有远方来信</text>
+        <text class="greeting-empty-copy">先寄一封远方来信给搭子吧，对方打开屏幕时会收到带火漆印的信封，收到的每一封信都会永久珍藏在这里。</text>
+        <button class="sb-pill-btn is-brand" data-tab="today" bindtap="switchGreetingTab">去寄一封远方来信</button>
       </view>
       <block wx:else>
         <swiper class="gallery-swiper greeting-received-swiper" current="{{receivedIndex}}" previous-margin="36rpx" next-margin="36rpx" bindchange="onReceivedCardChange">
           <swiper-item wx:for="{{receivedCards}}" wx:key="id" class="gallery-swiper-item">
             <view class="art-ticket-card {{receivedIndex === index ? 'is-active' : 'is-side'}}">
               <view class="art-ticket-frame curated-art-{{item.artStyle || 'twilight'}}">
-                <image wx:if="{{item.imageUrl}}" class="art-ticket-img" src="{{item.imageUrl}}" mode="aspectFill" data-src="{{item.imageUrl}}" bindtap="previewGreetingArt" />
+                <image class="art-ticket-img" src="{{item.displayImage || item.imageUrl || '/assets/greeting-cards/ghibli-twilight.jpg'}}" mode="aspectFill" data-src="{{item.displayImage || item.imageUrl || '/assets/greeting-cards/ghibli-twilight.jpg'}}" bindtap="previewGreetingArt" />
                 <text class="art-stamp-code">来自 {{item.fromName}}</text>
-                <text class="art-stamp-seal">{{item.openedAt ? (item.tag || '暖心贺卡') : '未拆封 ✦'}}</text>
+                <text class="art-stamp-seal">{{item.openedAt ? (item.tag || '远方来信') : '未拆封 ✦'}}</text>
               </view>
               <view class="art-ticket-seam"><view class="art-seam-line"></view></view>
               <view class="art-ticket-body">
@@ -458,8 +431,8 @@
               </view>
               <view class="art-ticket-foot">
                 <text class="sb-link" aria-role="button" data-index="{{index}}" bindtap="reopenReceivedEnvelope">✉ 拆信封重温</text>
-                <text wx:if="{{item.imageUrl}}" class="sb-link is-brand" aria-role="button" data-src="{{item.imageUrl}}" bindtap="previewGreetingArt">保存大图</text>
-                <text wx:else class="sb-link is-brand" aria-role="button" data-id="{{item.fromUserId}}" bindtap="replyToReceivedCard">回寄一张 ›</text>
+                <text wx:if="{{item.displayImage || item.imageUrl}}" class="sb-link is-brand" aria-role="button" data-src="{{item.displayImage || item.imageUrl}}" bindtap="previewGreetingArt">保存大图</text>
+                <text wx:else class="sb-link is-brand" aria-role="button" data-id="{{item.fromUserId}}" bindtap="replyToReceivedCard">回寄一封 ›</text>
               </view>
             </view>
           </swiper-item>

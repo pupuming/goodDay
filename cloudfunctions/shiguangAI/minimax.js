@@ -1,5 +1,7 @@
 const https = require('https')
 
+const keepAliveAgent = new https.Agent({ keepAlive: true, keepAliveMsecs: 30000, maxSockets: 8 })
+
 const DEFAULT_BASE_URL = 'https://api.minimax.cn'
 const DEFAULT_TEXT_MODEL = 'MiniMax-M3'
 const DEFAULT_TTS_MODEL = 'speech-2.8-hd'
@@ -58,6 +60,7 @@ function defaultTransport(urlStr, headers, bodyObj, timeoutMs) {
       port: parsedUrl.port || 443,
       path: parsedUrl.pathname + parsedUrl.search,
       method: 'POST',
+      agent: keepAliveAgent,
       headers: {
         ...baseHeaders,
         'Content-Length': payload.length,
@@ -399,6 +402,31 @@ async function callAsr({
   }
 }
 
+function preconnect(timeoutMs = 2500, overrideUrl) {
+  return new Promise(resolve => {
+    try {
+      const root = resolveBaseUrl(overrideUrl)
+      const parsed = new URL(root)
+      const req = https.request({
+        hostname: parsed.hostname,
+        port: parsed.port || 443,
+        path: '/',
+        method: 'HEAD',
+        agent: keepAliveAgent,
+        timeout: timeoutMs
+      }, res => {
+        res.resume()
+        resolve(true)
+      })
+      req.on('timeout', () => { req.destroy(); resolve(false) })
+      req.on('error', () => resolve(false))
+      req.end()
+    } catch (_) {
+      resolve(false)
+    }
+  })
+}
+
 module.exports = {
   DEFAULT_BASE_URL,
   DEFAULT_TEXT_MODEL,
@@ -409,6 +437,7 @@ module.exports = {
   stripThinking,
   extractJson,
   buildMultipartForm,
+  preconnect,
   callText,
   callSpeech,
   callImage,

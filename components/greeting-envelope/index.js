@@ -1,5 +1,11 @@
 const ai = require('../../utils/ai')
 
+function ghibliAssetFor(style = '') {
+  if (style === 'sakura') return '/assets/greeting-cards/ghibli-town.jpg'
+  if (style === 'castle' || style === 'christmas' || style === 'birthday') return '/assets/greeting-cards/ghibli-starlight.jpg'
+  return '/assets/greeting-cards/ghibli-twilight.jpg'
+}
+
 Component({
   properties: {
     themeClass: { type: String, value: '' }
@@ -22,10 +28,11 @@ Component({
       if (this.detached || !card) return
       clearTimeout(this.revealTimer)
       clearTimeout(this.closeTimer)
+      const displayImage = card.displayImage || card.imageUrl || card.imageFileID || ghibliAssetFor(card.artStyle)
       this.setData({
         visible: true,
         stage: 'closed',
-        card
+        card: { ...card, displayImage }
       })
     },
     openEnvelope() {

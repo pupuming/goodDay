@@ -998,10 +998,70 @@ function createHandler(deps = {}) {
     }
   }
 
+  const contextCache = new Map()
+  const CONTEXT_TTL_MS = 60 * 1000
+
+  function getCachedContext(uid, eventId, now) {
+    if (!uid || !eventId) return null
+    const entry = contextCache.get(`${uid}:${eventId}`)
+    if (!entry || now - entry.at > CONTEXT_TTL_MS) return null
+    return entry.data
+  }
+
+  function setCachedContext(uid, eventId, data, now) {
+    if (!uid || !eventId) return
+    if (contextCache.size > 40) {
+      const oldestKey = contextCache.keys().next().value
+      if (oldestKey) contextCache.delete(oldestKey)
+    }
+    contextCache.set(`${uid}:${eventId}`, { at: now, data })
+  }
+
+  async function loadAssistantContext(uid, eventId, now, { includeFeed = true } = {}) {
+    if (!eventId) return { event: null, profiles: [], prepSummary: '', recentMoments: '' }
+    const cached = getCachedContext(uid, eventId, now)
+    if (cached && (!includeFeed || cached.feedLoaded)) return cached
+    const event = await requireMemberEvent(eventId, uid)
+    const tasks = [loadMemberProfiles(event, uid)]
+    if (includeFeed) {
+      tasks.push(safeQuery('preparations', { eventId: event.id }, 25))
+      tasks.push(safeQuery('moments', { eventId: event.id }, 15))
+    }
+    const [profiles, preps = [], moments = []] = await Promise.all(tasks)
+    let prepSummary = ''
+    let recentMoments = ''
+    if (includeFeed) {
+      if (preps.length) {
+        const done = preps.filter(p => p.completed).length
+        const todo = preps.filter(p => !p.completed).slice(0, 5).map(p => p.title).join('、')
+        prepSummary = `已完成 ${done}/${preps.length} 项${todo ? `，待办：${todo}` : '（全部就绪）'}`
+      }
+      if (moments.length) {
+        const nameMap = new Map(profiles.map(p => [p.id, p.name]))
+        recentMoments = moments
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+          .slice(0, 6)
+          .map(m => `${nameMap.get(m.authorId) || m.authorNameAtCreation || '成员'}：${String(m.text || '[照片]').slice(0, 40)}`)
+          .join('\n')
+      }
+    }
+    const ctx = { event, profiles, prepSummary, recentMoments, feedLoaded: includeFeed }
+    setCachedContext(uid, eventId, ctx, now)
+    return ctx
+  }
+
+  async function handleWarmup(uid, params, now) {
+    const eventId = params.eventId ? String(params.eventId).trim() : ''
+    const tasks = []
+    if (typeof ai.preconnect === 'function') tasks.push(ai.preconnect(2500))
+    if (eventId) {
+      tasks.push(loadAssistantContext(uid, eventId, now, { includeFeed: true }).catch(() => null))
+    }
+    await Promise.all(tasks)
+    return { warm: true, eventId, cached: Boolean(eventId && getCachedContext(uid, eventId, now)) }
+  }
+
   async function handleAssistantTurn(uid, params, now, day) {
-    const event = params.eventId ? await requireMemberEvent(params.eventId, uid) : null
-    const profiles = event ? await loadMemberProfiles(event, uid) : []
-    const self = profiles.find(p => p.isSelf)
     let userText = String(params.text || '').trim().slice(0, 300)
 
     if (!userText && params.audioBase64) {
@@ -1017,62 +1077,153 @@ function createHandler(deps = {}) {
       userText = asr.text.slice(0, 300)
     }
     check(userText, '先说点什么或输入一句吧')
-    await checkAndBumpQuota(uid, day, 'text')
 
-    let prepSummary = ''
-    let recentMoments = ''
-    if (event) {
-      const [preps, moments] = await Promise.all([
-        safeQuery('preparations', { eventId: event.id }, 25),
-        safeQuery('moments', { eventId: event.id }, 15)
-      ])
-      if (preps.length) {
-        const done = preps.filter(p => p.completed).length
-        const todo = preps.filter(p => !p.completed).slice(0, 5).map(p => p.title).join('、')
-        prepSummary = `已完成 ${done}/${preps.length} 项${todo ? `，待办：${todo}` : '（全部就绪）'}`
-      }
-      if (moments.length) {
-        const nameMap = new Map(profiles.map(p => [p.id, p.name]))
-        recentMoments = moments
-          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
-          .slice(0, 6)
-          .map(m => `${nameMap.get(m.authorId) || m.authorNameAtCreation || '成员'}：${String(m.text || '[照片]').slice(0, 40)}`)
-          .join('\n')
+    const baseCtx = params.eventId
+      ? await loadAssistantContext(uid, params.eventId, now, { includeFeed: false })
+      : { event: null, profiles: [], prepSummary: '', recentMoments: '' }
+    const { event, profiles } = baseCtx
+    const self = profiles.find(p => p.isSelf)
+    const fallback = detectAssistantFallback(userText, profiles, uid)
+
+    // Fast-Path 1: Deterministic easter eggs -> skip heavy DB & skip LLM call (~200ms!)
+    if (fallback.eggType) {
+      const explicitIds = Array.isArray(params.targetUserIds) && params.targetUserIds.length ? params.targetUserIds : fallback.matchedTargets
+      const { ids, scope } = resolveEggTargets(profiles, uid, explicitIds, [])
+      const delivered = await dispatchEasterEgg({
+        eventId: event?.id || '',
+        fromUid: uid,
+        fromName: self?.name || fallbackLabel(uid),
+        eggType: fallback.eggType,
+        targetIds: ids,
+        scope,
+        now
+      })
+      const targetNames = profiles.filter(p => ids.includes(p.id)).map(p => p.name)
+      const targetCopy = targetNames.length ? targetNames.join('、') : '大家'
+      const reply = fallback.eggType === 'pupu'
+        ? `哈哈已悄悄把满屏噗噗埋给${targetCopy}啦，下次打开屏幕就中招！`
+        : fallback.eggType === 'meteor'
+          ? `流星雨已经替你寄给${targetCopy}，等大家打开屏幕一起许愿吧 ✦`
+          : fallback.eggType === 'hug'
+            ? `已经把暖暖的抱抱送给${targetCopy}啦，全员贴贴成功 ✦`
+            : `烟花已寄给${targetCopy}，大家下次点开 gooddays 就会撞见满屏星火 ✦`
+      return {
+        transcript: userText,
+        reply,
+        intent: 'egg',
+        fastPath: true,
+        voice: null,
+        easterEgg: { ...delivered, targetNames },
+        uiAction: null,
+        artwork: null,
+        quest: null
       }
     }
 
-    const fallback = detectAssistantFallback(userText, profiles, uid)
+    // Fast-Path 2: Deterministic skin switch -> skip LLM call
+    if (fallback.skin) {
+      const names = { christmas: '圣诞夜 Noel', disney: '迪士尼星光', birthday: '生日快乐', default: '极简经典' }
+      return {
+        transcript: userText,
+        reply: `已经帮你换上「${names[fallback.skin] || fallback.skin}」主题皮肤啦 ✦`,
+        intent: 'setSkin',
+        fastPath: true,
+        voice: null,
+        easterEgg: null,
+        uiAction: { type: 'setSkin', skin: fallback.skin },
+        artwork: null,
+        quest: null
+      }
+    }
+
+    // Fast-Path 3: Group quest -> route directly without extra wrapper LLM call
+    if (fallback.groupQuest && event) {
+      try {
+        const qRes = await handleDrawGroupQuest(uid, { eventId: event.id, forceRefresh: /换|再抽|重抽/.test(userText) }, now, day)
+        const quest = qRes.quest
+        return {
+          transcript: userText,
+          reply: quest ? `今天的群组接力盲盒是「${quest.title}」，快叫上大家一起打卡充能吧 ✦` : '盲盒任务抽好啦 ✦',
+          intent: 'groupQuest',
+          fastPath: true,
+          voice: null,
+          easterEgg: null,
+          uiAction: null,
+          artwork: null,
+          quest
+        }
+      } catch (err) {
+        return {
+          transcript: userText,
+          reply: err.publicMessage || '盲盒任务暂时没抽出来，稍后再试一次吧。',
+          intent: 'groupQuest',
+          voice: null,
+          easterEgg: null,
+          uiAction: null,
+          artwork: null,
+          quest: null
+        }
+      }
+    }
+
+    // Fast-Path 4: Draw art -> route directly to image-01 without wasting 3s on callText first
+    if (fallback.drawArt && event) {
+      try {
+        const artwork = await handleAssistantDrawArt(uid, { prompt: userText }, now, day, event, profiles)
+        return {
+          transcript: userText,
+          reply: '画好啦，可以一键设为这场相聚的共享封面，或者直接发到动态里 ✦',
+          intent: 'drawArt',
+          fastPath: true,
+          voice: null,
+          easterEgg: null,
+          uiAction: null,
+          artwork,
+          quest: null
+        }
+      } catch (err) {
+        return {
+          transcript: userText,
+          reply: err.publicMessage || '画作绘制暂时开小差了，稍后再让我画一次吧。',
+          intent: 'drawArt',
+          voice: null,
+          easterEgg: null,
+          uiAction: null,
+          artwork: null,
+          quest: null
+        }
+      }
+    }
+
+    // Free-form chat: load full context from warm cache (or parallel DB query) + quota in parallel
+    const [fullCtx] = await Promise.all([
+      params.eventId ? loadAssistantContext(uid, params.eventId, now, { includeFeed: true }) : Promise.resolve(baseCtx),
+      checkAndBumpQuota(uid, day, 'text')
+    ])
+
     const prompt = prompts.assistantTurnPrompt({
       userText,
       selfName: self?.name || fallbackLabel(uid),
-      members: profiles,
-      eventTitle: event?.title || '',
-      placeName: placeSummary(event),
-      daysLeft: daysUntilEvent(event, now),
-      phase: phaseForEvent(event, now),
-      prepSummary,
-      recentMoments,
+      members: fullCtx.profiles,
+      eventTitle: fullCtx.event?.title || '',
+      placeName: placeSummary(fullCtx.event),
+      daysLeft: daysUntilEvent(fullCtx.event, now),
+      phase: phaseForEvent(fullCtx.event, now),
+      prepSummary: fullCtx.prepSummary,
+      recentMoments: fullCtx.recentMoments,
       currentSkin: String(params.skin || 'default'),
       history: Array.isArray(params.history) ? params.history.slice(-4) : []
     })
 
-    let parsed = null
-    let rawReply = ''
-    try {
-      const res = await ai.callText({ ...prompt, maxTokens: 320, temperature: 0.8 })
-      rawReply = res.text
-      parsed = ai.extractJson(res.text)
-    } catch (err) {
-      if (!fallback.eggType && !fallback.skin && !fallback.drawArt && !fallback.groupQuest) throw err
-    }
+    const res = await ai.callText({ ...prompt, maxTokens: 220, temperature: 0.8 })
+    const rawReply = res.text
+    const parsed = ai.extractJson(res.text)
 
     let intent = String(parsed?.intent || 'chat')
-    const eggType = fallback.eggType || (VALID_EGGS.has(parsed?.eggType) ? parsed.eggType : '')
-    const skin = fallback.skin || (VALID_SKINS.has(parsed?.skin) ? parsed.skin : '')
+    const eggType = VALID_EGGS.has(parsed?.eggType) ? parsed.eggType : ''
+    const skin = VALID_SKINS.has(parsed?.skin) ? parsed.skin : ''
     if (eggType) intent = 'egg'
     else if (skin) intent = 'setSkin'
-    else if (fallback.drawArt) intent = 'drawArt'
-    else if (fallback.groupQuest) intent = 'groupQuest'
 
     let reply = String(parsed?.reply || rawReply || '').replace(/^[“"「]+|[”"」]+$/g, '').trim().slice(0, 140)
     let easterEgg = null
@@ -1082,9 +1233,9 @@ function createHandler(deps = {}) {
 
     if (intent === 'egg' && eggType) {
       const explicitIds = Array.isArray(params.targetUserIds) && params.targetUserIds.length ? params.targetUserIds : fallback.matchedTargets
-      const { ids, scope } = resolveEggTargets(profiles, uid, explicitIds, parsed?.targetNames)
+      const { ids, scope } = resolveEggTargets(fullCtx.profiles, uid, explicitIds, parsed?.targetNames)
       const delivered = await dispatchEasterEgg({
-        eventId: event?.id || '',
+        eventId: fullCtx.event?.id || '',
         fromUid: uid,
         fromName: self?.name || fallbackLabel(uid),
         eggType,
@@ -1092,42 +1243,27 @@ function createHandler(deps = {}) {
         scope,
         now
       })
-      const targetNames = profiles.filter(p => ids.includes(p.id)).map(p => p.name)
+      const targetNames = fullCtx.profiles.filter(p => ids.includes(p.id)).map(p => p.name)
       easterEgg = { ...delivered, targetNames }
-      if (!reply) {
-        const targetCopy = targetNames.length ? targetNames.join('、') : '大家'
-        reply = eggType === 'pupu'
-          ? `哈哈已悄悄把满屏噗噗埋给${targetCopy}啦，下次打开屏幕就中招！`
-          : eggType === 'meteor'
-            ? `流星雨已经替你寄给${targetCopy}，等大家打开屏幕一起许愿吧。`
-            : eggType === 'hug'
-              ? `已经把暖暖的抱抱送给${targetCopy}啦，全员贴贴成功！`
-              : `烟花已寄给${targetCopy}，大家下次点开 gooddays 就会撞见满屏星火！`
-      }
     } else if (intent === 'setSkin' && skin) {
       uiAction = { type: 'setSkin', skin }
-      if (!reply) {
-        const names = { christmas: '圣诞夜 Noel', disney: '迪士尼星光', birthday: '生日快乐', default: '极简经典' }
-        reply = `已经帮你换上「${names[skin] || skin}」主题皮肤啦，氛围立刻拉满！`
-      }
-    } else if (intent === 'drawArt' && event) {
+    } else if (intent === 'drawArt' && fullCtx.event) {
       try {
-        artwork = await handleAssistantDrawArt(uid, { prompt: parsed?.artBrief || userText }, now, day, event, profiles)
+        artwork = await handleAssistantDrawArt(uid, { prompt: parsed?.artBrief || userText }, now, day, fullCtx.event, fullCtx.profiles)
         if (!reply) reply = '画好啦，可以一键设为这场相聚的共享封面，或者直接发到动态里。'
       } catch (err) {
         reply = err.publicMessage || '画作绘制暂时开小差了，稍后再让我画一次吧。'
       }
-    } else if (intent === 'groupQuest' && event) {
+    } else if (intent === 'groupQuest' && fullCtx.event) {
       try {
-        const qRes = await handleDrawGroupQuest(uid, { eventId: event.id, forceRefresh: /换|再抽|重抽/.test(userText) }, now, day)
+        const qRes = await handleDrawGroupQuest(uid, { eventId: fullCtx.event.id, forceRefresh: false }, now, day)
         quest = qRes.quest
-        if (!reply && quest) reply = `今天的群组接力盲盒是「${quest.title}」，快叫上大家一起打卡充能吧！`
       } catch (err) {
         reply = err.publicMessage || '盲盒任务暂时没抽出来，稍后再试一次吧。'
       }
     }
 
-    if (!reply) reply = '我在呢，随时可以问我相聚进度，或者让我放烟花、放噗噗、换皮肤哦。'
+    if (!reply) reply = '我在呢，随时可以问我相聚进度，或者让我放烟花、放噗噗、抽今日群任务哦 ✦'
 
     return {
       transcript: userText,
@@ -1174,7 +1310,7 @@ function createHandler(deps = {}) {
     } catch (_) {}
     return list.map(card => ({
       ...card,
-      imageUrl: (card.imageFileID && urlMap.get(card.imageFileID)) || card.imageUrl || ''
+      imageUrl: (card.imageFileID && urlMap.get(card.imageFileID)) || card.imageUrl || card.imageFileID || ''
     }))
   }
 
@@ -1259,12 +1395,56 @@ function createHandler(deps = {}) {
       artStyle,
       artSource,
       ...(artError ? { artError: String(artError).slice(0, 120) } : {}),
+      ...(artScene ? { artScene: artScene.slice(0, 200) } : {}),
       ...(imageFileID ? { imageFileID } : {}),
       createdAt: now
     }
     await safePut('ai_daily_cards', docId, record)
     return {
-      card: { ...record, imageUrl },
+      card: { ...record, imageUrl: imageUrl || imageFileID || '' },
+      cached: false
+    }
+  }
+
+  async function handleDailyGreetingCardArt(uid, params, now, day) {
+    const event = params.eventId ? await requireMemberEvent(params.eventId, uid) : null
+    const eventId = event?.id || 'global'
+    const skin = VALID_SKINS.has(params.skin) ? params.skin : 'default'
+    const docId = params.cardId ? validId(params.cardId) : cacheId('dailyGreetingCard', uid, eventId, day)
+    const existing = await safeRead('ai_daily_cards', docId)
+    check(existing && existing.userId === uid, '未找到今日来信记录')
+    if (existing.imageFileID && !params.forceRefresh) {
+      const [hydrated] = await hydrateCardImageUrls([existing])
+      return { card: hydrated, cached: true }
+    }
+    await checkAndBumpQuota(uid, day, 'image')
+    const artPrompt = prompts.greetingCardArtPrompt({
+      artScene: existing.artScene || '',
+      eventTitle: event?.title || existing.eventTitle || '',
+      placeName: placeSummary(event),
+      skin
+    })
+    const art = await ai.callImage({ prompt: artPrompt, aspectRatio: '4:3' })
+    const cloudPath = `ai-greeting-cards/${eventId}/${docId}-${now}.jpg`
+    const uploaded = await getCloud().uploadFile({ cloudPath, fileContent: art.buffer })
+    const imageFileID = uploaded?.fileID || ''
+    check(imageFileID, '插画保存失败，请稍后重试')
+    let imageUrl = ''
+    try {
+      const tempRes = await getCloud().getTempFileURL({ fileList: [imageFileID] })
+      imageUrl = tempRes?.fileList?.[0]?.tempFileURL || ''
+    } catch (_) {}
+    const updated = {
+      ...existing,
+      _id: undefined,
+      imageFileID,
+      artSource: 'minimax',
+      artError: '',
+      updatedAt: now
+    }
+    await safePut('ai_daily_cards', docId, updated)
+    return {
+      card: { ...updated, imageUrl: imageUrl || imageFileID },
       cached: false
     }
   }
@@ -1373,6 +1553,7 @@ function createHandler(deps = {}) {
         case 'eventRecap': data = await handleEventRecap(uid, params, now, day); break
         case 'captionIdeas': data = await handleCaptionIdeas(uid, params, now, day); break
         case 'recapVoice': data = await handleRecapVoice(uid, params, now, day); break
+        case 'warmup': data = await handleWarmup(uid, params, now); break
         case 'assistantTurn': data = await handleAssistantTurn(uid, params, now, day); break
         case 'sendEasterEgg': data = await handleSendEasterEgg(uid, params, now); break
         case 'consumeEasterEggs': data = await handleConsumeEasterEggs(uid, params, now); break
@@ -1383,6 +1564,7 @@ function createHandler(deps = {}) {
         case 'completeGroupQuest': data = await handleCompleteGroupQuest(uid, params, now, day); break
         case 'assistantDrawArt': data = await handleAssistantDrawArt(uid, params, now, day); break
         case 'dailyGreetingCard': data = await handleDailyGreetingCard(uid, params, now, day); break
+        case 'dailyGreetingCardArt': data = await handleDailyGreetingCardArt(uid, params, now, day); break
         case 'sendGreetingCard': data = await handleSendGreetingCard(uid, params, now, day); break
         case 'getGreetingBox': data = await handleGetGreetingBox(uid, params); break
         case 'openGreetingCard': data = await handleOpenGreetingCard(uid, params, now); break

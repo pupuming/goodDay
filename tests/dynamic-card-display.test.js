@@ -195,4 +195,15 @@ test('V4 趣味交互与小红书1:1评论：拍一拍AI头顶气泡、弹性连
   assert.equal(threads[0].liked, true)
   assert.equal(threads[0].replyCount, 2)
   assert.equal(threads[0].replies[1].replyName, '乙')
+
+  // V5.1: 云朵小精灵替换丑悬浮球、皮肤收进设置、远方来信 + 动态首帧防闪空
+  const settingsWxml = read('../pages/settings/index.wxml')
+  assert.doesNotMatch(assistantWxml, /class="ai-orb/, '应彻底移除丑悬浮球 .ai-orb')
+  assert.doesNotMatch(homeWxml, /class="home-skin-pill"/, '首页不应外露皮肤切换按钮')
+  assert.match(settingsWxml, /主题皮肤/, '皮肤切换应收敛保留在设置页内')
+  assert.match(homeWxml, /<cloud-companion/, '首页主卡片顶部应挂载云朵小精灵')
+  assert.match(dynamicWxml, /<cloud-companion/, '动态页应挂载云朵小精灵')
+  assert.match(memoriesWxml, /<cloud-companion/, '记忆页应挂载云朵小精灵')
+  assert.match(homeWxml, /远方来信/, '送贺卡入口应更名为远方来信')
+  assert.match(dynamicWxml, /hydrated && !moments\.length/, '动态页空态需由 hydrated 守卫防首帧闪空')
 })

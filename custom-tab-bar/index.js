@@ -76,6 +76,12 @@ Component({
       stage.play(payload)
       return true
     },
+    openAssistant() {
+      if (this.data.covered) return
+      this.closeAddMenu()
+      const assistant = this.selectComponent?.('#ai-assistant')
+      assistant?.openDrawer()
+    },
     onAssistantSkinChange(event) {
       const skin = event.detail?.skin
       if (!skin) return

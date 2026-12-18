@@ -231,6 +231,23 @@ function getDailyGreetingCard({ eventId = '', skin = 'default', day = '', forceR
   })
 }
 
+function generateGreetingCardArt({ eventId = '', cardId = '', skin = 'default', forceRefresh = false }) {
+  return callAI('dailyGreetingCardArt', { eventId, cardId, skin, forceRefresh }, { force: true })
+}
+
+let lastWarmupAt = 0
+let lastWarmupEventId = ''
+function warmupAssistant(eventId = '') {
+  if (typeof wx === 'undefined' || !wx.cloud?.callFunction) return Promise.resolve({ ok: false })
+  const now = Date.now()
+  if (now - lastWarmupAt < 45 * 1000 && lastWarmupEventId === eventId) {
+    return Promise.resolve({ ok: true, skipped: true })
+  }
+  lastWarmupAt = now
+  lastWarmupEventId = eventId
+  return callAI('warmup', { eventId }, { force: true }).catch(() => ({ ok: false }))
+}
+
 function sendGreetingCard({ eventId, toUserId, title, text, tag, imageFileID = '', artStyle = 'twilight', artSource = 'curated', day = '' }) {
   return callAI('sendGreetingCard', { eventId, toUserId, title, text, tag, imageFileID, artStyle, artSource, day }, { force: true })
 }
@@ -356,6 +373,8 @@ module.exports = {
   completeGroupQuest,
   assistantDrawArt,
   getDailyGreetingCard,
+  generateGreetingCardArt,
+  warmupAssistant,
   sendGreetingCard,
   getGreetingBox,
   openGreetingCard,

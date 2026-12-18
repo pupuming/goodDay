@@ -13,7 +13,9 @@
       <view class="legend-item"><view class="legend-region"></view><text>区域覆盖</text></view>
     </view>
 
-    <view class="memory-map-frame">
+    <view class="memory-map-stage">
+      <cloud-companion class="memory-cloud-perch" compact="{{true}}" dark="{{!!themeClass}}" bind:tapcompanion="openAICompanion" />
+      <view class="memory-map-frame">
       <map id="memory-map" class="memory-map" latitude="{{center.latitude}}" longitude="{{center.longitude}}"
         scale="{{scale}}" min-scale="{{3}}" max-scale="{{20}}" markers="{{markers}}" polyline="{{polylines}}" circles="{{circles}}"
         enable-rotate="{{false}}" enable-overlooking="{{false}}" bindmarkertap="selectMapEvent" bindcallouttap="selectMapEvent"
@@ -23,6 +25,7 @@
         <cover-view class="map-zoom" role="button" aria-label="放大地图" bindtap="zoomIn">＋</cover-view>
         <cover-view class="map-zoom map-zoom-out" role="button" aria-label="缩小地图" bindtap="zoomOut">−</cover-view>
       </map>
+      </view>
     </view>
     <view wx:if="{{!mapOverview && selectedEvent}}" class="map-selection">
       <text class="map-selection-title">{{selectedEvent.title}}</text>

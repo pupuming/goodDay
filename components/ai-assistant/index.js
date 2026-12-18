@@ -5,7 +5,7 @@ const themeManager = require('../../utils/theme-manager')
 const WELCOME_MSG = {
   id: 'msg-welcome',
   role: 'ai',
-  text: '你好呀，我是 gooddays AI 搭子 ✦ 可以问我大家的相聚进度与心情、一键换圣诞/迪士尼/生日皮肤、画群像封面，发「放烟花」「噗噗」「流星雨」还能给全员或指定搭子埋跨端彩蛋！'
+  text: '你好呀，我是趴在卡片上的云朵小精灵 ✦ 可以随时问我大家的相聚进度与心情、抽今日群任务、画宫崎骏风封面，发「放烟花」「噗噗」「流星雨」「贴贴」还能给搭子埋跨端彩蛋！'
 }
 
 function activeEventContext() {
@@ -25,7 +25,11 @@ Component({
     hidden: { type: Boolean, value: false }
   },
   data: {
-    drawerOpen: false,
+    drawerVisible: false,
+    drawerPhase: 'closed', // opening | open | closing | closed
+    dragging: false,
+    sheetStyle: '',
+    backdropStyle: '',
     textDraft: '',
     keyboardHeight: 0,
     thinking: false,
@@ -41,34 +45,120 @@ Component({
   lifetimes: {
     detached() {
       this.detached = true
+      clearTimeout(this.closeTimer)
+      clearTimeout(this.openTimer)
     }
   },
   methods: {
     noop() {},
+    buildSheetStyle(offsetY = 0, kbHeight = this.data.keyboardHeight) {
+      const parts = []
+      if (offsetY !== 0) parts.push(`transform: translate3d(0, ${offsetY.toFixed(1)}px, 0);`)
+      if (kbHeight) parts.push(`padding-bottom: ${kbHeight + 12}px;`)
+      return parts.join(' ')
+    },
     refreshContext() {
       const { event, members, peers } = activeEventContext()
-      const keepSelected = peers.some(p => p.id === this.data.selectedTargetId) ? this.data.selectedTargetId : ''
+      const eventId = event?.id || ''
+      const eventTitle = event?.title || ''
+      const memberCount = Math.max(1, members.length)
+      const peerList = peers.map(p => ({ id: p.id, name: p.name }))
+      const sig = `${eventId}|${eventTitle}|${memberCount}|${peerList.map(p => p.id + ':' + p.name).join(',')}`
+      if (this.lastContextSig === sig) return eventId
+      this.lastContextSig = sig
+      const keepSelected = peerList.some(p => p.id === this.data.selectedTargetId) ? this.data.selectedTargetId : ''
       this.setData({
-        eventId: event?.id || '',
-        eventTitle: event?.title || '',
-        memberCount: Math.max(1, members.length),
-        peers: peers.map(p => ({ id: p.id, name: p.name })),
+        eventId,
+        eventTitle,
+        memberCount,
+        peers: peerList,
         selectedTargetId: keepSelected
       })
+      return eventId
     },
     openDrawer() {
-      this.refreshContext()
-      this.setData({ drawerOpen: true, scrollAnchor: 'ai-bottom-anchor' })
+      clearTimeout(this.closeTimer)
+      clearTimeout(this.openTimer)
+      const eventId = this.refreshContext()
+      // Silently pre-warm cloud container, DB context cache & MiniMax TLS while user reads/types
+      ai.warmupAssistant(eventId)
+      if (this.data.drawerVisible && this.data.drawerPhase === 'open') return
+      this.setData({
+        drawerVisible: true,
+        drawerPhase: 'opening',
+        dragging: false,
+        sheetStyle: this.buildSheetStyle(0, 0),
+        backdropStyle: '',
+        scrollAnchor: 'ai-bottom-anchor'
+      })
+      this.openTimer = setTimeout(() => {
+        if (this.detached || !this.data.drawerVisible) return
+        this.setData({ drawerPhase: 'open', scrollAnchor: 'ai-bottom-anchor' })
+      }, 24)
     },
     closeDrawer() {
-      this.setData({ drawerOpen: false, keyboardHeight: 0 })
+      if (!this.data.drawerVisible || this.data.drawerPhase === 'closing') return
+      clearTimeout(this.openTimer)
+      clearTimeout(this.closeTimer)
+      this.sheetTouch = null
+      this.setData({
+        drawerPhase: 'closing',
+        dragging: false,
+        keyboardHeight: 0,
+        sheetStyle: '',
+        backdropStyle: ''
+      })
+      this.closeTimer = setTimeout(() => {
+        if (this.detached) return
+        this.setData({ drawerVisible: false, drawerPhase: 'closed' })
+      }, 220)
+    },
+    onSheetTouchStart(event) {
+      const touch = event.touches?.[0]
+      if (!touch || this.data.drawerPhase !== 'open') return
+      this.sheetTouch = { y: touch.pageY, t: Date.now(), dy: 0 }
+      this.setData({ dragging: true })
+    },
+    onSheetTouchMove(event) {
+      const touch = event.touches?.[0]
+      if (!touch || !this.sheetTouch) return
+      const rawDy = touch.pageY - this.sheetTouch.y
+      const dy = rawDy >= 0 ? rawDy : rawDy * 0.22
+      this.sheetTouch.dy = dy
+      const progress = Math.max(0, Math.min(1, dy / 320))
+      const backdropAlpha = (0.42 * (1 - progress * 0.85)).toFixed(3)
+      this.setData({
+        sheetStyle: this.buildSheetStyle(dy),
+        backdropStyle: `background: rgba(17,17,17,${backdropAlpha});`
+      })
+    },
+    onSheetTouchEnd() {
+      const start = this.sheetTouch
+      this.sheetTouch = null
+      if (!start) return
+      const elapsed = Math.max(16, Date.now() - start.t)
+      const velocity = start.dy / elapsed
+      if (start.dy > 88 || velocity > 0.65) {
+        this.closeDrawer()
+      } else {
+        this.setData({
+          dragging: false,
+          sheetStyle: this.buildSheetStyle(0),
+          backdropStyle: ''
+        })
+      }
     },
     selectTarget(event) {
       this.setData({ selectedTargetId: event.currentTarget.dataset.id || '' })
     },
     onTextDraft(event) { this.setData({ textDraft: event.detail.value }) },
-    onKeyboardChange(event) { this.setData({ keyboardHeight: event.detail.height || 0 }) },
-    onInputBlur() { this.setData({ keyboardHeight: 0 }) },
+    onKeyboardChange(event) {
+      const keyboardHeight = event.detail.height || 0
+      this.setData({ keyboardHeight, sheetStyle: this.buildSheetStyle(0, keyboardHeight) })
+    },
+    onInputBlur() {
+      this.setData({ keyboardHeight: 0, sheetStyle: this.buildSheetStyle(0, 0) })
+    },
     tapQuickChip(event) {
       const text = event.currentTarget.dataset.text || ''
       if (!text || this.data.thinking) return
@@ -135,7 +225,7 @@ Component({
         this.triggerEvent('skinchange', { skin: data.uiAction.skin })
       }
       if (data.easterEgg) {
-        this.setData({ drawerOpen: false })
+        this.closeDrawer()
         this.triggerEvent('playegg', {
           ...data.easterEgg,
           isRemote: false

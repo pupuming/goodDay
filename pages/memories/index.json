@@ -1,5 +1,7 @@
 {
   "navigationBarTitleText": "走过的地方",
-  "usingComponents": {},
+  "usingComponents": {
+    "cloud-companion": "/components/cloud-companion/index"
+  },
   "enablePullDownRefresh": true
 }

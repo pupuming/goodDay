@@ -33,6 +33,7 @@ function summarizeText(text) {
 
 Page({
   data: {
+    hydrated: false,
     groups: [], selectedGroupId: '', onlyBookmarks: false, moments: [],
     topInset: 32, menuHeight: 32, menuLeft: 0, themeClass: '',
     composerOpen: false, composerKeyboardHeight: 0, editingMomentId: '', draftText: '', draftImages: [],
@@ -46,8 +47,20 @@ Page({
     commentBusy: false, commentKeyboardHeight: 0,
     quickEmojis: ['😊', '🥰', '😂', '🥹', '👏', '✨']
   },
-  onLoad() { this.updateHeaderLayout() },
+  onLoad() {
+    this.updateHeaderLayout()
+    this.hydrateFromCache()
+  },
   onResize() { this.updateHeaderLayout() },
+  hydrateFromCache() {
+    if (store.getState()?.user?.id) {
+      themeManager.applyPageTheme(this)
+      this.load()
+    }
+  },
+  openAICompanion() {
+    this.getTabBar()?.openAssistant?.()
+  },
   updateHeaderLayout() {
     let menu
     try { menu = wx.getMenuButtonBoundingClientRect() } catch (_) {}
@@ -62,10 +75,12 @@ Page({
     try { await this.onShow() } finally { wx.stopPullDownRefresh() }
   },
   async onShow() {
+    this.getTabBar()?.setSelected(1)
+    this.hydrateFromCache()
     const synced = await store.refresh()
     const stack = getCurrentPages()
     if (stack[stack.length - 1] !== this) return
-    this.setData({ syncFailed: !synced })
+    this.setData({ syncFailed: !synced, hydrated: true })
     if (!synced) {
       if (this.stopTimer) this.stopTimer()
       return
@@ -138,6 +153,7 @@ Page({
     const stopIndex = stopOptions.findIndex(stop => stop.id === this.data.selectedStopId)
     const selfName = renderEmoji(state.user?.name || '我')
     this.setData({
+      hydrated: true,
       groups, selectedGroupId, moments, targetOptions, stopOptions,
       targetEventId: resolvedTargetId,
       targetEventIndex: targetOptions.findIndex(event => event.id === resolvedTargetId),
