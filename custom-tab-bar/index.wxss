@@ -40,6 +40,7 @@
   transition: transform .22s cubic-bezier(.22,1,.36,1);
 }
 .tab-label { display: block; }
+.tab-label-brand { font-family: "Baskerville", "Didot", Georgia, "Songti SC", serif; font-style: italic; font-weight: 700; font-size: 21rpx; letter-spacing: .4rpx; }
 .tab.selected { color: var(--color-brand); font-weight: 600; }
 .tab.selected .tab-icon { animation: tab-pop .26s cubic-bezier(.22,1,.36,1); }
 

@@ -4,11 +4,11 @@ page {
   min-height: 100%;
   background: var(--color-page);
   color: var(--color-text);
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  font-family: "Songti SC", "Noto Serif CJK SC", "STSong", "Source Han Serif SC", Georgia, serif;
   font-size: 28rpx;
 }
 
-button { font-family: inherit; }
+button, input, textarea { font-family: inherit; }
 .page-shell { min-height: 100vh; padding: 24rpx 32rpx 48rpx; box-sizing: border-box; }
 .eyebrow { color: var(--color-brand); font-size: 20rpx; letter-spacing: 4rpx; }
 .page-heading { font-family: "Songti SC", "Noto Serif CJK SC", serif; font-size: 42rpx; font-weight: 500; }

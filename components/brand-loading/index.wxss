@@ -14,12 +14,38 @@
   align-items: center;
   padding: 36rpx 0 46rpx;
 }
+.brand-wordmark-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 26rpx 10rpx;
+}
 .brand-wordmark {
-  font-family: "Songti SC", "Noto Serif CJK SC", Georgia, serif;
-  font-size: 46rpx;
+  font-family: "Baskerville", "Didot", Georgia, "Songti SC", "Noto Serif CJK SC", serif;
+  font-style: italic;
+  font-size: 56rpx;
   font-weight: 700;
-  letter-spacing: 12rpx;
+  letter-spacing: 2rpx;
+  line-height: 1.08;
   color: var(--color-text);
+}
+.brand-wordmark-spark {
+  position: absolute;
+  top: -2rpx;
+  right: 4rpx;
+  color: var(--color-brand);
+  font-size: 20rpx;
+  line-height: 1;
+}
+.brand-wordmark-flourish {
+  width: 196rpx;
+  height: 18rpx;
+  margin-top: 2rpx;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 18'%3E%3Cdefs%3E%3ClinearGradient id='gd' x1='0%25' y1='0%25' x2='100%25' y2='0%25'%3E%3Cstop offset='0%25' stop-color='%23D83B68' stop-opacity='.25'/%3E%3Cstop offset='48%25' stop-color='%23D83B68' stop-opacity='.92'/%3E%3Cstop offset='100%25' stop-color='%235B6CFF' stop-opacity='.55'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M10 12 C56 3, 118 3, 170 10' fill='none' stroke='url(%23gd)' stroke-width='2.1' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 .brand-dots {
   display: flex;

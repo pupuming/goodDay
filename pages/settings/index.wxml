@@ -15,7 +15,7 @@
     <view class="settings-row"><view><text class="settings-title">深色模式</text><text class="settings-detail">为夜晚换一套柔和底色</text></view><switch checked="{{darkMode}}" color="{{darkMode ? '#E34A75' : '#D83B68'}}" bindchange="toggleDarkMode"/></view>
     <view class="settings-row" bindtap="openBookmarks"><view><text class="settings-title">我的收藏</text><text class="settings-detail">{{bookmarkCount ? '已收藏 ' + bookmarkCount + ' 条动态' : '查看收藏的动态记录'}}</text></view><text class="settings-arrow">›</text></view>
     <view class="settings-row" bindtap="openCompanions"><view><text class="settings-title">我的搭子</text><text class="settings-detail">查看一起记录的人</text></view><text class="settings-arrow">›</text></view>
-    <view class="settings-row" bindtap="showAbout"><view><text class="settings-title">关于拾光</text><text class="settings-detail">数据与隐私说明</text></view><text class="settings-arrow">›</text></view>
+    <view class="settings-row" bindtap="showAbout"><view><text class="settings-title">关于 gooddays</text><text class="settings-detail">数据与隐私说明</text></view><text class="settings-arrow">›</text></view>
   </view>
   <view class="settings-group account-actions"><view class="settings-row" bindtap="logout"><view><text class="settings-title">退出当前设备</text><text class="settings-detail">清除此设备上的账号缓存</text></view><text class="settings-arrow">›</text></view><view class="settings-row" bindtap="requestDeleteAccount"><view><text class="settings-title delete-account">删除账号</text><text class="settings-detail">永久删除个人资料和账号数据</text></view><text class="settings-arrow">›</text></view></view>
   <text class="settings-footnote">每段相聚，都是只属于你们的共同记忆。</text>

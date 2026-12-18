@@ -547,7 +547,7 @@ Page({
     const selfMember = members.find(item => item.isSelf) || members[0]
     const partner = members.find(item => item.id === partnerId) || members.find(item => !item.isSelf)
     const cleanText = String(text || '').trim()
-    const replies = ['收到你的拾光签啦 ✦', '嗯，这就好好收进心里', '我也正好在想你呢']
+    const replies = ['收到你的 gooddays 签啦 ✦', '嗯，这就好好收进心里', '我也正好在想你呢']
     const replyText = replies[seq % replies.length]
     this.setData({
       selfSpeechText: cleanText || `送给${partnerName || '你'}一句今日签`,

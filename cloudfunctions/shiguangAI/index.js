@@ -598,7 +598,7 @@ function createHandler(deps = {}) {
       eventId: event.id,
       tone,
       toneLabel: prompts.RECAP_TONES[tone].label,
-      title: (parsed?.title || event.title || '拾光手记').trim().slice(0, 18),
+      title: (parsed?.title || event.title || 'gooddays 手记').trim().slice(0, 18),
       text: (parsed?.text || res.text || '').replace(/^[“"「『]+|[”"」』]+$/g, '').trim().slice(0, 200),
       createdAt: now
     }

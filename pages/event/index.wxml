@@ -81,7 +81,7 @@
     <view class="ai-recap-head">
       <view class="ai-prism-badge">
         <text class="ai-prism-star">✦</text>
-        <text class="ai-prism-label">AI 拾光手记</text>
+        <text class="ai-prism-label">AI gooddays 手记</text>
       </view>
       <text class="ai-recap-dismiss" aria-role="button" bindtap="closeRecapAI">×</text>
     </view>

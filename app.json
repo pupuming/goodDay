@@ -15,7 +15,7 @@
     "pages/settings/index"
   ],
   "window": {
-    "navigationBarTitleText": "拾光",
+    "navigationBarTitleText": "gooddays",
     "navigationStyle": "custom",
     "navigationBarBackgroundColor": "#FAFAFA",
     "navigationBarTextStyle": "black",
@@ -29,7 +29,7 @@
       "backgroundColor": "#FAFAFA",
     "borderStyle": "white",
     "list": [
-      { "pagePath": "pages/home/index", "text": "拾光" },
+      { "pagePath": "pages/home/index", "text": "gooddays" },
       { "pagePath": "pages/dynamic/index", "text": "动态" },
       { "pagePath": "pages/memories/index", "text": "记忆" }
     ]

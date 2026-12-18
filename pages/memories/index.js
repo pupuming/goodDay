@@ -26,11 +26,11 @@ const MAP_PADDING = [54, 64, 58, 54]
 Page({
   retryInvite: invitation.retry,
   onShareAppMessage(event) {
-    if (event?.from === 'menu' || !this.data.canInvite) return { title: '拾光', path: '/pages/home/index' }
+    if (event?.from === 'menu' || !this.data.canInvite) return { title: 'gooddays', path: '/pages/home/index' }
     if (!this.data.shareExpiresAt || this.data.shareExpiresAt <= Date.now()) {
       wx.showToast({ title: '邀请码已过期，正在更新', icon: 'none' })
       invitation.prepare(this, this.data.selectedEventId)
-      return { title: '拾光', path: '/pages/home/index' }
+      return { title: 'gooddays', path: '/pages/home/index' }
     }
     return invitation.share.call(this, event)
   },

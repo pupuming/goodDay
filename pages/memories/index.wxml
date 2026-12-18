@@ -69,7 +69,7 @@
     <block wx:else>
       <view class="memory-section">
         <view class="memory-section-heading">
-          <text class="memory-section-title">拾光明信片</text>
+          <text class="memory-section-title">gooddays 明信片</text>
           <text class="memory-ai-pill" role="button" bindtap="generateMemoryRecap">{{aiRecapLoading ? '落笔中…' : (aiRecap ? '换一句' : '写一句明信片')}}</text>
         </view>
         <view wx:if="{{aiRecap || selectedEvent.reflection}}" class="sb-memory-postcard">
@@ -82,7 +82,7 @@
           <view class="sb-postcard-body">
             <view class="sb-postcard-rule"></view>
             <text class="sb-postcard-quote">{{aiRecap ? aiRecap.text : selectedEvent.reflection.text}}</text>
-            <text class="sb-postcard-sign">— {{aiRecap ? (aiRecap.title || selectedEvent.title) : (selectedEvent.reflection.authorName || '拾光')}}</text>
+            <text class="sb-postcard-sign">— {{aiRecap ? (aiRecap.title || selectedEvent.title) : (selectedEvent.reflection.authorName || 'gooddays')}}</text>
           </view>
           <view class="sb-voice-strip">
             <view class="sb-voice-play" role="button" bindtap="toggleMemoryVoice">

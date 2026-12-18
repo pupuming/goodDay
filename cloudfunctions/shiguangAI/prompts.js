@@ -1,5 +1,5 @@
 const BASE_STYLE_SYSTEM = [
-  '你是「拾光」的文案主编，风格类似星巴克手冲明信片、Aesop 与东京美术馆藏书票。',
+  '你是「gooddays」的文案主编，风格类似星巴克手冲明信片、Aesop 与东京美术馆藏书票。',
   '只写极简、克制、有画面与留白的一句文艺短句，像印在纸卡正面的一行诗。',
   '严格禁止鸡汤、说教、客服腔、网络热梗、感叹号堆砌或“亲爱的/宝宝/加油呀/祝你”等廉价套话。',
   '简体中文，标点克制，不输出思考过程或多余解释。'
@@ -26,7 +26,7 @@ function moodNotePrompt({ mood, timeSlot, eventTitle, placeName, daysLeft, phase
     system: BASE_STYLE_SYSTEM,
     user: [
       contextParts.join('；') + '。',
-      '请写一张像星巴克杯套/明信片那样极简文艺的「今日拾光签」，严格返回 JSON（不要 Markdown 代码块）：',
+      '请写一张像星巴克杯套/明信片那样极简文艺的「今日 gooddays 签」，严格返回 JSON（不要 Markdown 代码块）：',
       '{"text":"仅一句 14-28 字的文艺短句，克制有画面感，不要外层引号","keyword":"2-4字今日关键词"}',
       '要求：若距离见面有明确天数或地点/搭子，轻描淡写融进句中，绝不生硬罗列。'
     ].join('\n')

@@ -1,8 +1,8 @@
 <block wx:if="{{!covered}}">
   <view class="tabbar {{themeClass}}">
-    <view class="tab {{selected === 0 ? 'selected' : ''}}" data-index="0" bindtap="switchTab" aria-role="tab" aria-selected="{{selected === 0}}" aria-label="拾光">
+    <view class="tab {{selected === 0 ? 'selected' : ''}}" data-index="0" bindtap="switchTab" aria-role="tab" aria-selected="{{selected === 0}}" aria-label="gooddays">
       <view class="tab-icon tab-icon-home" aria-hidden="true"></view>
-      <text class="tab-label">拾光</text>
+      <text class="tab-label tab-label-brand">gooddays</text>
     </view>
     <view class="tab {{selected === 1 ? 'selected' : ''}}" data-index="1" bindtap="switchTab" aria-role="tab" aria-selected="{{selected === 1}}" aria-label="动态">
       <view class="tab-icon tab-icon-dynamic" aria-hidden="true"></view>

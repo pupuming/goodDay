@@ -32,7 +32,7 @@ Page({
     if (!this.data.shareExpiresAt || this.data.shareExpiresAt <= Date.now()) {
       wx.showToast({ title: '邀请码已过期，正在更新', icon: 'none' })
       invitation.prepare(this, this.eventId)
-      return { title: '拾光', path: '/pages/home/index' }
+      return { title: 'gooddays', path: '/pages/home/index' }
     }
     return invitation.share.call(this, event)
   },

@@ -1,0 +1,15 @@
+{
+  "version": "1.0.34",
+  "appId": "wx3010a5fbe5e2a213",
+  "uploadedAt": "2026-12-19T01:44:05+08:00",
+  "packageBytes": 1250275,
+  "description": "gooddays 品牌与宋体字体升级、弹性连线、心情头像对话与AI流光回顾卡片",
+  "experienceVersion": true,
+  "cloudFunctions": [
+    {
+      "name": "shiguangAI",
+      "environment": "nonline-d5gidzvdec12faa19",
+      "deployed": true
+    }
+  ]
+}

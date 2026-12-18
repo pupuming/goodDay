@@ -174,7 +174,7 @@ Page({
     wx.showToast({ title: notificationEnabled ? '已保存提醒偏好，消息模板配置后生效' : '已关闭提醒偏好', icon: 'none' })
   },
   logout() {
-    wx.showModal({ title: '退出当前设备？', content: '将清除此设备上的拾光账号缓存。再次使用时可重新连接当前微信账号。', confirmText: '退出', cancelText: '取消', success: result => {
+    wx.showModal({ title: '退出当前设备？', content: '将清除此设备上的 gooddays 账号缓存。再次使用时可重新连接当前微信账号。', confirmText: '退出', cancelText: '取消', success: result => {
       if (!result.confirm) return
       const app = getApp()
       store.clearLocalAccountData(this.data.user.id)
@@ -217,7 +217,7 @@ Page({
   openBookmarks() { navigation.openPage('/pages/bookmarks/index') },
   openCompanions() { navigation.openPage('/pages/companions/index') },
   showAbout() {
-    wx.showModal({ title: '关于拾光', content: '微信账号通过云开发登录。相聚、动态和照片保存在云端，加入相聚的成员可以查看。收藏与主题保存在本机。', confirmText: '隐私指引', cancelText: '知道了', success: result => {
+    wx.showModal({ title: '关于 gooddays', content: '微信账号通过云开发登录。相聚、动态和照片保存在云端，加入相聚的成员可以查看。收藏与主题保存在本机。', confirmText: '隐私指引', cancelText: '知道了', success: result => {
       if (result.confirm) wx.openPrivacyContract({ fail: () => wx.showToast({ title: '暂时无法打开隐私指引', icon: 'none' }) })
     } })
   },

@@ -1,6 +1,10 @@
 <view class="brand-loading {{themeClass}}" style="padding-top: {{topInset}}px;">
   <view class="brand-loading-head">
-    <text class="brand-wordmark">拾光</text>
+    <view class="brand-wordmark-wrap">
+      <text class="brand-wordmark">gooddays</text>
+      <text class="brand-wordmark-spark" aria-hidden="true">✦</text>
+      <view class="brand-wordmark-flourish" aria-hidden="true"></view>
+    </view>
     <view class="brand-dots" aria-hidden="true">
       <view class="brand-dot dot-1"></view>
       <view class="brand-dot dot-2"></view>
