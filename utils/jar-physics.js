@@ -39,10 +39,10 @@ function createHeart(index, color, fromNeck = false, seed = 0) {
   const tone = (index + seed) % DEFAULT_COLORS.length
   return {
     id: `h-${seed}-${index}`,
-    x: CX + (frac - 0.5) * (fromNeck ? 14 : 58),
+    x: CX + (frac - 0.5) * (fromNeck ? 12 : 58),
     y: fromNeck ? TOP_Y + r + 2 : (BOT_Y - r - 8 - frac2 * 44),
-    vx: (frac - 0.5) * (fromNeck ? 2.4 : 0.9),
-    vy: fromNeck ? 2.2 : 0,
+    vx: (frac - 0.5) * (fromNeck ? 1.4 : 0.75),
+    vy: fromNeck ? 1.5 : 0,
     r,
     angle: (frac - 0.5) * 0.55,
     va: (frac2 - 0.5) * 0.06,

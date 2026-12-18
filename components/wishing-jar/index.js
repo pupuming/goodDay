@@ -3,7 +3,7 @@ const physics = require('../../utils/jar-physics')
 // Body chamber in WXML sits at left = (160 - 120) / 2 = 20rpx, top = 56rpx
 const BODY_LEFT = 20
 const BODY_TOP = 56
-const TICK_MS = 32
+const TICK_MS = 48
 
 function formatHearts(hearts) {
   return hearts.map(h => {
@@ -29,8 +29,12 @@ Component({
         const mistOpacity = (0.18 + (clamped / 100) * 0.82).toFixed(2)
         this.setData({ displayPercent: clamped, isFull: clamped >= 100, mistOpacity })
         if (this.world) {
-          physics.syncCount(this.world, clamped, this.data.colors, true)
-          this.wake()
+          // Avoid double-spawning when dropHeart() was just called by patMember()
+          const justDropped = this.lastDropAt && Date.now() - this.lastDropAt < 650
+          if (!justDropped) {
+            physics.syncCount(this.world, clamped, this.data.colors, true)
+            this.wake()
+          }
         }
       }
     },
@@ -88,16 +92,17 @@ Component({
           this.stopLoop()
           return
         }
-        // Run 2 substeps per 32ms tick for crisp 60Hz-equivalent physics
+        // Run 3 substeps per 48ms tick; CSS linear transition interpolates smoothly at 60fps on GPU
+        physics.step(this.world)
         physics.step(this.world)
         physics.step(this.world)
         this.setData({ renderedHearts: formatHearts(this.world.hearts) })
 
         const ke = physics.kineticEnergy(this.world)
         const tilted = Math.abs(this.world.gx) > 0.04 || Math.abs(this.world.gy - 0.48) > 0.06
-        if (!this.dragging && !tilted && ke < 0.08) {
+        if (!this.dragging && !tilted && ke < 0.06) {
           this.quietFrames += 1
-          if (this.quietFrames >= 18) this.stopLoop()
+          if (this.quietFrames >= 14) this.stopLoop()
         } else {
           this.quietFrames = 0
         }
@@ -121,13 +126,13 @@ Component({
     },
     dropHeart(color) {
       if (!this.world) return
+      this.lastDropAt = Date.now()
       physics.dropHeart(this.world, color)
-      physics.shake(this.world, 2.2)
       clearTimeout(this.dropGlowTimer)
-      this.setData({ dropping: true })
+      this.setData({ dropping: true, renderedHearts: formatHearts(this.world.hearts) })
       this.dropGlowTimer = setTimeout(() => {
         if (!this.detached) this.setData({ dropping: false })
-      }, 480)
+      }, 620)
       this.wake()
     },
     onTouchStart(event) {

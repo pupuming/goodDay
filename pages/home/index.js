@@ -10,17 +10,17 @@ const privacy = require('../../utils/privacy')
 const { renderEmoji, firstGrapheme } = require('../../utils/emoji')
 
 const SHOWER_COLORS = ['#D83B68', '#E5648A', '#F29CB7', '#F4B896', '#8E97FA']
-function buildHeartShower(members, count = 28) {
+function buildHeartShower(members, count = 24) {
   const batch = Date.now()
   return Array.from({ length: count }, (_, index) => ({
     id: `shower-${batch}-${index}`,
     left: 6 + ((index * 19 + (batch % 17)) % 88),
-    delay: (index % 7) * 90 + Math.floor(index / 7) * 65,
-    duration: 1850 + (index % 5) * 240,
-    size: 28 + (index % 5) * 9,
-    opacity: (0.68 + (index % 4) * 0.1).toFixed(2),
-    drift: ((index % 2 === 0 ? 1 : -1) * (20 + (index % 4) * 16)),
-    spin: ((index % 2 === 0 ? 1 : -1) * (55 + (index % 5) * 28)),
+    delay: (index % 8) * 115 + Math.floor(index / 8) * 140,
+    duration: 2700 + (index % 5) * 280,
+    size: 26 + (index % 5) * 8,
+    opacity: (0.64 + (index % 4) * 0.1).toFixed(2),
+    drift: ((index % 2 === 0 ? 1 : -1) * (18 + (index % 4) * 12)),
+    spin: ((index % 2 === 0 ? 1 : -1) * (20 + (index % 4) * 12)),
     tone: index % SHOWER_COLORS.length
   }))
 }
@@ -569,26 +569,25 @@ Page({
   async patMember(member) {
     if (!this.data.event?.id || !member) return
     const now = Date.now()
-    if (this.lastPatAt && now - this.lastPatAt < 260) return
+    if (this.lastPatAt && now - this.lastPatAt < 320) return
     this.lastPatAt = now
     clearTimeout(this.patResetTimer)
     clearTimeout(this.flyHeartTimer)
-    try { wx.vibrateShort?.({ type: 'light' }) } catch (_) {}
     const color = member.memberColor || '#D83B68'
     const nextPercent = Math.min(100, (Number(this.data.displayAnticipation) || 0) + 5)
     const notice = nextPercent >= 100
-      ? `轻轻拍了拍 ${member.name} · 心愿瓶已满，轻点下心心雨`
+      ? `轻轻拍了拍 ${member.name} · 满瓶啦，点瓶身下心心雨`
       : `轻轻拍了拍 ${member.name}`
+    this.getJarComponent()?.dropHeart(color)
     this.setData({
       pattedMemberId: member.id,
       patActive: true,
       patNotice: notice,
       displayAnticipation: nextPercent
     })
-    this.getJarComponent()?.dropHeart(color)
     this.patResetTimer = setTimeout(() => {
       this.setData({ pattedMemberId: '' })
-    }, 880)
+    }, 1080)
     try {
       const saved = await store.increaseAnticipation(this.data.event.id, 5)
       if (saved && getCurrentPages().slice(-1)[0] === this) {
@@ -604,27 +603,25 @@ Page({
       this.pourHearts()
       this.setData({ patActive: true, patNotice: '心意满溢 · 正在下起一场心心雨' })
     } else {
-      this.getJarComponent()?.shake(8)
-      try { wx.vibrateShort?.({ type: 'light' }) } catch (_) {}
+      this.getJarComponent()?.shake(5.2)
       this.setData({ patActive: true, patNotice: `还差 ${100 - current}% 满瓶 · 轻拍搭子头像装满它` })
     }
   },
   pourHearts() {
     const now = Date.now()
-    if (this.lastPourAt && now - this.lastPourAt < 1100) return
+    if (this.lastPourAt && now - this.lastPourAt < 1200) return
     this.lastPourAt = now
     clearTimeout(this.pourPoseTimer)
     clearTimeout(this.showerTimer)
-    try { wx.vibrateShort?.({ type: 'light' }) } catch (_) {}
-    this.getJarComponent()?.shake(12)
-    const showerHearts = buildHeartShower(this.data.memberAvatars, 32)
+    this.getJarComponent()?.shake(7.5)
+    const showerHearts = buildHeartShower(this.data.memberAvatars, 24)
     this.setData({ jarPouring: true, showerHearts })
     this.pourPoseTimer = setTimeout(() => {
       this.setData({ jarPouring: false })
-    }, 520)
+    }, 640)
     this.showerTimer = setTimeout(() => {
       this.setData({ showerHearts: [] })
-    }, 3200)
+    }, 4600)
   },
   startAnticipationMotion() {
     if (this.motionListening || this.motionStarting || !this.data.hasEvent) return
