@@ -1,0 +1,298 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const crypto = require('node:crypto')
+const fs = require('node:fs')
+const path = require('node:path')
+
+const minimax = require('../cloudfunctions/shiguangAI/minimax')
+const { createHandler } = require('../cloudfunctions/shiguangAI/index')
+const aiClient = require('../utils/ai')
+
+const APP_ID = 'wx3010a5fbe5e2a213'
+const uidOf = openid => crypto.createHash('sha256').update(`${APP_ID}:${openid}`).digest('hex')
+
+function createMockEnv({ missingCollections = new Set() } = {}) {
+  const tables = new Map()
+  const uploads = []
+  let activeOpenId = 'openid-alice'
+
+  function ensureTable(name) {
+    if (missingCollections.has(name)) {
+      throw new Error(`DATABASE_COLLECTION_NOT_EXIST: ${name}`)
+    }
+    if (!tables.has(name)) tables.set(name, new Map())
+    return tables.get(name)
+  }
+
+  const db = {
+    async createCollection(name) {
+      missingCollections.delete(name)
+      if (!tables.has(name)) tables.set(name, new Map())
+    },
+    collection(name) {
+      return {
+        doc(id) {
+          return {
+            async get() {
+              const t = ensureTable(name)
+              if (!t.has(id)) throw new Error('document.get:fail document does not exist')
+              return { data: { _id: id, ...t.get(id) } }
+            },
+            async set({ data }) {
+              const t = ensureTable(name)
+              t.set(id, { ...data })
+              return { stats: { updated: 1 } }
+            }
+          }
+        },
+        where(filter = {}) {
+          const query = {
+            limit() { return query },
+            async get() {
+              const t = ensureTable(name)
+              const list = []
+              for (const [id, row] of t.entries()) {
+                const match = Object.entries(filter).every(([k, v]) => row[k] === v)
+                if (match) list.push({ _id: id, ...row })
+              }
+              return { data: list }
+            }
+          }
+          return query
+        }
+      }
+    }
+  }
+
+  const cloud = {
+    getWXContext: () => ({ APPID: APP_ID, OPENID: activeOpenId }),
+    async uploadFile({ cloudPath, fileContent }) {
+      uploads.push({ cloudPath, size: fileContent.length })
+      return { fileID: `cloud://env/${cloudPath}` }
+    },
+    async getTempFileURL({ fileList }) {
+      return { fileList: fileList.map(fileID => ({ fileID, tempFileURL: `https://cdn.example.com/${encodeURIComponent(fileID)}` })) }
+    }
+  }
+
+  function seed(table, id, row) {
+    if (!tables.has(table)) tables.set(table, new Map())
+    tables.get(table).set(id, { ...row })
+  }
+
+  return {
+    cloud,
+    db,
+    uploads,
+    seed,
+    setOpenId(id) { activeOpenId = id }
+  }
+}
+
+test('minimax.js cleans <think> blocks and parses fenced JSON cleanly', () => {
+  assert.equal(minimax.stripThinking('<think>reasoning</think>\n\n你好拾光'), '你好拾光')
+  assert.deepEqual(
+    minimax.extractJson('```json\n{"text":"五天后沙面岛相见","keyword":"期待"}\n```'),
+    { text: '五天后沙面岛相见', keyword: '期待' }
+  )
+  assert.deepEqual(
+    minimax.extractJson('说明如下：["第一条","第二条"]'),
+    ['第一条', '第二条']
+  )
+})
+
+test('minimax.callText disables thinking on M3 and preserves adaptive thinking with >=1024 tokens on M3.1-Flash', async () => {
+  const calls = []
+  const transport = async (url, headers, body) => {
+    calls.push({ url, headers, body })
+    return {
+      statusCode: 200,
+      data: {
+        model: body.model,
+        content: [{ type: 'thinking', thinking: 'internal' }, { type: 'text', text: '测试正文' }]
+      }
+    }
+  }
+
+  const r1 = await minimax.callText({ user: 'hi', model: 'MiniMax-M3', maxTokens: 200, apiKey: 'sk-cp-test', transport })
+  assert.equal(r1.text, '测试正文')
+  assert.equal(calls[0].url, 'https://api.minimax.cn/anthropic/v1/messages')
+  assert.deepEqual(calls[0].body.thinking, { type: 'disabled' })
+  assert.equal(calls[0].body.max_tokens, 200)
+
+  const r2 = await minimax.callText({ user: 'hi', model: 'MiniMax-M3.1-Flash', maxTokens: 200, apiKey: 'sk-cp-test', transport })
+  assert.equal(r2.text, '测试正文')
+  assert.equal(calls[1].body.thinking, undefined)
+  assert.equal(calls[1].body.max_tokens, 1024)
+})
+
+test('minimax.callSpeech decodes hex MP3 and validates base_resp', async () => {
+  const fakeMp3Hex = Buffer.from('ID3-fake-mp3').toString('hex')
+  const transport = async (url, headers, body) => {
+    assert.equal(url, 'https://api.minimax.cn/v1/t2a_v2')
+    assert.equal(body.model, 'speech-2.8-hd')
+    assert.equal(body.voice_setting.voice_id, 'female-yujie')
+    return {
+      statusCode: 200,
+      data: {
+        base_resp: { status_code: 0, status_msg: 'success' },
+        extra_info: { audio_length: 2880 },
+        data: { audio: fakeMp3Hex }
+      }
+    }
+  }
+  const speech = await minimax.callSpeech({ text: '还有五天，沙面岛相见。', voiceKey: 'warm_female', apiKey: 'sk-cp-test', transport })
+  assert.equal(speech.audioLengthMs, 2880)
+  assert.equal(speech.buffer.toString('utf8'), 'ID3-fake-mp3')
+})
+
+test('shiguangAI blocks non-members from event-scoped actions', async () => {
+  const env = createMockEnv()
+  const alice = uidOf('openid-alice')
+  env.seed('events', 'evt-1', { title: '沙面岛相聚', memberIds: [alice], startAt: Date.now() + 5 * 86400000, endAt: Date.now() + 6 * 86400000 })
+  env.setOpenId('openid-stranger')
+  const handler = createHandler({ cloud: env.cloud, db: env.db })
+
+  const res = await handler({ action: 'eventRecap', params: { eventId: 'evt-1' } })
+  assert.equal(res.ok, false)
+  assert.match(res.error, /不在该相聚成员中/)
+})
+
+test('shiguangAI caches moodNote, delivers to partner, and unlocks duo chemistryNote', async () => {
+  const env = createMockEnv()
+  const alice = uidOf('openid-alice')
+  const bob = uidOf('openid-bob')
+  const now = Date.UTC(2026, 11, 19, 12, 0, 0) // 2026-12-19 20:00 CST
+  env.seed('users', alice, { name: '搭子A', dailyMood: '疲惫', dailyMoodDate: '2026-12-19', dailyMoodShared: true })
+  env.seed('users', bob, { name: '噜妹', dailyMood: '开心', dailyMoodDate: '2026-12-19', dailyMoodShared: true })
+  env.seed('events', 'evt-1', { title: '沙面岛', memberIds: [alice, bob], startAt: now + 5 * 86400000, endAt: now + 6 * 86400000 })
+
+  let textCalls = 0
+  const fakeMinimax = {
+    ...minimax,
+    async callText({ user }) {
+      textCalls += 1
+      if (user.includes('化学反应')) {
+        return { text: '{"title":"电量互补局","text":"一个电量告急，一个满格发光，刚好凑成最舒服的平衡。"}' }
+      }
+      return { text: '{"text":"还有五天，沙面岛相见，愿你带着轻盈和小期待。","keyword":"轻盈"}' }
+    }
+  }
+  const handler = createHandler({ cloud: env.cloud, db: env.db, minimax: fakeMinimax, now: () => now })
+
+  // 1. First moodNote call invokes MiniMax
+  const n1 = await handler({ action: 'moodNote', params: { mood: '疲惫', eventId: 'evt-1', shared: true }, timezoneOffset: -480 })
+  assert.equal(n1.ok, true)
+  assert.equal(n1.data.noteCode, 'NO.001')
+  assert.equal(n1.data.chemistryAvailable, true)
+  assert.equal(n1.data.cached, false)
+  assert.equal(textCalls, 1)
+
+  // 2. Second moodNote call hits cache (0 extra MiniMax calls)
+  const n2 = await handler({ action: 'moodNote', params: { mood: '疲惫', eventId: 'evt-1', shared: true }, timezoneOffset: -480 })
+  assert.equal(n2.ok, true)
+  assert.equal(n2.data.cached, true)
+  assert.equal(textCalls, 1)
+
+  // 3. Alice sends moodNote to Bob; Bob sees it in inbox
+  const sent = await handler({ action: 'sendMoodNote', params: { eventId: 'evt-1', text: n1.data.text, mood: '疲惫', noteCode: 'NO.001' }, timezoneOffset: -480 })
+  assert.equal(sent.ok, true)
+  assert.equal(sent.data.toName, '噜妹')
+
+  env.setOpenId('openid-bob')
+  const inbox = await handler({ action: 'checkInboxNote', params: { eventId: 'evt-1' }, timezoneOffset: -480 })
+  assert.equal(inbox.ok, true)
+  assert.equal(inbox.data.inboxNote.fromName, '搭子A')
+  assert.equal(inbox.data.chemistryAvailable, true)
+
+  // 4. Bob unlocks shared chemistryNote
+  const chem = await handler({ action: 'chemistryNote', params: { eventId: 'evt-1', selfMood: '开心' }, timezoneOffset: -480 })
+  assert.equal(chem.ok, true)
+  assert.equal(chem.data.title, '电量互补局')
+  assert.equal(textCalls, 2)
+})
+
+test('shiguangAI builds bottle album, deduplicates prepSuggest, and caches Speech 2.8 voice across members', async () => {
+  const env = createMockEnv({ missingCollections: new Set(['ai_cache', 'ai_usage']) })
+  const alice = uidOf('openid-alice')
+  const bob = uidOf('openid-bob')
+  const now = Date.UTC(2026, 11, 19, 12, 0, 0)
+  env.seed('users', alice, { name: '搭子A' })
+  env.seed('users', bob, { name: '噜妹' })
+  env.seed('events', 'evt-2', { title: '海边周末', memberIds: [alice, bob], startAt: now + 3 * 86400000, endAt: now + 4 * 86400000 })
+  env.seed('prep_items', 'p-1', { eventId: 'evt-2', title: '带胶片相机' })
+
+  let speechCalls = 0
+  const fakeMinimax = {
+    ...minimax,
+    async callText({ user }) {
+      if (user.includes('满瓶限定纪念签')) {
+        return { text: '{"title":"互相充电型搭子","text":"把想念攒成满瓶心意，海风先替你们记下。","tag":"满瓶心意"}' }
+      }
+      if (user.includes('challenges')) {
+        return {
+          text: JSON.stringify({
+            items: ['带胶片相机', '薄外套防海风', '移动电源'],
+            challenges: [
+              { title: '木门背影杀', detail: '找一扇好看的门互拍不看镜头背影' },
+              { title: '饮品盲换', detail: '各自偷偷给对方买一杯 20 元内饮品' },
+              { title: '落日五秒', detail: '日落时录一句留给明年今日的话' }
+            ]
+          })
+        }
+      }
+      return { text: '["轻轻拍了拍 {name}，海风吹来啦","拍拍 {name}，期待值满格","拍拍 {name}，出发倒计时","轻轻拍了拍 {name}，好心情+1"]' }
+    },
+    async callSpeech() {
+      speechCalls += 1
+      return { buffer: Buffer.from('mp3-binary'), voiceKey: 'warm_female', voiceLabel: '温柔女声', audioLengthMs: 18000, audioSize: 10 }
+    }
+  }
+  const handler = createHandler({ cloud: env.cloud, db: env.db, minimax: fakeMinimax, now: () => now })
+
+  // Prep suggest deduplicates existing '带胶片相机' and auto-creates missing collections
+  const prep = await handler({ action: 'prepSuggest', params: { eventId: 'evt-2' } })
+  assert.equal(prep.ok, true)
+  assert.deepEqual(prep.data.items, ['薄外套防海风', '移动电源'])
+  assert.equal(prep.data.challenges.length, 3)
+
+  // Bottle card increments album
+  const b1 = await handler({ action: 'bottleCard', params: { eventId: 'evt-2' } })
+  assert.equal(b1.ok, true)
+  assert.equal(b1.data.card.bottleCode, 'BOTTLE NO.01')
+  const b2 = await handler({ action: 'bottleCard', params: { eventId: 'evt-2', forceNew: true } })
+  assert.equal(b2.ok, true)
+  assert.equal(b2.data.card.bottleCode, 'BOTTLE NO.02')
+  assert.equal(b2.data.album.length, 2)
+
+  // Speech 2.8 voice synthesized once by Alice, reused from cache by Bob!
+  const v1 = await handler({ action: 'recapVoice', params: { eventId: 'evt-2', text: '十二月的海风吹过，我们把笑声收进胶片里。', voiceKey: 'warm_female' } })
+  assert.equal(v1.ok, true)
+  assert.equal(v1.data.cached, false)
+  assert.equal(speechCalls, 1)
+  assert.equal(env.uploads.length, 1)
+
+  env.setOpenId('openid-bob')
+  const v2 = await handler({ action: 'recapVoice', params: { eventId: 'evt-2', text: '十二月的海风吹过，我们把笑声收进胶片里。', voiceKey: 'warm_female' } })
+  assert.equal(v2.ok, true)
+  assert.equal(v2.data.cached, true)
+  assert.equal(speechCalls, 1)
+})
+
+test('utils/ai.js degrades gracefully without wx.cloud and formats durations', async () => {
+  aiClient.clearCache()
+  assert.equal(aiClient.formatDuration(18400), '00:18')
+  assert.match(aiClient.pickPatEcho('unknown', '噜妹', 1), /噜妹/)
+  const res = await aiClient.callAI('moodNote', { mood: '开心' })
+  assert.equal(res.ok, false)
+})
+
+test('new AI styles follow 色彩规范.md (no green hex values introduced)', () => {
+  const files = ['pages/home/index.wxss', 'pages/event/index.wxss', 'pages/memories/index.wxss']
+  for (const rel of files) {
+    const css = fs.readFileSync(path.resolve(__dirname, '..', rel), 'utf8')
+    const aiPart = css.slice(css.indexOf('/* AI '))
+    assert.ok(aiPart.length > 100, `AI styles missing in ${rel}`)
+    assert.doesNotMatch(aiPart, /#[0-9a-fA-F]{3,8}/, `AI styles in ${rel} should use semantic CSS variables instead of raw hex`)
+  }
+})

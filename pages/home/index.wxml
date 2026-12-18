@@ -14,6 +14,19 @@
     </view>
   </view>
 
+  <view wx:if="{{inboxNote || inboxChemistryReady}}" class="ai-whisper-strip">
+    <view wx:if="{{inboxNote}}" class="ai-whisper-pill" aria-role="button" bindtap="openInboxNoteBanner">
+      <text class="ai-spark">✦</text>
+      <text class="ai-whisper-text">{{inboxNote.fromName}} 悄悄给你留了一张今日拾光签</text>
+      <text class="ai-whisper-arrow">›</text>
+    </view>
+    <view wx:elif="{{inboxChemistryReady}}" class="ai-whisper-pill is-chemistry" aria-role="button" bindtap="openChemistryFace">
+      <text class="ai-spark">✦</text>
+      <text class="ai-whisper-text">今日双人化学反应已解锁 · 轻点查看</text>
+      <text class="ai-whisper-arrow">›</text>
+    </view>
+  </view>
+
   <view class="group-card-viewport {{deckTotal > 1 ? 'has-stack' : ''}}">
     <view wx:if="{{deckTotal > 2}}" class="deck-card-back deck-card-back-2" style="{{backCard2Style}}" aria-hidden="true"></view>
     <view wx:if="{{deckTotal > 1}}" class="deck-card-back deck-card-back-1" style="{{backCard1Style}}" aria-hidden="true"></view>
@@ -123,6 +136,12 @@
               </view>
             </view>
           </block>
+        </view>
+        <view wx:if="{{patActive && patNotice}}" class="ai-pat-echo">{{patNotice}}</view>
+        <view wx:if="{{bottleAlbum.length}}" class="bottle-album-trigger" aria-role="button" catchtap="openBottleAlbum">
+          <text class="ai-spark">✦</text>
+          <text>瓶中纪念册 · {{bottleAlbum.length}} 张</text>
+          <text class="bottle-album-arrow">›</text>
         </view>
       </view>
 
@@ -295,6 +314,124 @@
       <button wx:if="{{coverConflict}}" class="cover-editor-save" loading="{{coverSaving}}" disabled="{{coverSaving}}" bindtap="reloadCoverDraft">检查云端封面</button>
       <button wx:else class="cover-editor-save" loading="{{coverSaving}}" disabled="{{coverSaving || coverPicking}}" bindtap="saveCover">保存封面</button>
     </view>
+  </view>
+</view>
+
+<view wx:if="{{moodNoteOpen}}" class="ai-card-backdrop {{themeClass}}" catchtap="closeMoodNoteCard">
+  <view class="ai-editorial-card {{moodNoteFace === 'chemistry' ? 'is-chemistry' : ''}}" catchtap="noop">
+    <block wx:if="{{moodNoteFace === 'chemistry'}}">
+      <view class="ai-card-kicker-row">
+        <text class="ai-card-kicker">SHIGUANG CHEMISTRY · 今日化学反应</text>
+        <text class="ai-card-close" aria-role="button" bindtap="closeMoodNoteCard">×</text>
+      </view>
+      <view wx:if="{{chemistryLoading}}" class="ai-card-loading">
+        <view class="ai-breathe-dot"></view>
+        <text class="ai-loading-text">正在感应你们今天的默契…</text>
+      </view>
+      <view wx:elif="{{chemistryError}}" class="ai-card-body-wrap">
+        <text class="ai-card-quote">{{chemistryError}}</text>
+      </view>
+      <view wx:elif="{{chemistryNote}}" class="ai-card-body-wrap">
+        <view class="ai-chemistry-moods">
+          <text wx:for="{{chemistryNote.moods}}" wx:key="name" class="ai-mood-chip">{{item.name}} · {{item.mood}}</text>
+        </view>
+        <text class="ai-card-title">「{{chemistryNote.title}}」</text>
+        <text class="ai-card-quote">{{chemistryNote.text}}</text>
+      </view>
+      <view class="ai-card-actions">
+        <button wx:if="{{moodNote && moodNote.text && !moodNote.fromInbox}}" class="ai-btn-ghost" bindtap="showDailyNoteFace">翻回今日拾光签</button>
+        <button class="ai-btn-primary" bindtap="closeMoodNoteCard">收下这份默契</button>
+      </view>
+      <text class="ai-card-footnote">由 AI 辅助生成</text>
+    </block>
+
+    <block wx:elif="{{moodNoteFace === 'inbox'}}">
+      <view class="ai-card-kicker-row">
+        <text class="ai-card-kicker">FROM {{moodNote.fromName}} · {{moodNote.noteCode || '拾光签'}}</text>
+        <text class="ai-card-close" aria-role="button" bindtap="closeMoodNoteCard">×</text>
+      </view>
+      <view class="ai-card-body-wrap">
+        <text wx:if="{{moodNote.mood}}" class="ai-mood-chip">Ta 今日心情 · {{moodNote.mood}}</text>
+        <text class="ai-card-quote">“{{moodNote.text}}”</text>
+      </view>
+      <view class="ai-card-actions">
+        <button wx:if="{{inboxChemistryReady}}" class="ai-btn-brand" bindtap="openChemistryFace">✦ 查看今日双人化学反应</button>
+        <button class="ai-btn-primary" bindtap="closeMoodNoteCard">收进心里</button>
+      </view>
+      <text class="ai-card-footnote">由 AI 辅助生成</text>
+    </block>
+
+    <block wx:else>
+      <view class="ai-card-kicker-row">
+        <text class="ai-card-kicker">SHIGUANG NOTE · {{moodNote.noteCode || 'NO.001'}}</text>
+        <text class="ai-card-close" aria-role="button" bindtap="closeMoodNoteCard">×</text>
+      </view>
+      <text class="ai-card-meta">{{moodNote.day}} · {{moodNote.timeSlot || '此刻'}} · {{moodNote.mood}}</text>
+      <view class="ai-card-divider"></view>
+      <view wx:if="{{moodNoteLoading}}" class="ai-card-loading">
+        <view class="ai-breathe-dot"></view>
+        <text class="ai-loading-text">正在替你折一张今日拾光签…</text>
+      </view>
+      <view wx:else class="ai-card-body-wrap">
+        <text class="ai-card-quote">“{{moodNote.text}}”</text>
+        <view wx:if="{{moodNote.chemistryAvailable}}" class="ai-chemistry-unlock" aria-role="button" bindtap="openChemistryFace">
+          <text class="ai-spark">✦</text>
+          <text>已解锁今日双人化学反应 · 轻点翻面</text>
+        </view>
+      </view>
+      <view wx:if="{{!moodNoteLoading}}" class="ai-card-actions">
+        <button wx:if="{{moodNote.primaryPartner}}" class="ai-btn-brand {{moodNoteSent ? 'is-done' : ''}}" loading="{{moodNoteSending}}" disabled="{{moodNoteSending || moodNoteSent}}" bindtap="sendMoodNoteToPartner">
+          {{moodNoteSent ? '✓ 已悄悄寄给 ' + moodNote.primaryPartner.name : '悄悄寄给 ' + moodNote.primaryPartner.name}}
+        </button>
+        <button class="ai-btn-ghost" bindtap="closeMoodNoteCard">收下，去首页 →</button>
+      </view>
+      <text class="ai-card-footnote">由 AI 辅助生成</text>
+    </block>
+  </view>
+</view>
+
+<view wx:if="{{bottleCardOpen}}" class="ai-card-backdrop {{themeClass}}" catchtap="closeBottleCard">
+  <view class="ai-editorial-card is-bottle" catchtap="noop">
+    <view class="ai-card-kicker-row">
+      <text class="ai-card-kicker">{{bottleCard ? bottleCard.bottleCode : 'BOTTLE · 满瓶限定'}} · 满瓶心意</text>
+      <text class="ai-card-close" aria-role="button" bindtap="closeBottleCard">×</text>
+    </view>
+    <view wx:if="{{bottleCardLoading}}" class="ai-card-loading">
+      <view class="ai-breathe-dot"></view>
+      <text class="ai-loading-text">心心雨落幕，正在为你封存本瓶纪念签…</text>
+    </view>
+    <view wx:elif="{{bottleCard}}" class="ai-card-body-wrap">
+      <text class="ai-bottle-tag">{{bottleCard.tag}}</text>
+      <text class="ai-card-title">「{{bottleCard.title}}」</text>
+      <text class="ai-card-quote">{{bottleCard.text}}</text>
+      <text class="ai-bottle-date">{{bottleCard.day}} · {{bottleCard.eventTitle}}</text>
+    </view>
+    <view wx:if="{{!bottleCardLoading}}" class="ai-card-actions">
+      <button class="ai-btn-ghost" bindtap="refreshBottleCard">再抽一张</button>
+      <button class="ai-btn-brand" bindtap="closeBottleCard">收进瓶中纪念册</button>
+    </view>
+    <text class="ai-card-footnote">由 AI 辅助生成 · 已自动存入本场瓶中纪念册</text>
+  </view>
+</view>
+
+<view wx:if="{{bottleAlbumOpen}}" class="ai-card-backdrop {{themeClass}}" catchtap="closeBottleAlbum">
+  <view class="ai-album-sheet" catchtap="noop">
+    <view class="ai-card-kicker-row">
+      <text class="ai-card-kicker">BOTTLE ALBUM · 瓶中纪念册</text>
+      <text class="ai-card-close" aria-role="button" bindtap="closeBottleAlbum">×</text>
+    </view>
+    <text class="ai-album-sub">每一次攒满 100% 的心心雨，都会在这里留下一枚限定注脚</text>
+    <scroll-view class="ai-album-list" scroll-y enhanced show-scrollbar="false">
+      <view wx:for="{{bottleAlbum}}" wx:key="id" class="ai-album-item">
+        <view class="ai-album-item-head">
+          <text class="ai-album-code">{{item.bottleCode}}</text>
+          <text class="ai-album-tag">{{item.tag}}</text>
+        </view>
+        <text class="ai-album-title">「{{item.title}}」</text>
+        <text class="ai-album-copy">{{item.text}}</text>
+        <text class="ai-album-date">{{item.day}}</text>
+      </view>
+    </scroll-view>
   </view>
 </view>
 

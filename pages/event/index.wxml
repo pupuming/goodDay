@@ -17,19 +17,99 @@
   <view wx:if="{{canInvite && shareEventId === event.id}}"><button wx:if="{{shareFailed}}" class="memory-share" bindtap="retryInvite">重新生成邀请</button><button wx:else class="memory-share" open-type="share" disabled="{{!shareCode}}">微信邀请好友</button></view>
   <view class="phase-tabs"><view wx:for="{{phases}}" wx:key="key" class="phase-tab {{selectedPhase === item.key ? 'active' : ''}}" data-phase="{{item.key}}" bindtap="selectPhase">{{item.label}}</view></view>
   <view class="prep-panel" wx:if="{{selectedPhase === 'before'}}">
-    <view class="prep-row"><text class="prep-title">准备事项</text><text class="prep-action" aria-role="button" bindtap="managePreparation">添加事项</text></view>
+    <view class="prep-row">
+      <text class="prep-title">准备事项</text>
+      <text class="prep-ai-pill" aria-role="button" bindtap="requestPrepAI">✦ AI 建议</text>
+      <text class="prep-action" aria-role="button" bindtap="managePreparation">添加事项</text>
+    </view>
     <view class="prep-row prep-item" wx:for="{{event.prepItems}}" wx:key="id">
       <text class="prep-check {{item.completed ? 'is-completed' : ''}}" data-id="{{item.id}}" aria-role="button" aria-label="{{item.completed ? '标为未完成' : '标为已完成'}}" bindtap="togglePreparation">{{item.completed ? '✓' : '○'}}</text>
       <text class="prep-copy {{item.completed ? 'prep-completed' : ''}}">{{item.title}}</text>
       <text class="prep-action" data-id="{{item.id}}" aria-role="button" aria-label="管理准备事项" bindtap="managePreparation">···</text>
     </view>
-    <text wx:if="{{!event.prepItems.length}}" class="prep-empty">还没有准备事项</text>
+    <text wx:if="{{!event.prepItems.length}}" class="prep-empty">还没有准备事项，可点「✦ AI 建议」一键生成</text>
+
+    <view wx:if="{{aiPrepOpen}}" class="ai-prep-drawer">
+      <view class="ai-drawer-head">
+        <text class="ai-drawer-kicker">✦ AI 专属筹备建议</text>
+        <view class="ai-drawer-ops">
+          <text class="ai-drawer-link" data-force="1" bindtap="requestPrepAI">换一批</text>
+          <text class="ai-drawer-close" bindtap="closePrepAI">收起</text>
+        </view>
+      </view>
+      <view wx:if="{{aiPrepLoading}}" class="ai-inline-loading">正在结合地点与季节为你规划…</view>
+      <block wx:else>
+        <view wx:if="{{aiPrepItems.length}}" class="ai-prep-choices">
+          <view wx:for="{{aiPrepItems}}" wx:key="*this" class="ai-prep-choice {{aiPrepSelected[index] ? 'is-picked' : ''}}" data-index="{{index}}" bindtap="toggleAIPrepChoice">
+            <text class="ai-prep-check">{{aiPrepSelected[index] ? '✓' : '○'}}</text>
+            <text class="ai-prep-text">{{item}}</text>
+          </view>
+          <button class="ai-prep-apply" loading="{{aiPrepSaving}}" disabled="{{aiPrepSaving}}" bindtap="applySelectedAIPrep">加入选中的准备事项</button>
+        </view>
+        <text wx:else class="ai-inline-loading">已有清单已经很完整啦</text>
+      </block>
+      <text class="ai-inline-footnote">由 AI 辅助生成</text>
+    </view>
   </view>
-  <view class="timeline-head"><view><text class="timeline-title">{{selectedPhase === 'before' ? '共同期待' : selectedPhase === 'during' ? '现场足迹' : '相聚回味'}}</text><text class="privacy-label">仅成员可见</text></view></view>
+
+  <view class="ai-challenges-panel" wx:if="{{(selectedPhase === 'before' || selectedPhase === 'during') && aiChallenges.length}}">
+    <view class="ai-challenges-head">
+      <view>
+        <text class="ai-drawer-kicker">✦ 见面小彩蛋 · 拍照盲盒</text>
+        <text class="ai-challenges-sub">完成一项轻点点亮，把见面拍成故事</text>
+      </view>
+      <text class="ai-drawer-link" data-force="1" bindtap="requestPrepAI">换一组</text>
+    </view>
+    <view class="ai-challenge-list">
+      <view wx:for="{{aiChallenges}}" wx:key="id" class="ai-challenge-card {{item.completed ? 'is-done' : ''}}" data-id="{{item.id}}" bindtap="toggleAIChallenge">
+        <view class="ai-challenge-top">
+          <text class="ai-challenge-index">0{{index + 1}}</text>
+          <text class="ai-challenge-title">{{item.title}}</text>
+          <text class="ai-challenge-status">{{item.completed ? '✓ 已点亮' : '待解锁'}}</text>
+        </view>
+        <text class="ai-challenge-detail">{{item.detail}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="timeline-head">
+    <view><text class="timeline-title">{{selectedPhase === 'before' ? '共同期待' : selectedPhase === 'during' ? '现场足迹' : '相聚回味'}}</text><text class="privacy-label">仅成员可见</text></view>
+    <text wx:if="{{selectedPhase === 'after'}}" class="prep-ai-pill" aria-role="button" bindtap="openRecapAI">✦ AI 写一段回顾</text>
+  </view>
+
+  <view wx:if="{{selectedPhase === 'after' && aiRecapOpen}}" class="ai-recap-panel">
+    <view class="ai-drawer-head">
+      <text class="ai-drawer-kicker">SHIGUANG RECAP · AI 回顾手记</text>
+      <text class="ai-drawer-close" bindtap="closeRecapAI">收起</text>
+    </view>
+    <view class="ai-tone-tabs">
+      <text wx:for="{{aiRecapTones}}" wx:key="key" class="ai-tone-tab {{aiRecapTone === item.key ? 'active' : ''}}" data-tone="{{item.key}}" bindtap="switchRecapTone">{{item.label}}</text>
+    </view>
+    <view wx:if="{{aiRecapLoading}}" class="ai-inline-loading">正在把你们的瞬间编织成一段手记…</view>
+    <block wx:elif="{{aiRecap}}">
+      <text wx:if="{{aiRecap.title}}" class="ai-recap-title">「{{aiRecap.title}}」</text>
+      <text class="ai-recap-text">{{aiRecap.text}}</text>
+      <view class="ai-recap-ops">
+        <button class="ai-recap-btn-voice {{aiVoicePlaying ? 'is-playing' : ''}}" loading="{{aiVoiceLoading}}" disabled="{{aiVoiceLoading}}" bindtap="playEventRecapVoice">{{aiVoicePlaying ? '❚❚ 暂停朗读' : '◉ 听语音明信片'}}{{aiVoiceDuration ? ' ' + aiVoiceDuration : ''}}</button>
+        <button class="ai-recap-btn-ghost" bindtap="refreshRecapAI">换一版</button>
+        <button class="ai-recap-btn-primary" bindtap="useRecapAsMoment">填入回味</button>
+      </view>
+      <text class="ai-inline-footnote">由 AI 辅助生成 · 语音由 MiniMax Speech 2.8 合成</text>
+    </block>
+  </view>
   <button wx:if="{{selectedPhase === actualPhase && !composerOpen}}" class="event-fab" aria-label="添加动态" bindtap="openComposer">＋</button>
   <view id="timeline-composer" class="composer" wx:if="{{composerOpen}}">
     <view class="composer-heading"><text>{{editingMomentId ? '编辑动态' : '添加动态'}}</text><text class="composer-close" aria-role="button" bindtap="cancelComposer">取消</text></view>
     <textarea class="composer-input" placeholder="{{composerPlaceholder}}" maxlength="500" value="{{draftText}}" disabled="{{submitting}}" bindinput="onDraftInput" auto-height placeholder-class="input-placeholder" />
+    <view class="composer-ai-bar">
+      <text class="prep-ai-pill" aria-role="button" bindtap="requestCaptionAI">{{aiCaptionLoading ? '✦ 灵感生成中…' : '✦ 找句灵感'}}</text>
+    </view>
+    <view wx:if="{{aiCaptionIdeas.length}}" class="ai-caption-ideas">
+      <view wx:for="{{aiCaptionIdeas}}" wx:key="style" class="ai-caption-chip" data-text="{{item.text}}" bindtap="applyCaptionIdea">
+        <text class="ai-caption-style">{{item.style}}</text>
+        <text class="ai-caption-copy">{{item.text}}</text>
+      </view>
+    </view>
     <view class="moods"><text wx:for="{{moods}}" wx:key="*this" class="mood-option {{selectedMood === item ? 'chosen' : ''}}" data-mood="{{item}}" bindtap="selectMood">{{item}}</text></view>
     <picker wx:if="{{stopOptions.length > 1}}" mode="selector" range="{{stopOptions}}" range-key="name" value="{{selectedStopIndex}}" disabled="{{submitting}}" bindchange="selectStop"><view class="stop-picker">⌖　{{stopOptions[selectedStopIndex].name}}</view></picker>
     <view class="image-preview" wx:if="{{draftImages.length}}">

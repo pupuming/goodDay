@@ -8,6 +8,7 @@ const { chooseEventPlace, destinationImage } = require('../../utils/places')
 const { DEFAULT_CROP, systemCover, coverStyle, coverRevision } = require('../../utils/event-cover')
 const privacy = require('../../utils/privacy')
 const { renderEmoji, firstGrapheme } = require('../../utils/emoji')
+const ai = require('../../utils/ai')
 
 const SHOWER_COLORS = ['#D83B68', '#E5648A', '#F29CB7', '#F4B896', '#8E97FA']
 function buildHeartShower(members, count = 24) {
@@ -96,7 +97,11 @@ Page({
     coverThumbs: [], coverIndex: 0, coverZoom: 1, coverX: 50, coverY: 50, statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusError: '', statusSaving: false, statusKeyboardHeight: 0,
     statusPresets: ['很幸福', '期待见面', '今天也在想你', '准备出发啦', '忙里偷闲中', '保持好心情'],
     createModalOpen: false, createKeyboardHeight: 0, createTitle: '', createStartDate: '', createEndDate: '', createDateError: '', createPlace: null, choosingPlace: false, creating: false,
-    inviteModalOpen: false, inviteEvent: {}, inviteMembers: [], inviteMemberCount: 1, inviteFull: false, shareCode: ''
+    inviteModalOpen: false, inviteEvent: {}, inviteMembers: [], inviteMemberCount: 1, inviteFull: false, shareCode: '',
+    moodNoteOpen: false, moodNoteLoading: false, moodNote: null, moodNoteSent: false, moodNoteSending: false, moodNoteFace: 'daily',
+    chemistryLoading: false, chemistryNote: null, chemistryError: '',
+    inboxNote: null, inboxChemistryReady: false,
+    bottleCardOpen: false, bottleCardLoading: false, bottleCard: null, bottleAlbumOpen: false, bottleAlbum: []
   },
   onLoad() { this.updateHeaderMetrics() },
   onResize() { this.updateHeaderMetrics() },
@@ -200,7 +205,8 @@ Page({
   },
   syncTabBarCover() {
     this.getTabBar()?.setCovered(this.data.coverEditorOpen || this.data.createModalOpen ||
-      this.data.inviteModalOpen || this.data.entryVisible || this.data.statusEditorOpen)
+      this.data.inviteModalOpen || this.data.entryVisible || this.data.statusEditorOpen ||
+      this.data.moodNoteOpen || this.data.bottleCardOpen || this.data.bottleAlbumOpen)
   },
   onHide() { this.coverHidden = true;
     this.homeRefresh = null
@@ -328,6 +334,7 @@ Page({
       this.homeInviteKey = inviteKey
       invitation.prepare(this, current.id)
     }
+    this.syncHomeAI(current.id, today)
     this.syncTabBarCover()
     const nextBoundary = events.reduce((next, event) => {
       const boundary = event.startAt > now ? event.startAt : event.endAt
@@ -403,8 +410,161 @@ Page({
     else this.closeTodayMood()
     if (action === 'save') {
       this.setData({ todayMood: mood, todayMoodDisplay: mood, hasOwnDailyMood: true })
-      if (getCurrentPages().slice(-1)[0] === this) this.load()
+      if (getCurrentPages().slice(-1)[0] === this) {
+        this.load()
+        this.openMoodNoteCard(mood, entry.day, this.data.entryMoodShared)
+      }
     } else if (action === 'remove' && getCurrentPages().slice(-1)[0] === this) this.load()
+  },
+  syncHomeAI(eventId, day) {
+    if (!eventId) return
+    const token = `${eventId}:${day}`
+    if (this.homeAISyncedKey === token) return
+    this.homeAISyncedKey = token
+    ai.preloadPatEchoes(eventId)
+    ai.checkInboxNote({ eventId, day }).then(res => {
+      if (!res.ok || this.data.event?.id !== eventId) return
+      this.setData({
+        inboxNote: res.data?.inboxNote || null,
+        inboxChemistryReady: Boolean(res.data?.chemistryAvailable)
+      })
+    })
+    ai.getBottleAlbum(eventId).then(res => {
+      if (!res.ok || this.data.event?.id !== eventId) return
+      this.setData({ bottleAlbum: Array.isArray(res.data?.album) ? res.data.album : [] })
+    })
+  },
+  async openMoodNoteCard(mood, day = date.localDay(), shared = true) {
+    if (typeof wx === 'undefined' || !wx.cloud?.callFunction) return
+    const eventId = this.data.event?.id || ''
+    const reqId = (this.moodNoteReqId || 0) + 1
+    this.moodNoteReqId = reqId
+    this.setData({
+      moodNoteOpen: true,
+      moodNoteLoading: true,
+      moodNote: { mood, day, noteCode: 'NO.···', text: '', keyword: mood },
+      moodNoteSent: false,
+      moodNoteSending: false,
+      moodNoteFace: 'daily',
+      chemistryNote: null,
+      chemistryLoading: false,
+      chemistryError: ''
+    })
+    this.syncTabBarCover()
+    const res = await ai.getMoodNote({ mood, eventId, shared, day })
+    if (this.moodNoteReqId !== reqId) return
+    if (!res.ok || !res.data?.text) {
+      this.closeMoodNoteCard()
+      return
+    }
+    this.setData({
+      moodNoteLoading: false,
+      moodNote: res.data,
+      inboxChemistryReady: Boolean(res.data.chemistryAvailable || this.data.inboxChemistryReady)
+    })
+  },
+  closeMoodNoteCard() {
+    this.moodNoteReqId = (this.moodNoteReqId || 0) + 1
+    this.setData({ moodNoteOpen: false, moodNoteLoading: false, moodNoteFace: 'daily', chemistryError: '' })
+    this.syncTabBarCover()
+  },
+  async sendMoodNoteToPartner() {
+    const note = this.data.moodNote
+    const eventId = this.data.event?.id || note?.eventId || ''
+    if (!note?.text || !eventId || this.data.moodNoteSent || this.data.moodNoteSending) return
+    this.setData({ moodNoteSending: true })
+    const res = await ai.sendMoodNote({
+      eventId,
+      toUserId: note.primaryPartner?.id || '',
+      text: note.text,
+      mood: note.mood || this.data.todayMood || '',
+      noteCode: note.noteCode || ''
+    })
+    if (!res.ok) {
+      this.setData({ moodNoteSending: false })
+      wx.showToast({ title: res.error || '寄出失败，稍后再试', icon: 'none' })
+      return
+    }
+    this.setData({ moodNoteSending: false, moodNoteSent: true })
+    wx.showToast({ title: `已悄悄寄给 ${res.data?.toName || '搭子'}`, icon: 'none' })
+  },
+  async openChemistryFace() {
+    const eventId = this.data.event?.id || this.data.moodNote?.eventId || ''
+    if (!eventId) return
+    if (!this.data.moodNoteOpen) {
+      this.setData({ moodNoteOpen: true, moodNoteLoading: false, moodNoteFace: 'chemistry', chemistryError: '' })
+      this.syncTabBarCover()
+    } else {
+      this.setData({ moodNoteFace: 'chemistry', chemistryError: '' })
+    }
+    if (this.data.chemistryNote?.text) return
+    this.setData({ chemistryLoading: true })
+    const res = await ai.getChemistryNote({
+      eventId,
+      selfMood: this.data.todayMood || this.data.moodNote?.mood || '',
+      day: date.localDay()
+    })
+    if (!res.ok || !res.data?.text) {
+      this.setData({ chemistryLoading: false, chemistryError: res.error || '暂时无法解锁双人化学反应' })
+      return
+    }
+    this.setData({ chemistryLoading: false, chemistryNote: res.data, chemistryError: '' })
+  },
+  showDailyNoteFace() {
+    if (this.data.moodNote?.text) this.setData({ moodNoteFace: 'daily' })
+    else this.closeMoodNoteCard()
+  },
+  openInboxNoteBanner() {
+    const inbox = this.data.inboxNote
+    if (!inbox?.text) return
+    this.setData({
+      moodNoteOpen: true,
+      moodNoteLoading: false,
+      moodNoteFace: 'inbox',
+      moodNote: {
+        ...inbox,
+        fromInbox: true
+      }
+    })
+    this.syncTabBarCover()
+  },
+  async revealBottleCard(forceNew = false) {
+    const eventId = this.data.event?.id || ''
+    if (!eventId || typeof wx === 'undefined' || !wx.cloud?.callFunction) return
+    const reqId = (this.bottleReqId || 0) + 1
+    this.bottleReqId = reqId
+    this.setData({ bottleCardOpen: true, bottleCardLoading: true })
+    this.syncTabBarCover()
+    const res = await ai.getBottleCard({ eventId, forceNew })
+    if (this.bottleReqId !== reqId) return
+    if (!res.ok || !res.data?.card) {
+      this.setData({ bottleCardOpen: false, bottleCardLoading: false })
+      this.syncTabBarCover()
+      if (forceNew) wx.showToast({ title: res.error || '纪念签生成失败', icon: 'none' })
+      return
+    }
+    this.setData({
+      bottleCardLoading: false,
+      bottleCard: res.data.card,
+      bottleAlbum: Array.isArray(res.data.album) ? res.data.album : this.data.bottleAlbum
+    })
+  },
+  refreshBottleCard() {
+    if (!this.data.bottleCardLoading) this.revealBottleCard(true)
+  },
+  closeBottleCard() {
+    this.bottleReqId = (this.bottleReqId || 0) + 1
+    this.setData({ bottleCardOpen: false, bottleCardLoading: false })
+    this.syncTabBarCover()
+  },
+  openBottleAlbum() {
+    if (!this.data.bottleAlbum.length) return
+    this.setData({ bottleAlbumOpen: true })
+    this.syncTabBarCover()
+  },
+  closeBottleAlbum() {
+    this.setData({ bottleAlbumOpen: false })
+    this.syncTabBarCover()
   },
   handleAddAction(action) {
     if (action.type !== 'event') return
@@ -575,9 +735,11 @@ Page({
     clearTimeout(this.flyHeartTimer)
     const color = member.memberColor || '#D83B68'
     const nextPercent = Math.min(100, (Number(this.data.displayAnticipation) || 0) + 5)
+    this.patEchoCursor = (this.patEchoCursor || 0) + 1
+    const aiEcho = ai.pickPatEcho(this.data.event.id, member.name, this.patEchoCursor)
     const notice = nextPercent >= 100
-      ? `轻轻拍了拍 ${member.name} · 满瓶啦，点瓶身下心心雨`
-      : `轻轻拍了拍 ${member.name}`
+      ? `满瓶啦 · 点击瓶身下心心雨解锁本瓶限定纪念签`
+      : aiEcho
     this.getJarComponent()?.dropHeart(color)
     this.setData({
       pattedMemberId: member.id,
@@ -613,12 +775,18 @@ Page({
     this.lastPourAt = now
     clearTimeout(this.pourPoseTimer)
     clearTimeout(this.showerTimer)
+    clearTimeout(this.bottleRevealTimer)
     this.getJarComponent()?.shake(7.5)
     const showerHearts = buildHeartShower(this.data.memberAvatars, 24)
     this.setData({ jarPouring: true, showerHearts })
     this.pourPoseTimer = setTimeout(() => {
       this.setData({ jarPouring: false })
     }, 640)
+    this.bottleRevealTimer = setTimeout(() => {
+      if (getCurrentPages().slice(-1)[0] === this && this.data.event?.id) {
+        this.revealBottleCard(false)
+      }
+    }, 1850)
     this.showerTimer = setTimeout(() => {
       this.setData({ showerHearts: [] })
     }, 4600)

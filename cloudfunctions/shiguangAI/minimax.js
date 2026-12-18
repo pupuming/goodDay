@@ -1,0 +1,236 @@
+const https = require('https')
+
+const DEFAULT_BASE_URL = 'https://api.minimax.cn'
+const DEFAULT_TEXT_MODEL = 'MiniMax-M3'
+const DEFAULT_TTS_MODEL = 'speech-2.8-hd'
+const DEFAULT_TIMEOUT_MS = 20000
+
+const VOICE_PRESETS = {
+  warm_female: { key: 'warm_female', label: '温柔女声', voiceId: 'female-yujie', speed: 0.96 },
+  calm_male: { key: 'calm_male', label: '清朗男声', voiceId: 'male-qn-qingse', speed: 0.95 },
+  radio_soft: { key: 'radio_soft', label: '深夜电台', voiceId: 'presenter_female', speed: 0.92 }
+}
+
+const FORCED_THINKING_RE = /MiniMax-(M3\.1|M4)/i
+
+function stripThinking(text) {
+  if (typeof text !== 'string') return ''
+  return text
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/^\s*```(?:json|text|markdown)?\s*/i, '')
+    .replace(/\s*```\s*$/i, '')
+    .trim()
+}
+
+function extractJson(text) {
+  const cleaned = stripThinking(text)
+  if (!cleaned) return null
+  try {
+    return JSON.parse(cleaned)
+  } catch (_) {}
+  const firstObj = cleaned.indexOf('{')
+  const lastObj = cleaned.lastIndexOf('}')
+  if (firstObj !== -1 && lastObj > firstObj) {
+    try {
+      return JSON.parse(cleaned.slice(firstObj, lastObj + 1))
+    } catch (_) {}
+  }
+  const firstArr = cleaned.indexOf('[')
+  const lastArr = cleaned.lastIndexOf(']')
+  if (firstArr !== -1 && lastArr > firstArr) {
+    try {
+      return JSON.parse(cleaned.slice(firstArr, lastArr + 1))
+    } catch (_) {}
+  }
+  return null
+}
+
+function defaultTransport(urlStr, headers, bodyObj, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const parsedUrl = new URL(urlStr)
+    const payload = Buffer.from(JSON.stringify(bodyObj), 'utf8')
+    const req = https.request({
+      hostname: parsedUrl.hostname,
+      port: parsedUrl.port || 443,
+      path: parsedUrl.pathname + parsedUrl.search,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': payload.length,
+        ...headers
+      },
+      timeout: timeoutMs
+    }, res => {
+      const chunks = []
+      res.on('data', chunk => chunks.push(chunk))
+      res.on('end', () => {
+        const raw = Buffer.concat(chunks).toString('utf8')
+        let data = null
+        try { data = JSON.parse(raw) } catch (_) {}
+        resolve({ statusCode: res.statusCode, data, raw })
+      })
+    })
+    req.on('timeout', () => {
+      req.destroy()
+      reject(Object.assign(new Error('AI 响应超时，请稍后再试'), { code: 'AI_TIMEOUT', publicMessage: 'AI 响应有点慢，稍后再试一次吧' }))
+    })
+    req.on('error', err => {
+      reject(Object.assign(new Error(err.message || '网络请求失败'), { code: 'AI_NETWORK', publicMessage: 'AI 服务暂时不可用，请稍后重试' }))
+    })
+    req.write(payload)
+    req.end()
+  })
+}
+
+function resolveApiKey(overrideKey) {
+  const key = (overrideKey || process.env.MINIMAX_API_KEY || '').trim()
+  if (!key) {
+    throw Object.assign(new Error('MINIMAX_API_KEY is not configured'), {
+      code: 'AI_UNCONFIGURED',
+      publicMessage: 'AI 能力暂未配置完成'
+    })
+  }
+  return key
+}
+
+function resolveBaseUrl(overrideUrl) {
+  return (overrideUrl || process.env.MINIMAX_BASE_URL || DEFAULT_BASE_URL).trim().replace(/\/+$/, '')
+}
+
+async function callText({
+  system = '',
+  user = '',
+  model,
+  maxTokens = 320,
+  temperature = 0.8,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  apiKey,
+  baseUrl,
+  transport = defaultTransport
+}) {
+  const key = resolveApiKey(apiKey)
+  const root = resolveBaseUrl(baseUrl)
+  const targetModel = (model || process.env.MINIMAX_MODEL || DEFAULT_TEXT_MODEL).trim()
+  const forcedThinking = FORCED_THINKING_RE.test(targetModel)
+  const safeMaxTokens = forcedThinking ? Math.max(1024, maxTokens) : Math.max(64, maxTokens)
+
+  const body = {
+    model: targetModel,
+    max_tokens: safeMaxTokens,
+    temperature,
+    messages: [{ role: 'user', content: user }]
+  }
+  if (system) body.system = system
+  if (!forcedThinking) {
+    body.thinking = { type: 'disabled' }
+  }
+
+  const endpoint = `${root}/anthropic/v1/messages`
+  const res = await transport(endpoint, {
+    'x-api-key': key,
+    'anthropic-version': '2023-06-01',
+    Authorization: `Bearer ${key}`
+  }, body, timeoutMs)
+
+  if (res.statusCode < 200 || res.statusCode >= 300 || !res.data) {
+    const errMsg = res.data?.error?.message || res.raw?.slice(0, 200) || `HTTP ${res.statusCode}`
+    throw Object.assign(new Error(`MiniMax text error (${res.statusCode}): ${errMsg}`), {
+      code: 'AI_UPSTREAM',
+      statusCode: res.statusCode,
+      publicMessage: 'AI 灵感暂时开小差了，稍后再试'
+    })
+  }
+
+  const blocks = Array.isArray(res.data.content) ? res.data.content : []
+  const textParts = blocks.filter(b => b && b.type === 'text' && typeof b.text === 'string').map(b => b.text)
+  const text = stripThinking(textParts.join('\n'))
+  if (!text) {
+    throw Object.assign(new Error('MiniMax returned empty text'), {
+      code: 'AI_EMPTY',
+      publicMessage: 'AI 这次没组织好词，再点一次试试'
+    })
+  }
+
+  return {
+    text,
+    model: res.data.model || targetModel,
+    usage: res.data.usage || null
+  }
+}
+
+async function callSpeech({
+  text,
+  voiceKey = 'warm_female',
+  speed,
+  model,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  apiKey,
+  baseUrl,
+  transport = defaultTransport
+}) {
+  const key = resolveApiKey(apiKey)
+  const root = resolveBaseUrl(baseUrl)
+  const targetModel = (model || process.env.MINIMAX_TTS_MODEL || DEFAULT_TTS_MODEL).trim()
+  const preset = VOICE_PRESETS[voiceKey] || VOICE_PRESETS.warm_female
+  const cleanText = String(text || '').trim().slice(0, 300)
+  if (!cleanText) {
+    throw Object.assign(new Error('TTS text is empty'), {
+      code: 'INVALID_INPUT',
+      publicMessage: '先写一段回忆文字，再合成语音明信片吧'
+    })
+  }
+
+  const endpoint = `${root}/v1/t2a_v2`
+  const body = {
+    model: targetModel,
+    text: cleanText,
+    stream: false,
+    voice_setting: {
+      voice_id: preset.voiceId,
+      speed: Number.isFinite(speed) ? speed : preset.speed,
+      vol: 1,
+      pitch: 0
+    },
+    audio_setting: {
+      sample_rate: 32000,
+      bitrate: 128000,
+      format: 'mp3',
+      channel: 1
+    }
+  }
+
+  const res = await transport(endpoint, {
+    Authorization: `Bearer ${key}`
+  }, body, timeoutMs)
+
+  const statusCode = res.data?.base_resp?.status_code
+  const audioHex = res.data?.data?.audio
+  if (res.statusCode < 200 || res.statusCode >= 300 || statusCode !== 0 || !audioHex) {
+    const errMsg = res.data?.base_resp?.status_msg || res.raw?.slice(0, 200) || `HTTP ${res.statusCode}`
+    throw Object.assign(new Error(`MiniMax TTS error (${res.statusCode}/${statusCode}): ${errMsg}`), {
+      code: 'AI_TTS_UPSTREAM',
+      publicMessage: '有声明信片合成失败，请稍后重试'
+    })
+  }
+
+  const buffer = Buffer.from(audioHex, 'hex')
+  return {
+    buffer,
+    voiceKey: preset.key,
+    voiceLabel: preset.label,
+    model: targetModel,
+    audioLengthMs: Number(res.data?.extra_info?.audio_length) || 0,
+    audioSize: buffer.length
+  }
+}
+
+module.exports = {
+  DEFAULT_BASE_URL,
+  DEFAULT_TEXT_MODEL,
+  DEFAULT_TTS_MODEL,
+  VOICE_PRESETS,
+  stripThinking,
+  extractJson,
+  callText,
+  callSpeech
+}

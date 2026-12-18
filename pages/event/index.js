@@ -9,6 +9,7 @@ const navigation = require('../../utils/navigation')
 const momentActions = require('../../utils/moment-actions')
 const commentView = require('../../utils/comment-view')
 const { renderEmoji, firstGrapheme } = require('../../utils/emoji')
+const ai = require('../../utils/ai')
 
 const PHASES = [
   { key: 'before', label: '事前准备', caption: '一起期待', action: '记录一件期待的事', placeholder: '写下期待、准备，或想和大家商量的事…' },
@@ -36,7 +37,12 @@ Page({
     return invitation.share.call(this, event)
   },
   data: {
-    loadState: 'loading', event: {}, phases: PHASES, selectedPhase: 'before', filteredMoments: [], composerOpen: false, draftText: '', draftImages: [], moods: ['期待', '开心', '平静', '感动'], selectedMood: '', selectedStopId: '', stopOptions: [], editingMomentId: '', submitting: false, isCreator: false, currentUserId: '', memberNames: '', eventRange: '', routeLabel: '', countdownText: '', phaseCaption: '', composerPlaceholder: '', recordAction: '', actualPhase: '', topInset: 32, themeClass: '' },
+    loadState: 'loading', event: {}, phases: PHASES, selectedPhase: 'before', filteredMoments: [], composerOpen: false, draftText: '', draftImages: [], moods: ['期待', '开心', '平静', '感动'], selectedMood: '', selectedStopId: '', stopOptions: [], editingMomentId: '', submitting: false, isCreator: false, currentUserId: '', memberNames: '', eventRange: '', routeLabel: '', countdownText: '', phaseCaption: '', composerPlaceholder: '', recordAction: '', actualPhase: '', topInset: 32, themeClass: '',
+    aiPrepLoading: false, aiPrepOpen: false, aiPrepItems: [], aiPrepSelected: {}, aiPrepSaving: false, aiChallenges: [],
+    aiCaptionLoading: false, aiCaptionIdeas: [],
+    aiRecapOpen: false, aiRecapLoading: false, aiRecapTone: 'editorial', aiRecapTones: ai.RECAP_TONE_OPTIONS, aiRecap: null,
+    aiVoiceLoading: false, aiVoicePlaying: false, aiVoiceKey: 'warm_female', aiVoiceDuration: ''
+  },
   onLoad(options) {
     this.eventId = options.id || ''
     this.pendingCommentId = this.eventId && options.commentId
@@ -67,8 +73,8 @@ Page({
     this.setData({ loadState: 'ready' })
     invitation.prepare(this, this.eventId)
   },
-  onHide() { this.coverHidden = true; this.stopTimer() },
-  onUnload() { deletion.dispose(this); this.stopTimer() },
+  onHide() { this.coverHidden = true; this.stopTimer(); this.stopEventVoice() },
+  onUnload() { deletion.dispose(this); this.stopTimer(); this.destroyEventVoice() },
   loadEvent() {
     const event = store.getMemberEvent(this.eventId)
     if (!event) {
@@ -92,7 +98,8 @@ Page({
       place: event.location || event.stops?.[0] || null,
       routeLabel: (event.stops || []).map(stop => renderEmoji(stop.name)).join(' → '),
 
-      selectedPhase, actualPhase: phase
+      selectedPhase, actualPhase: phase,
+      aiChallenges: ai.getSavedChallenges(event.id)
     })
     this.loadStopOptions(event)
     loadGallery(this, event)
@@ -341,7 +348,172 @@ Page({
   },
   openMomentDetail(event) { navigation.openPage(navigation.momentUrl(this.eventId, event.currentTarget.dataset.id)) },
   cancelComposer() {
-    if (!this.data.submitting) this.setData({ composerOpen: false, draftText: '', draftImages: [], selectedMood: '', selectedStopId: '', editingMomentId: '' })
+    if (!this.data.submitting) this.setData({ composerOpen: false, draftText: '', draftImages: [], selectedMood: '', selectedStopId: '', editingMomentId: '', aiCaptionIdeas: [], aiCaptionLoading: false })
+  },
+  async requestPrepAI(event) {
+    const forceRefresh = event?.currentTarget?.dataset?.force === '1'
+    if (!this.eventId || this.data.aiPrepLoading) return
+    this.setData({ aiPrepOpen: true, aiPrepLoading: true })
+    const res = await ai.getPrepSuggest({ eventId: this.eventId, forceRefresh })
+    if (!res.ok) {
+      this.setData({ aiPrepLoading: false })
+      wx.showToast({ title: res.error || '暂时无法获取 AI 建议', icon: 'none' })
+      return
+    }
+    const items = Array.isArray(res.data?.items) ? res.data.items : []
+    const aiPrepSelected = {}
+    items.forEach((_, idx) => { aiPrepSelected[idx] = true })
+    const savedChallenges = Array.isArray(res.data?.challenges) && res.data.challenges.length
+      ? ai.saveChallenges(this.eventId, res.data.challenges)
+      : this.data.aiChallenges
+    this.setData({
+      aiPrepLoading: false,
+      aiPrepItems: items,
+      aiPrepSelected,
+      aiChallenges: savedChallenges
+    })
+  },
+  closePrepAI() {
+    this.setData({ aiPrepOpen: false })
+  },
+  toggleAIPrepChoice(event) {
+    const idx = Number(event.currentTarget.dataset.index)
+    if (!Number.isInteger(idx)) return
+    this.setData({ [`aiPrepSelected.${idx}`]: !this.data.aiPrepSelected[idx] })
+  },
+  async applySelectedAIPrep() {
+    if (this.data.aiPrepSaving || !this.eventId) return
+    const chosen = (this.data.aiPrepItems || []).filter((_, idx) => this.data.aiPrepSelected[idx])
+    if (!chosen.length) {
+      wx.showToast({ title: '请先勾选想加入的事项', icon: 'none' })
+      return
+    }
+    this.setData({ aiPrepSaving: true })
+    const userId = store.getState()?.user?.id
+    let added = 0
+    for (const title of chosen) {
+      const ok = await store.savePreparation(this.eventId, '', title, userId)
+      if (ok) added += 1
+    }
+    this.setData({ aiPrepSaving: false, aiPrepOpen: false, aiPrepItems: [] })
+    if (added > 0) {
+      this.refreshMoments()
+      wx.showToast({ title: `已加入 ${added} 项准备`, icon: 'none' })
+    } else {
+      wx.showToast({ title: '加入失败，请稍后重试', icon: 'none' })
+    }
+  },
+  toggleAIChallenge(event) {
+    const id = event.currentTarget.dataset.id
+    if (!id || !this.eventId) return
+    const aiChallenges = ai.toggleChallengeDone(this.eventId, id)
+    this.setData({ aiChallenges })
+  },
+  async requestCaptionAI() {
+    if (this.data.aiCaptionLoading) return
+    this.setData({ aiCaptionLoading: true })
+    const stopName = this.data.stopOptions.find(s => s.id === this.data.selectedStopId)?.name || this.data.routeLabel || ''
+    const res = await ai.getCaptionIdeas({
+      eventId: this.eventId,
+      mood: this.data.selectedMood || '',
+      placeName: stopName,
+      seedText: this.data.draftText || ''
+    })
+    if (!res.ok) {
+      this.setData({ aiCaptionLoading: false })
+      wx.showToast({ title: res.error || '暂时没有想到灵感', icon: 'none' })
+      return
+    }
+    this.setData({ aiCaptionLoading: false, aiCaptionIdeas: res.data?.ideas || [] })
+  },
+  applyCaptionIdea(event) {
+    const text = event.currentTarget.dataset.text || ''
+    if (!text) return
+    this.setData({ draftText: text })
+  },
+  async openRecapAI(forceRefresh = false) {
+    if (!this.eventId || this.data.aiRecapLoading) return
+    const tone = this.data.aiRecapTone || 'editorial'
+    this.stopEventVoice()
+    this.setData({ aiRecapOpen: true, aiRecapLoading: true })
+    const res = await ai.getEventRecap({ eventId: this.eventId, tone, forceRefresh: forceRefresh === true })
+    if (!res.ok) {
+      this.setData({ aiRecapLoading: false })
+      wx.showToast({ title: res.error || '回顾手记生成失败', icon: 'none' })
+      return
+    }
+    this.setData({ aiRecapLoading: false, aiRecap: res.data })
+  },
+  switchRecapTone(event) {
+    const tone = event.currentTarget.dataset.tone
+    if (!tone || tone === this.data.aiRecapTone || this.data.aiRecapLoading) return
+    this.setData({ aiRecapTone: tone }, () => this.openRecapAI(false))
+  },
+  refreshRecapAI() {
+    this.openRecapAI(true)
+  },
+  closeRecapAI() {
+    this.stopEventVoice()
+    this.setData({ aiRecapOpen: false })
+  },
+  useRecapAsMoment() {
+    const text = this.data.aiRecap?.text || ''
+    if (!text) return
+    this.historicalStop = null
+    this.momentRequestId = momentActions.newRequestId()
+    this.setData({
+      composerOpen: true,
+      editingMomentId: '',
+      draftText: text,
+      draftImages: [],
+      selectedMood: '感动',
+      selectedStopId: ''
+    }, () => wx.pageScrollTo({ selector: '#timeline-composer', duration: 200 }))
+    this.loadStopOptions()
+  },
+  async playEventRecapVoice() {
+    const text = this.data.aiRecap?.text || ''
+    if (!text || !this.eventId || this.data.aiVoiceLoading) return
+    if (this.data.aiVoicePlaying) {
+      this.stopEventVoice()
+      return
+    }
+    this.setData({ aiVoiceLoading: true })
+    const res = await ai.getRecapVoice({ eventId: this.eventId, text, voiceKey: this.data.aiVoiceKey })
+    if (!res.ok) {
+      this.setData({ aiVoiceLoading: false })
+      wx.showToast({ title: res.error || '语音合成失败', icon: 'none' })
+      return
+    }
+    const src = await ai.resolvePlayableAudioSrc(res.data)
+    if (!src || typeof wx.createInnerAudioContext !== 'function') {
+      this.setData({ aiVoiceLoading: false })
+      wx.showToast({ title: '当前设备暂不支持播放语音', icon: 'none' })
+      return
+    }
+    this.destroyEventVoice()
+    const audio = wx.createInnerAudioContext()
+    audio.src = src
+    audio.onPlay(() => this.setData({ aiVoicePlaying: true, aiVoiceLoading: false }))
+    audio.onEnded(() => this.setData({ aiVoicePlaying: false }))
+    audio.onStop(() => this.setData({ aiVoicePlaying: false }))
+    audio.onError(() => {
+      this.setData({ aiVoicePlaying: false, aiVoiceLoading: false })
+      wx.showToast({ title: '语音播放失败，请重试', icon: 'none' })
+    })
+    this.eventAudio = audio
+    this.setData({ aiVoiceDuration: ai.formatDuration(res.data?.durationMs) })
+    audio.play()
+  },
+  stopEventVoice() {
+    try { this.eventAudio?.stop() } catch (_) {}
+    if (this.data.aiVoicePlaying || this.data.aiVoiceLoading) {
+      this.setData({ aiVoicePlaying: false, aiVoiceLoading: false })
+    }
+  },
+  destroyEventVoice() {
+    try { this.eventAudio?.stop(); this.eventAudio?.destroy() } catch (_) {}
+    this.eventAudio = null
   },
   openDuring() { navigation.openPage(navigation.eventUrl('during', this.eventId)) },
   goBack() {

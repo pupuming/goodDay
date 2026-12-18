@@ -70,13 +70,43 @@
       <view class="memory-section">
         <view class="memory-section-heading">
           <text class="memory-section-title">事件回忆</text>
-          <text class="memory-section-meta">{{selectedEvent.title}}</text>
+          <text class="memory-ai-pill" role="button" bindtap="generateMemoryRecap">{{aiRecapLoading ? '✦ 生成中…' : (aiRecap ? '✦ 换一版手记' : '✦ AI 回顾手记')}}</text>
         </view>
-        <view wx:if="{{selectedEvent.reflection}}" class="reflection-card">
+        <view wx:if="{{aiRecap}}" class="ai-memory-card">
+          <view class="ai-memory-tones">
+            <text wx:for="{{aiRecapTones}}" wx:key="key" class="ai-memory-tone {{aiRecapTone === item.key ? 'active' : ''}}" data-tone="{{item.key}}" bindtap="switchMemoryTone">{{item.label}}</text>
+            <text class="ai-memory-refresh" bindtap="refreshMemoryRecap">换一版</text>
+          </view>
+          <text wx:if="{{aiRecap.title}}" class="ai-memory-title">「{{aiRecap.title}}」</text>
+          <text class="reflection-text">“{{aiRecap.text}}”</text>
+          <text class="ai-memory-tag">由 AI 辅助生成 · {{aiRecap.toneLabel}}</text>
+        </view>
+        <view wx:elif="{{selectedEvent.reflection}}" class="reflection-card">
           <text class="reflection-text">“{{selectedEvent.reflection.text}}”</text>
           <text wx:if="{{selectedEvent.reflection.authorName}}" class="reflection-author">— {{selectedEvent.reflection.authorName}}</text>
         </view>
-        <view wx:else class="memory-empty">这场相聚还没有写下回顾，去事件动态里补一段吧。</view>
+        <view wx:else class="memory-empty">这场相聚还没有写下回顾，轻点上方「✦ AI 回顾手记」一键生成，或去事件动态补一段吧。</view>
+
+        <view wx:if="{{aiRecap || selectedEvent.reflection}}" class="vinyl-postcard">
+          <view class="vinyl-top" role="button" bindtap="toggleMemoryVoice">
+            <view class="vinyl-disc {{voicePlaying ? 'is-spinning' : ''}}">
+              <view class="vinyl-core"></view>
+            </view>
+            <view class="vinyl-meta">
+              <text class="vinyl-kicker">VOICE POSTCARD · 有声回忆明信片</text>
+              <text class="vinyl-title">{{voiceLoading ? '正在合成温柔人声…' : voicePlaying ? '正在为你朗读这段拾光' : '轻点播放这段回忆语音'}}</text>
+              <view class="vinyl-wave {{voicePlaying ? 'is-active' : ''}}">
+                <view class="wave-bar b1"></view><view class="wave-bar b2"></view><view class="wave-bar b3"></view><view class="wave-bar b4"></view><view class="wave-bar b5"></view>
+                <text wx:if="{{voiceDuration}}" class="vinyl-duration">{{voiceDuration}}</text>
+              </view>
+            </view>
+            <view class="vinyl-play-btn {{voicePlaying ? 'is-playing' : ''}}">{{voiceLoading ? '…' : voicePlaying ? '❚❚' : '▶'}}</view>
+          </view>
+          <view class="vinyl-voices">
+            <text wx:for="{{voicePresets}}" wx:key="key" class="vinyl-voice-chip {{voiceKey === item.key ? 'active' : ''}}" data-key="{{item.key}}" bindtap="selectVoicePreset">{{item.label}}</text>
+          </view>
+          <text class="vinyl-footnote">MiniMax Speech 2.8 · 同场回忆全员永久复用</text>
+        </view>
       </view>
 
       <view class="memory-section">
