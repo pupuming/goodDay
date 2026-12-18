@@ -1,1 +1,7 @@
-{ "component": true }
+{
+  "component": true,
+  "usingComponents": {
+    "ai-assistant": "/components/ai-assistant/index",
+    "easter-egg-stage": "/components/easter-egg-stage/index"
+  }
+}

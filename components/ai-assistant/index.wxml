@@ -1,0 +1,114 @@
+<view class="ai-assist-root {{themeClass}}">
+  <!-- Floating Always-On Luminous AI Orb (above + FAB) -->
+  <view wx:if="{{!hidden && !drawerOpen}}" class="ai-orb {{recording ? 'is-recording' : ''}} {{thinking ? 'is-thinking' : ''}}"
+    aria-role="button" aria-label="打开 gooddays AI 语音助手，长按直接说话"
+    bindtap="openDrawer" bindlongpress="startQuickVoice" bindtouchend="onOrbTouchEnd" bindtouchcancel="cancelVoice">
+    <view class="ai-orb-halo"></view>
+    <view class="ai-orb-core">
+      <text class="ai-orb-star">✦</text>
+      <text class="ai-orb-label">AI</text>
+    </view>
+  </view>
+
+  <!-- Quick Voice HUD when long-pressing the floating orb -->
+  <view wx:if="{{quickVoiceHud}}" class="ai-quick-hud">
+    <view class="ai-hud-wave">
+      <view class="hud-bar b1"></view><view class="hud-bar b2"></view><view class="hud-bar b3"></view><view class="hud-bar b4"></view>
+    </view>
+    <text class="ai-hud-text">{{recording ? '松开发送给 gooddays AI…' : '正在聆听与思考…'}}</text>
+  </view>
+
+  <!-- Half-Screen AI Voice Companion Drawer -->
+  <view wx:if="{{drawerOpen}}" class="ai-drawer-backdrop" bindtap="closeDrawer">
+    <view class="ai-drawer-sheet" style="padding-bottom: {{keyboardHeight ? (keyboardHeight + 12) + 'px' : ''}}" catchtap="noop">
+      <view class="ai-drawer-handle"></view>
+      <view class="ai-drawer-head">
+        <view class="ai-drawer-title-wrap">
+          <view class="ai-mini-orb">✦</view>
+          <view>
+            <text class="ai-drawer-title">gooddays AI 搭子</text>
+            <text class="ai-drawer-sub">{{eventTitle ? eventTitle + ' · ' + memberCount + '人相聚' : 'MiniMax 语音问答 · 彩蛋 · 换肤'}}</text>
+          </view>
+        </view>
+        <text class="ai-drawer-close" aria-role="button" bindtap="closeDrawer">×</text>
+      </view>
+
+      <!-- Multiplayer Egg Target Selector -->
+      <scroll-view wx:if="{{peers.length > 1}}" class="ai-target-scroll" scroll-x show-scrollbar="{{false}}">
+        <view class="ai-target-row">
+          <text class="ai-target-label">彩蛋给：</text>
+          <text class="ai-target-chip {{!selectedTargetId ? 'is-active' : ''}}" data-id="" bindtap="selectTarget">全员 ({{peers.length}}人)</text>
+          <text wx:for="{{peers}}" wx:key="id" class="ai-target-chip {{selectedTargetId === item.id ? 'is-active' : ''}}" data-id="{{item.id}}" bindtap="selectTarget">{{item.name}}</text>
+        </view>
+      </scroll-view>
+
+      <!-- Chat Feed -->
+      <scroll-view class="ai-chat-scroll" scroll-y scroll-into-view="{{scrollAnchor}}" enhanced show-scrollbar="{{false}}">
+        <view class="ai-chat-list">
+          <view wx:for="{{messages}}" wx:key="id" id="{{item.id}}" class="ai-msg-row {{item.role === 'user' ? 'is-user' : 'is-ai'}}">
+            <view class="ai-msg-bubble">
+              <text class="ai-msg-text">{{item.text}}</text>
+              <view wx:if="{{item.voiceSrc}}" class="ai-msg-voice {{playingMsgId === item.id ? 'is-playing' : ''}}" data-id="{{item.id}}" bindtap="replayVoice">
+                <text>{{playingMsgId === item.id ? '❚❚ 播报中' : '▶ 重听语音'}}</text>
+              </view>
+              <view wx:if="{{item.artwork && item.artwork.imageUrl}}" class="ai-art-card">
+                <image class="ai-art-img" src="{{item.artwork.imageUrl}}" mode="aspectFill" data-src="{{item.artwork.imageUrl}}" bindtap="previewArt" />
+                <view class="ai-art-actions">
+                  <text class="ai-art-btn is-primary" data-id="{{item.id}}" bindtap="applyArtAsCover">设为相聚封面</text>
+                  <text class="ai-art-btn" data-id="{{item.id}}" bindtap="publishArtMoment">发到动态</text>
+                </view>
+              </view>
+              <view wx:if="{{item.quest}}" class="ai-quest-card">
+                <text class="ai-quest-kicker">🎲 今日群组接力盲盒</text>
+                <text class="ai-quest-title">{{item.quest.title}}</text>
+                <text class="ai-quest-detail">{{item.quest.detail}}</text>
+                <view class="ai-quest-foot">
+                  <text class="ai-quest-progress">已打卡 {{item.quest.completedCount}}/{{item.quest.targetCount}} 人</text>
+                  <text class="ai-quest-btn {{item.quest.mineCompleted ? 'is-done' : ''}}" data-id="{{item.id}}" bindtap="completeQuestFromDrawer">{{item.quest.mineCompleted ? '✓ 已打卡' : '打卡点亮'}}</text>
+                </view>
+              </view>
+            </view>
+          </view>
+          <view wx:if="{{thinking}}" id="ai-thinking-anchor" class="ai-msg-row is-ai">
+            <view class="ai-msg-bubble is-loading">
+              <view class="ai-dots"><view class="d1"></view><view class="d2"></view><view class="d3"></view></view>
+              <text class="ai-thinking-copy">{{thinkingLabel}}</text>
+            </view>
+          </view>
+          <view id="ai-bottom-anchor" class="ai-scroll-pad"></view>
+        </view>
+      </scroll-view>
+
+      <!-- Quick Easter Egg & AI Chips -->
+      <scroll-view class="ai-chips-scroll" scroll-x show-scrollbar="{{false}}">
+        <view class="ai-chips-row">
+          <text class="ai-quick-chip" data-text="放烟花" bindtap="tapQuickChip">🎆 放烟花</text>
+          <text class="ai-quick-chip" data-text="噗噗" bindtap="tapQuickChip">💨 满屏噗噗</text>
+          <text class="ai-quick-chip" data-text="下流星雨" bindtap="tapQuickChip">🌠 流星雨</text>
+          <text class="ai-quick-chip" data-text="全员贴贴抱抱" bindtap="tapQuickChip">🫂 全员贴贴</text>
+          <text class="ai-quick-chip" data-text="抽个今日群任务" bindtap="tapQuickChip">🎲 抽群任务</text>
+          <text class="ai-quick-chip" data-text="帮我画一张我们一起看烟花的水彩相聚封面" bindtap="tapQuickChip">🎨 画张封面</text>
+          <text class="ai-quick-chip" data-text="换成圣诞皮肤" bindtap="tapQuickChip">❄ 圣诞皮肤</text>
+          <text class="ai-quick-chip" data-text="换成迪士尼皮肤" bindtap="tapQuickChip">✧ 迪士尼</text>
+          <text class="ai-quick-chip" data-text="换成生日快乐皮肤" bindtap="tapQuickChip">♛ 生日皮肤</text>
+        </view>
+      </scroll-view>
+
+      <!-- Voice Hold-to-Talk & Keyboard Switcher -->
+      <view class="ai-input-bar">
+        <view class="ai-mode-btn" aria-role="button" bindtap="toggleInputMode">
+          <text>{{inputMode === 'voice' ? '⌨' : '🎙'}}</text>
+        </view>
+        <view wx:if="{{inputMode === 'voice'}}" class="ai-hold-btn {{recording ? 'is-recording' : ''}} {{cancelPending ? 'is-cancel' : ''}}"
+          catchtouchstart="onHoldStart" catchtouchmove="onHoldMove" catchtouchend="onHoldEnd" catchtouchcancel="cancelVoice">
+          <text>{{recording ? (cancelPending ? '松开取消发送' : '正在聆听 · 松开发送') : '按住 说话（支持放烟花 / 噗噗 / 问答）'}}</text>
+        </view>
+        <block wx:else>
+          <input class="ai-text-input" value="{{textDraft}}" maxlength="200" placeholder="说点什么，或输入“放烟花 / 噗噗”…" placeholder-class="input-placeholder"
+            adjust-position="{{false}}" bindkeyboardheightchange="onKeyboardChange" bindblur="onInputBlur" bindinput="onTextDraft" confirm-type="send" bindconfirm="sendTextMessage" />
+          <view class="ai-send-btn {{!textDraft || thinking ? 'is-disabled' : ''}}" aria-role="button" bindtap="sendTextMessage">发送</view>
+        </block>
+      </view>
+    </view>
+  </view>
+</view>

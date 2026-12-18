@@ -1,0 +1,87 @@
+.theme-particles-layer {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.tp-item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transition: transform 76ms linear, opacity 180ms linear;
+  will-change: transform, opacity;
+}
+
+/* Christmas: Soft snow bokeh orbs, crisp 6-point crystal snowflakes, champagne motes */
+.tp-snow-orb {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.95) 0%, rgba(234,219,200,.48) 56%, rgba(255,255,255,0) 80%);
+  filter: blur(1px);
+}
+.is-dark .tp-snow-orb {
+  background: radial-gradient(circle, rgba(255,248,242,.82) 0%, rgba(223,181,110,.28) 60%, rgba(255,255,255,0) 80%);
+}
+.tp-snow-flake {
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cg stroke='%23D6C1A8' stroke-width='1.5' stroke-linecap='round'%3E%3Cline x1='14' y1='2' x2='14' y2='26'/%3E%3Cline x1='3.6' y1='8' x2='24.4' y2='20'/%3E%3Cline x1='24.4' y1='8' x2='3.6' y2='20'/%3E%3Ccircle cx='14' cy='14' r='2.4' fill='%23FFFFFF' stroke='%23C89B54' stroke-width='1.1'/%3E%3C/g%3E%3C/svg%3E");
+}
+.is-dark .tp-snow-flake {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cg stroke='%23F4E9DC' stroke-width='1.4' stroke-linecap='round'%3E%3Cline x1='14' y1='2' x2='14' y2='26'/%3E%3Cline x1='3.6' y1='8' x2='24.4' y2='20'/%3E%3Cline x1='24.4' y1='8' x2='3.6' y2='20'/%3E%3Ccircle cx='14' cy='14' r='2.4' fill='%23DFB56E' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+}
+.tp-champagne-mote {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,244,218,.96) 0%, rgba(200,155,84,.58) 54%, rgba(200,155,84,0) 78%);
+}
+
+/* Disney: Golden pixie dust 4-point stars, iridescent soap bubbles, shooting comets */
+.tp-pixie-star {
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1 L14.4 9.6 L23 12 L14.4 14.4 L12 23 L9.6 14.4 L1 12 L9.6 9.6 Z' fill='%23F4B942'/%3E%3C/svg%3E");
+}
+.tp-pixie-star.tone-1 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1 L14.4 9.6 L23 12 L14.4 14.4 L12 23 L9.6 14.4 L1 12 L9.6 9.6 Z' fill='%238F82FF'/%3E%3C/svg%3E");
+}
+.tp-pixie-star.tone-2 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1 L14.4 9.6 L23 12 L14.4 14.4 L12 23 L9.6 14.4 L1 12 L9.6 9.6 Z' fill='%23E84393'/%3E%3C/svg%3E");
+}
+.tp-magic-bubble {
+  border-radius: 50%;
+  border: 1.5rpx solid rgba(143,130,255,.46);
+  background: radial-gradient(circle at 30% 28%, rgba(255,255,255,.92) 0%, rgba(232,67,147,.10) 48%, rgba(108,92,231,.16) 82%, rgba(244,185,66,.22) 100%);
+  box-shadow: inset 3rpx 3rpx 8rpx rgba(255,255,255,.85);
+}
+.tp-shooting-star {
+  border-radius: 999rpx;
+  background: linear-gradient(90deg, rgba(244,185,66,0) 0%, rgba(244,185,66,.45) 55%, rgba(255,255,255,.98) 100%);
+  box-shadow: 0 0 10rpx rgba(244,185,66,.45);
+}
+
+/* Birthday: 3D tumbling foil confetti strips (Zero Green) & translucent edge balloons */
+.tp-confetti {
+  border-radius: 4rpx;
+}
+.tp-confetti.tone-0 { background: linear-gradient(135deg, #F68BAA, #E03E6B); }
+.tp-confetti.tone-1 { background: linear-gradient(135deg, #FFE1A8, #F4B942); }
+.tp-confetti.tone-2 { background: linear-gradient(135deg, #FFD4BA, #F78C4A); }
+.tp-confetti.tone-3 { background: linear-gradient(135deg, #D5CAFF, #9B7BFF); }
+
+.tp-balloon {
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
+.tp-balloon.tone-0 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 52'%3E%3Cdefs%3E%3CradialGradient id='b0' cx='32%25' cy='28%25' r='74%25'%3E%3Cstop offset='0%25' stop-color='%23FFC2D4'/%3E%3Cstop offset='65%25' stop-color='%23E03E6B' stop-opacity='.78'/%3E%3Cstop offset='100%25' stop-color='%23B82552' stop-opacity='.82'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cellipse cx='20' cy='18' rx='14' ry='16' fill='url(%23b0)'/%3E%3Cellipse cx='14' cy='12' rx='3.2' ry='5.2' transform='rotate(-22 14 12)' fill='%23FFFFFF' fill-opacity='.56'/%3E%3Cpath d='M20 34 C18 40, 22 44, 19 50' fill='none' stroke='%23E03E6B' stroke-opacity='.45' stroke-width='1.1'/%3E%3C/svg%3E");
+}
+.tp-balloon.tone-1 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 52'%3E%3Cdefs%3E%3CradialGradient id='b1' cx='32%25' cy='28%25' r='74%25'%3E%3Cstop offset='0%25' stop-color='%23FFE8C2'/%3E%3Cstop offset='65%25' stop-color='%23F78C4A' stop-opacity='.76'/%3E%3Cstop offset='100%25' stop-color='%23D6682B' stop-opacity='.80'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cellipse cx='20' cy='18' rx='14' ry='16' fill='url(%23b1)'/%3E%3Cellipse cx='14' cy='12' rx='3.2' ry='5.2' transform='rotate(-22 14 12)' fill='%23FFFFFF' fill-opacity='.56'/%3E%3Cpath d='M20 34 C18 40, 22 44, 19 50' fill='none' stroke='%23F78C4A' stroke-opacity='.45' stroke-width='1.1'/%3E%3C/svg%3E");
+}
+.tp-balloon.tone-2, .tp-balloon.tone-3 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 52'%3E%3Cdefs%3E%3CradialGradient id='b2' cx='32%25' cy='28%25' r='74%25'%3E%3Cstop offset='0%25' stop-color='%23E1DBFF'/%3E%3Cstop offset='65%25' stop-color='%239B7BFF' stop-opacity='.76'/%3E%3Cstop offset='100%25' stop-color='%236C5CE7' stop-opacity='.80'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cellipse cx='20' cy='18' rx='14' ry='16' fill='url(%23b2)'/%3E%3Cellipse cx='14' cy='12' rx='3.2' ry='5.2' transform='rotate(-22 14 12)' fill='%23FFFFFF' fill-opacity='.56'/%3E%3Cpath d='M20 34 C18 40, 22 44, 19 50' fill='none' stroke='%239B7BFF' stroke-opacity='.45' stroke-width='1.1'/%3E%3C/svg%3E");
+}

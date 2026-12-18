@@ -1,0 +1,15 @@
+{
+  "version": "1.0.38",
+  "appId": "wx3010a5fbe5e2a213",
+  "uploadedAt": "2026-12-19T02:26:54+08:00",
+  "packageBytes": 1346036,
+  "description": "V5 多人旗舰版：全站4套节日换肤与粒子、常驻MiniMax语音AI搭子、4大跨端彩蛋、群像生图与每日群接力盲盒",
+  "experienceVersion": true,
+  "cloudFunctions": [
+    {
+      "name": "shiguangAI",
+      "environment": "nonline-d5gidzvdec12faa19",
+      "deployed": true
+    }
+  ]
+}

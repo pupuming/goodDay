@@ -12,7 +12,13 @@
       <text class="home-today-mood-value">{{todayMoodDisplay}}</text>
       <text class="home-today-mood-arrow" aria-hidden="true">⌄</text>
     </view>
+    <view class="home-skin-pill" aria-role="button" aria-label="切换主题皮肤" bindtap="openSkinSheet">
+      <text class="home-skin-badge">{{skinMeta.badge}}</text>
+      <text>{{skinMeta.shortName}}</text>
+    </view>
   </view>
+  <theme-particles id="theme-particles" skin="{{skin}}" dark="{{isDark}}"
+    paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || skinSheetOpen || moodNoteOpen || bottleCardOpen || bottleAlbumOpen}}" />
 
   <view wx:if="{{inboxNote || inboxChemistryReady}}" class="ai-whisper-strip">
     <view wx:if="{{inboxNote}}" class="ai-whisper-pill" aria-role="button" bindtap="openInboxNoteBanner">
@@ -30,8 +36,9 @@
   <view class="group-card-viewport {{deckTotal > 1 ? 'has-stack' : ''}}">
     <view wx:if="{{deckTotal > 2}}" class="deck-card-back deck-card-back-2" style="{{backCard2Style}}" aria-hidden="true"></view>
     <view wx:if="{{deckTotal > 1}}" class="deck-card-back deck-card-back-1" style="{{backCard1Style}}" aria-hidden="true"></view>
-    <view class="meet-countdown editorial-card group-card-{{eventPhase}} {{groupMotion}} {{cardDragging ? 'is-dragging' : ''}}" style="{{cardDragStyle}}" bindtap="openEvent"
+    <view class="meet-countdown editorial-card group-card-{{eventPhase}} skin-card-{{skin}} {{groupMotion}} {{cardDragging ? 'is-dragging' : ''}}" style="{{cardDragStyle}}" bindtap="openEvent"
       bindtouchstart="onCardTouchStart" bindtouchmove="onCardTouchMove" bindtouchend="onCardTouchEnd" bindtouchcancel="onCardTouchCancel">
+      <view wx:if="{{skin !== 'default'}}" class="skin-card-ornament skin-ornament-{{skin}}" aria-hidden="true"></view>
       <!-- 1. Top Row: Phase + Countdown/Title (Left) & Crystal Wishing Bottle (Right) -->
       <view class="card-top-row">
         <view class="card-top-meta">
@@ -54,8 +61,8 @@
           <text class="card-date-line">{{eventDate}}</text>
         </view>
         <view class="card-top-jar">
-          <wishing-jar id="wishing-jar" percent="{{displayAnticipation}}" colors="{{jarColors}}" dark="{{!!themeClass}}"
-            paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen}}"
+          <wishing-jar id="wishing-jar" percent="{{displayAnticipation}}" colors="{{jarColors}}" skin="{{skin}}" dark="{{isDark}}"
+            paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || skinSheetOpen}}"
             bind:jartap="onJarTap" bind:jarinteract="startAnticipationMotion" />
         </view>
       </view>
@@ -74,6 +81,7 @@
                   <text wx:else class="member-status-pill is-self" catchtap="openStatusEditor">{{memberAvatars[0].status || '设置状态'}}</text>
                 </view>
                 <view class="story-ring size-duo">
+                  <view wx:if="{{skin === 'birthday'}}" class="birthday-crown" aria-hidden="true"></view>
                   <view wx:if="{{pattedMemberId === memberAvatars[0].id}}" class="pat-aura"></view>
                   <view class="story-avatar"><image wx:if="{{profileAvatars['u' + memberAvatars[0].id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + memberAvatars[0].id]}}" mode="aspectFill" /><text wx:else>{{memberAvatars[0].initial}}</text></view>
                   <text wx:if="{{memberAvatars[0].moodEmoji}}" class="avatar-mood-badge">{{memberAvatars[0].moodEmoji}}</text>
@@ -94,6 +102,7 @@
                   <text wx:elif="{{memberAvatars[1].dailyMood}}" class="member-status-pill">{{memberAvatars[1].moodEmoji}} {{memberAvatars[1].dailyMood}}</text>
                 </view>
                 <view class="story-ring size-duo">
+                  <view wx:if="{{skin === 'birthday'}}" class="birthday-crown" aria-hidden="true"></view>
                   <view wx:if="{{pattedMemberId === memberAvatars[1].id}}" class="pat-aura"></view>
                   <view class="story-avatar companion-avatar"><image wx:if="{{profileAvatars['u' + memberAvatars[1].id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + memberAvatars[1].id]}}" mode="aspectFill" /><text wx:else>{{memberAvatars[1].initial}}</text></view>
                   <text wx:if="{{memberAvatars[1].moodEmoji}}" class="avatar-mood-badge">{{memberAvatars[1].moodEmoji}}</text>
@@ -122,6 +131,7 @@
                       <text wx:elif="{{item.dailyMood}}" class="member-status-pill">{{item.moodEmoji}} {{item.dailyMood}}</text>
                     </view>
                     <view class="story-ring size-md">
+                      <view wx:if="{{skin === 'birthday'}}" class="birthday-crown is-sm" aria-hidden="true"></view>
                       <view wx:if="{{pattedMemberId === item.id}}" class="pat-aura"></view>
                       <view class="story-avatar {{item.isSelf ? '' : 'companion-avatar'}}"><image wx:if="{{profileAvatars['u' + item.id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.id]}}" mode="aspectFill" /><text wx:else>{{item.initial}}</text></view>
                       <text wx:if="{{item.moodEmoji}}" class="avatar-mood-badge">{{item.moodEmoji}}</text>
@@ -150,6 +160,7 @@
                   <text wx:elif="{{item.dailyMood}}" class="member-status-pill">{{item.moodEmoji}} {{item.dailyMood}}</text>
                 </view>
                 <view class="story-ring {{companionLayout === 'four' ? 'size-sm' : companionLayout === 'three' ? 'size-md' : 'size-duo'}}">
+                  <view wx:if="{{skin === 'birthday'}}" class="birthday-crown is-sm" aria-hidden="true"></view>
                   <view wx:if="{{pattedMemberId === item.id}}" class="pat-aura"></view>
                   <view class="story-avatar {{item.isSelf ? '' : 'companion-avatar'}}"><image wx:if="{{profileAvatars['u' + item.id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.id]}}" mode="aspectFill" /><text wx:else>{{item.initial}}</text></view>
                   <text wx:if="{{item.moodEmoji}}" class="avatar-mood-badge">{{item.moodEmoji}}</text>
@@ -159,10 +170,17 @@
             </view>
           </block>
         </view>
-        <view wx:if="{{bottleAlbum.length}}" class="bottle-album-trigger" aria-role="button" catchtap="openBottleAlbum">
-          <text class="ai-spark">✦</text>
-          <text>纪念册 · {{bottleAlbum.length}}</text>
-          <text class="bottle-album-arrow">›</text>
+        <view wx:if="{{bottleAlbum.length || groupQuest}}" class="home-ritual-row">
+          <view wx:if="{{bottleAlbum.length}}" class="bottle-album-trigger" aria-role="button" catchtap="openBottleAlbum">
+            <text class="ai-spark">✦</text>
+            <text>纪念册 · {{bottleAlbum.length}}</text>
+            <text class="bottle-album-arrow">›</text>
+          </view>
+          <view wx:if="{{groupQuest}}" class="group-quest-pill {{groupQuest.mineCompleted ? 'is-done' : ''}}" aria-role="button" catchtap="completeHomeGroupQuest">
+            <text class="group-quest-dot">🎲</text>
+            <text class="group-quest-copy">{{groupQuest.title}}</text>
+            <text class="group-quest-stat">{{groupQuest.completedCount}}/{{groupQuest.targetCount}}</text>
+          </view>
         </view>
       </view>
 
@@ -212,6 +230,30 @@
 </view>
 
 <heart-rain id="heart-rain" class="heart-shower-layer" bind:done="onHeartRainDone" />
+<easter-egg-stage id="home-egg-stage" />
+
+<view wx:if="{{skinSheetOpen}}" class="status-editor-backdrop {{themeClass}}" catchtap="closeSkinSheet">
+  <view class="status-editor-sheet skin-picker-sheet {{themeClass}}" catchtap="noop">
+    <view class="status-editor-head">
+      <view>
+        <text class="status-editor-title">主题皮肤</text>
+        <text class="status-editor-copy">切换全站配色、首页限定装扮与专属氛围粒子</text>
+      </view>
+      <text class="status-editor-close" aria-role="button" bindtap="closeSkinSheet">×</text>
+    </view>
+    <view class="home-skin-grid">
+      <view wx:for="{{skins}}" wx:key="id" class="home-skin-card {{skin === item.id ? 'is-active' : ''}}" data-skin="{{item.id}}" aria-role="button" bindtap="chooseSkin">
+        <view class="home-skin-swatch" style="background: {{item.previewBg}};">
+          <view class="home-skin-dot" style="background: {{item.previewAccent}};"></view>
+          <view class="home-skin-dot is-sub" style="background: {{item.previewAccent2}};"></view>
+          <text class="home-skin-mark" style="color: {{item.previewAccent}};">{{item.badge}}</text>
+        </view>
+        <text class="home-skin-name">{{item.name}}</text>
+        <text class="home-skin-desc">{{item.desc}}</text>
+      </view>
+    </view>
+  </view>
+</view>
 
 <view wx:if="{{statusEditorOpen}}" class="status-editor-backdrop {{themeClass}}" style="padding-bottom: {{statusKeyboardHeight}}px" catchtap="closeStatusEditor">
   <view class="status-editor-sheet {{themeClass}} {{statusEditMode ? 'is-editing' : 'is-preset-list'}}" catchtap="noop">

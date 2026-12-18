@@ -5,7 +5,9 @@
     "wishing-jar": "/components/wishing-jar/index",
     "elastic-string": "/components/elastic-string/index",
     "heart-rain": "/components/heart-rain/index",
-    "brand-loading": "/components/brand-loading/index"
+    "brand-loading": "/components/brand-loading/index",
+    "theme-particles": "/components/theme-particles/index",
+    "easter-egg-stage": "/components/easter-egg-stage/index"
   },
   "enablePullDownRefresh": true
 }

@@ -1,4 +1,5 @@
 const store = require('../../utils/store')
+const themeManager = require('../../utils/theme-manager')
 const system = require('../../utils/system')
 const date = require('../../utils/date')
 const navigation = require('../../utils/navigation')
@@ -17,8 +18,7 @@ Page({
     try { await this.onShow() } finally { wx.stopPullDownRefresh() }
   },
   async onShow() {
-    const dark = store.getSettings().theme === 'dark'
-    this.setData({ themeClass: dark ? 'dark-theme' : '' })
+    themeManager.applyPageTheme(this)
     const synced = await store.refresh()
     const stack = getCurrentPages()
     if (stack[stack.length - 1] !== this) return

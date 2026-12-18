@@ -1,5 +1,6 @@
 const invitation = require('../../utils/invitation')
 const store = require('../../utils/store')
+const themeManager = require('../../utils/theme-manager')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
 const memoryMap = require('../../utils/memory-map')
@@ -79,10 +80,9 @@ Page({
     try { await this.onShow() } finally { wx.stopPullDownRefresh() }
   },
   async onShow() {
-    const themeClass = store.getSettings().theme === 'dark' ? 'dark-theme' : ''
+    const { themeClass } = themeManager.applyPageTheme(this)
     const tabBar = this.getTabBar()
     tabBar?.setSelected(2)
-    tabBar?.setTheme(themeClass)
     const synced = await store.refresh()
     const stack = getCurrentPages()
     if (stack[stack.length - 1] !== this) return

@@ -1,8 +1,9 @@
 const store = require('../utils/store')
+const themeManager = require('../utils/theme-manager')
 
 Component({
-  data: { selected: 0, themeClass: '', addMenuOpen: false, covered: false, list: ['/pages/home/index', '/pages/dynamic/index', '/pages/memories/index'] },
-  lifetimes: { attached() { this.setTheme(getApp().globalData.theme === 'dark' ? 'dark-theme' : '') } },
+  data: { selected: 0, themeClass: '', skin: 'default', addMenuOpen: false, covered: false, list: ['/pages/home/index', '/pages/dynamic/index', '/pages/memories/index'] },
+  lifetimes: { attached() { this.setTheme(themeManager.getThemeClass(), themeManager.getSkin()) } },
   methods: {
     switchTab(event) {
       const index = Number(event.currentTarget.dataset.index)
@@ -51,6 +52,54 @@ Component({
     },
     setCovered(covered) { this.setData({ covered, addMenuOpen: false }) },
     setSelected(index) { this.setData({ selected: index, addMenuOpen: false }) },
-    setTheme(themeClass) { this.setData({ themeClass: themeClass || '' }) }
+    setTheme(themeClass, skin) {
+      this.setData({
+        themeClass: themeClass || '',
+        ...(skin ? { skin } : {})
+      })
+    },
+    playEasterEgg(egg) {
+      const stage = this.selectComponent?.('#tab-egg-stage')
+      if (!stage) return false
+      const payload = { ...egg }
+      if (payload.eggType === 'hug' && (!payload.members || !payload.members.length)) {
+        const page = getCurrentPages().slice(-1)[0]
+        const avatars = page?.data?.memberAvatars || []
+        const map = page?.data?.profileAvatars || {}
+        payload.members = avatars.map(m => ({
+          id: m.id,
+          name: m.name,
+          initial: m.initial,
+          avatarUrl: map['u' + m.id] || ''
+        }))
+      }
+      stage.play(payload)
+      return true
+    },
+    onAssistantSkinChange(event) {
+      const skin = event.detail?.skin
+      if (!skin) return
+      const res = themeManager.setSkin(skin)
+      const page = getCurrentPages().slice(-1)[0]
+      if (page) {
+        if (typeof page.applyTheme === 'function') page.applyTheme()
+        else themeManager.applyPageTheme(page)
+      }
+      this.setTheme(res.themeClass, res.skin)
+      wx.showToast({ title: `已切换「${themeManager.getSkinMeta(res.skin).name}」`, icon: 'none' })
+    },
+    onAssistantPlayEgg(event) {
+      this.playEasterEgg(event.detail || {})
+    },
+    onAssistantDataRefresh() {
+      const page = getCurrentPages().slice(-1)[0]
+      if (page?.load) page.load()
+    },
+    onAssistantQuestUpdate(event) {
+      const page = getCurrentPages().slice(-1)[0]
+      if (page && typeof page.onGroupQuestUpdated === 'function') {
+        page.onGroupQuestUpdated(event.detail)
+      }
+    }
   }
 })

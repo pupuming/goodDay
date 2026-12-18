@@ -1,4 +1,5 @@
 const store = require('../../utils/store')
+const themeManager = require('../../utils/theme-manager')
 const system = require('../../utils/system')
 const date = require('../../utils/date')
 const flow = require('../../utils/flow')
@@ -70,15 +71,9 @@ Page({
       return
     }
 
-    const dark = store.getSettings().theme === 'dark'
-    this.setData({ themeClass: dark ? 'dark-theme' : '' })
-    wx.setNavigationBarColor({
-      frontColor: dark ? '#ffffff' : '#000000',
-      backgroundColor: dark ? '#111111' : '#FAFAFA'
-    })
+    themeManager.applyPageTheme(this)
     this.load()
     this.getTabBar()?.setSelected(1)
-    this.getTabBar()?.setTheme(this.data.themeClass)
     this.syncTabBarCover()
     const app = getApp()
     const action = app.globalData.pendingAddAction
@@ -478,7 +473,7 @@ Page({
     const id = event.currentTarget.dataset.id
     const comment = this.findSheetComment(id)
     if (!comment?.mine || comment.deletedAt || this.data.commentBusy) return
-    const confirmColor = this.data.themeClass ? '#FF6672' : '#ED4956'
+    const confirmColor = themeManager.isDarkMode() ? '#FF6672' : '#ED4956'
     wx.showModal({
       title: '删除这条评论？',
       confirmText: '删除',

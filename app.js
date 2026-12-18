@@ -25,7 +25,9 @@ App({
     }
     store.ensureSeedData()
     store.useCloud()
-    this.globalData.theme = store.getSettings().theme
+    const settings = store.getSettings()
+    this.globalData.theme = settings.theme
+    this.globalData.skin = settings.skin || 'default'
   },
   loginToCloud() {
     if (this.globalData.signedOut) return Promise.reject(new Error('当前设备已退出登录'))
@@ -43,6 +45,7 @@ App({
   globalData: {
     currentUserId: '',
     theme: 'light',
+    skin: 'default',
     pendingAddAction: null
   }
 })

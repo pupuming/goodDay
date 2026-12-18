@@ -343,6 +343,98 @@ test('minimax.callImage decodes image_base64 and shiguangAI bottleArt caches art
   assert.match(album.data.album[0].imageUrl, /^https:\/\/cdn\.example\.com\//)
 })
 
+test('minimax.callAsr builds multipart payload and shiguangAI handles multiplayer eggs, remarks, meteor wishes & group quests', async () => {
+  let capturedHeaders = null
+  let capturedBuf = null
+  const asrRes = await minimax.callAsr({
+    audioBuffer: Buffer.from('0123456789abcdef-fake-mp3'),
+    filename: 'clip.mp3',
+    apiKey: 'sk-test',
+    transport: async (url, headers, body) => {
+      assert.equal(url, 'https://api.minimax.cn/v1/speech_to_text')
+      capturedHeaders = headers
+      capturedBuf = body
+      return { statusCode: 200, data: { text: '给大家放烟花', duration: 2.1 } }
+    }
+  })
+  assert.equal(asrRes.text, '给大家放烟花')
+  assert.match(capturedHeaders['Content-Type'], /^multipart\/form-data; boundary=/)
+  assert.ok(Buffer.isBuffer(capturedBuf) && capturedBuf.toString('utf8').includes('asr-1.0'))
+
+  // 3-person event: Alice, Bob (remarked as '噜妹'), Charlie (remarked as '阿杰')
+  const env = createMockEnv()
+  const aliceUid = uidOf('openid-alice')
+  const bobUid = uidOf('openid-bob')
+  const charlieUid = uidOf('openid-charlie')
+  env.seed('users', aliceUid, { displayName: '小美' })
+  env.seed('users', bobUid, { displayName: '原昵称Bob' })
+  env.seed('users', charlieUid, { displayName: '原昵称Charlie' })
+  env.seed('companion_links', 'link-1', { ownerId: aliceUid, peerId: bobUid, nickname: '噜妹' })
+  env.seed('companion_links', 'link-2', { ownerId: aliceUid, peerId: charlieUid, nickname: '阿杰' })
+  env.seed('events', 'evt-multi', { title: '迪士尼三天游', memberIds: [aliceUid, bobUid, charlieUid], startAt: Date.now() + 86400000 })
+
+  const handler = createHandler({
+    cloud: env.cloud,
+    db: env.db,
+    minimax: {
+      extractJson: minimax.extractJson,
+      async callAsr() { return { text: '放烟花', durationSec: 1.5 } },
+      async callText({ user }) {
+        if (/群组盲盒/.test(user)) {
+          return { text: '{"title":"拍下此刻天空","detail":"每人拍一张天空发动态","rewardText":"全员打卡成功！"}' }
+        }
+        return { text: '{"reply":"已给全员放烟花啦！","intent":"egg","eggType":"fireworks","targetNames":[]}' }
+      },
+      async callSpeech() { return { buffer: Buffer.from('mp3'), voiceKey: 'warm_female', voiceLabel: '温柔女声', audioLengthMs: 2500, audioSize: 3 } },
+      async callImage() { return { buffer: Buffer.from('jpg'), model: 'image-01', mimeType: 'image/jpeg', imageSize: 3 } }
+    }
+  })
+
+  // Alice triggers voice fireworks -> delivered to BOTH Bob AND Charlie independently!
+  const turn = await handler({
+    action: 'assistantTurn',
+    params: { eventId: 'evt-multi', audioBase64: Buffer.from('0123456789abcdef-mp3').toString('base64') }
+  })
+  assert.equal(turn.ok, true)
+  assert.equal(turn.data.easterEgg.eggType, 'fireworks')
+  assert.equal(turn.data.easterEgg.deliveredCount, 2)
+  assert.deepEqual(turn.data.easterEgg.targetNames.sort(), ['噜妹', '阿杰'].sort())
+
+  // Bob consumes his egg -> Charlie STILL gets his own egg unconsumed!
+  env.setOpenId('openid-bob')
+  const bobEgg = await handler({ action: 'consumeEasterEggs', params: { eventId: 'evt-multi' } })
+  assert.equal(bobEgg.ok, true)
+  assert.equal(bobEgg.data.egg.eggType, 'fireworks')
+  const bobEgg2 = await handler({ action: 'consumeEasterEggs', params: { eventId: 'evt-multi' } })
+  assert.equal(bobEgg2.data.egg, null)
+
+  env.setOpenId('openid-charlie')
+  const charlieEgg = await handler({ action: 'consumeEasterEggs', params: { eventId: 'evt-multi' } })
+  assert.equal(charlieEgg.ok, true)
+  assert.equal(charlieEgg.data.egg.eggType, 'fireworks')
+
+  // Alice specifically targets '噜妹' with pupu -> ONLY Bob receives it!
+  env.setOpenId('openid-alice')
+  const pupuTurn = await handler({ action: 'assistantTurn', params: { eventId: 'evt-multi', text: '偷偷给噜妹放个噗噗', enableVoice: false } })
+  assert.equal(pupuTurn.ok, true)
+  assert.equal(pupuTurn.data.easterEgg.eggType, 'pupu')
+  assert.equal(pupuTurn.data.easterEgg.deliveredCount, 1)
+  assert.deepEqual(pupuTurn.data.easterEgg.targetNames, ['噜妹'])
+
+  // Meteor wish & Daily group quest shared check-ins
+  const wish = await handler({ action: 'submitMeteorWish', params: { eventId: 'evt-multi', text: '希望迪士尼当天晴天！' } })
+  assert.equal(wish.ok, true)
+  assert.equal(wish.data.wishes.length, 1)
+
+  const q1 = await handler({ action: 'drawGroupQuest', params: { eventId: 'evt-multi' } })
+  assert.equal(q1.ok, true)
+  assert.equal(q1.data.quest.title, '拍下此刻天空')
+  const c1 = await handler({ action: 'completeGroupQuest', params: { eventId: 'evt-multi' } })
+  assert.equal(c1.ok, true)
+  assert.equal(c1.data.quest.completedCount, 1)
+  assert.equal(c1.data.quest.mineCompleted, true)
+})
+
 test('new AI styles follow 色彩规范.md (no green hex values introduced)', () => {
   const files = ['pages/home/index.wxss', 'pages/event/index.wxss', 'pages/memories/index.wxss']
   for (const rel of files) {

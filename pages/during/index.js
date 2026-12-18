@@ -1,4 +1,5 @@
 const store = require('../../utils/store')
+const themeManager = require('../../utils/theme-manager')
 const date = require('../../utils/date')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
@@ -23,7 +24,7 @@ Page({
     }
 
     this.eventId = this.eventId || store.getActiveEventId() || store.getMemberEvents()[0]?.id
-    this.setData({ themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' })
+    themeManager.applyPageTheme(this)
     this.load()
   },
   load() {

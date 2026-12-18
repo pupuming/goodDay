@@ -13,6 +13,24 @@
   <view class="settings-group">
     <view class="settings-row" bindtap="refreshAccount"><view><text class="settings-title {{accountFailed ? 'account-error' : ''}}">微信账号 · {{accountStatus}}</text><text wx:if="{{accountNumber}}" class="settings-detail">账号编号 {{accountNumber}}</text></view><text wx:if="{{accountFailed}}" class="settings-arrow">重试 ›</text></view>
     <view class="settings-row"><view><text class="settings-title">深色模式</text><text class="settings-detail">为夜晚换一套柔和底色</text></view><switch checked="{{darkMode}}" color="{{darkMode ? '#E34A75' : '#D83B68'}}" bindchange="toggleDarkMode"/></view>
+    <view class="settings-skin-block">
+      <view class="settings-skin-head">
+        <text class="settings-title">主题皮肤</text>
+        <text class="settings-skin-current">{{skinMeta.name}}</text>
+      </view>
+      <text class="settings-detail">切换全站配色、首页定制装扮与专属氛围粒子</text>
+      <view class="skin-grid">
+        <view wx:for="{{skins}}" wx:key="id" class="skin-card {{skin === item.id ? 'is-active' : ''}}" data-skin="{{item.id}}" aria-role="button" bindtap="selectSkin">
+          <view class="skin-swatch" style="background: {{item.previewBg}};">
+            <view class="skin-swatch-dot" style="background: {{item.previewAccent}};"></view>
+            <view class="skin-swatch-dot is-sub" style="background: {{item.previewAccent2}};"></view>
+            <text class="skin-swatch-badge" style="color: {{item.previewAccent}};">{{item.badge}}</text>
+          </view>
+          <text class="skin-card-name">{{item.name}}</text>
+          <text class="skin-card-tag">{{item.tag}}</text>
+        </view>
+      </view>
+    </view>
     <view class="settings-row" bindtap="openBookmarks"><view><text class="settings-title">我的收藏</text><text class="settings-detail">{{bookmarkCount ? '已收藏 ' + bookmarkCount + ' 条动态' : '查看收藏的动态记录'}}</text></view><text class="settings-arrow">›</text></view>
     <view class="settings-row" bindtap="openCompanions"><view><text class="settings-title">我的搭子</text><text class="settings-detail">查看一起记录的人</text></view><text class="settings-arrow">›</text></view>
     <view class="settings-row" bindtap="showAbout"><view><text class="settings-title">关于 gooddays</text><text class="settings-detail">数据与隐私说明</text></view><text class="settings-arrow">›</text></view>

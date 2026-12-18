@@ -154,6 +154,75 @@ function bottleArtPrompt({ eventTitle, placeName, text, title, day, bottleNo }) 
   ].join(' ')
 }
 
+function assistantTurnPrompt({
+  userText,
+  selfName,
+  members = [],
+  eventTitle = '',
+  placeName = '',
+  daysLeft = null,
+  phase = 'before',
+  prepSummary = '',
+  recentMoments = '',
+  currentSkin = 'default',
+  history = []
+}) {
+  const memberLines = members.map(m => {
+    const bits = [m.name + (m.isSelf ? '(我)' : '')]
+    if (m.dailyMood && m.dailyMoodShared) bits.push(`今日心情:${m.dailyMood}`)
+    if (m.status) bits.push(`状态:${m.status}`)
+    return bits.join(' ')
+  }).join('；')
+  const historyLines = (history || []).slice(-4).map(h => `${h.role === 'user' ? '用户' : '助手'}：${h.text}`).join('\n')
+
+  return {
+    system: [
+      '你是「gooddays」小程序里的常驻语音 AI 搭子，温柔、机智、有网感又克制有品位，擅长陪伴 1~8 人的好友/情侣相聚。',
+      '你可以回答用户的任何问题、根据真实群组数据播报大家的心情/进度/回忆，并识别彩蛋、换肤、画封面、抽今日群任务等指令。',
+      '回复简短自然、适合 5~12 秒语音朗读（控制在 25~80 字，不要 Markdown 符号或长列表）。',
+      '严格返回 JSON（不要 Markdown 代码块）：',
+      '{"reply":"自然口语回复","intent":"chat|egg|setSkin|drawArt|groupQuest","eggType":"fireworks|pupu|meteor|hug|","targetNames":["若用户明确点名某成员则填其名字，未点名留空数组表示发给全员"],"skin":"default|christmas|disney|birthday|","artBrief":"若intent为drawArt，简述画面主题与风格"}'
+    ].join('\n'),
+    user: [
+      `当前用户：${selfName || '朋友'}`,
+      eventTitle ? `当前相聚：「${eventTitle}」（${phase === 'before' ? (Number.isFinite(daysLeft) ? `还有${daysLeft}天见面` : '准备中') : phase === 'during' ? '见面进行中' : '已珍藏'}）` : '当前暂无相聚',
+      placeName ? `相聚地点：${placeName}` : '',
+      memberLines ? `同行成员（共${members.length}人）：${memberLines}` : '',
+      prepSummary ? `准备清单进度：${prepSummary}` : '',
+      recentMoments ? `最近动态摘要：\n${recentMoments}` : '',
+      `当前皮肤：${currentSkin}`,
+      historyLines ? `最近对话：\n${historyLines}` : '',
+      `用户刚说：「${userText}」`
+    ].filter(Boolean).join('\n')
+  }
+}
+
+function assistantArtPrompt({ userRequest, eventTitle, placeName, memberCount = 2 }) {
+  const peopleNote = memberCount > 2 ? `a warm joyful group of ${Math.min(8, memberCount)} close friends` : 'two close companions'
+  return [
+    'High-taste editorial film-grade watercolor and luminous gouache illustration,',
+    `user scene request: "${userRequest}",`,
+    eventTitle ? `memory theme "${eventTitle}",` : '',
+    placeName ? `setting inspired by ${placeName},` : '',
+    `atmosphere evoking ${peopleNote} sharing an unforgettable moment,`,
+    'refined Makoto Shinkai and Kinfolk aesthetic, warm champagne cream, rose blush, periwinkle twilight and golden light, NO green neon,',
+    'no text, no letters, no watermarks, clean full-bleed artwork.'
+  ].filter(Boolean).join(' ')
+}
+
+function groupQuestPrompt({ eventTitle, placeName, phase, memberCount = 2, moodsSummary = '' }) {
+  return {
+    system: BASE_STYLE_SYSTEM,
+    user: [
+      `相聚：「${eventTitle || '我们的相聚'}」（共 ${memberCount} 人，阶段：${phase === 'before' ? '事前期待' : phase === 'during' ? '见面中' : '事后回味'}）`,
+      placeName ? `地点：${placeName}` : '',
+      moodsSummary ? `大家今日心情：${moodsSummary}` : '',
+      '请为这群朋友生成一个轻松好玩、1分钟就能接力完成的「今日群组盲盒任务」，严格返回 JSON（不要 Markdown 代码块）：',
+      '{"title":"6-12字任务标题，如：拍下此刻窗外的天空","detail":"18-38字轻松有趣的接力规则，适合多人一起打卡","rewardText":"一句打卡满员后的可爱庆祝短语，10-18字"}'
+    ].filter(Boolean).join('\n')
+  }
+}
+
 module.exports = {
   RECAP_TONES,
   moodNotePrompt,
@@ -163,5 +232,8 @@ module.exports = {
   bottleArtPrompt,
   prepSuggestPrompt,
   eventRecapPrompt,
-  captionIdeasPrompt
+  captionIdeasPrompt,
+  assistantTurnPrompt,
+  assistantArtPrompt,
+  groupQuestPrompt
 }

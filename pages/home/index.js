@@ -9,6 +9,7 @@ const { DEFAULT_CROP, systemCover, coverStyle, coverRevision } = require('../../
 const privacy = require('../../utils/privacy')
 const { renderEmoji, firstGrapheme } = require('../../utils/emoji')
 const ai = require('../../utils/ai')
+const themeManager = require('../../utils/theme-manager')
 
 const SHOWER_COLORS = ['#D83B68', '#E5648A', '#F29CB7', '#F4B896', '#8E97FA']
 function buildHeartShower(members, count = 24) {
@@ -91,7 +92,7 @@ Page({
     cardDragging: false, cardDragStyle: '', backCard1Style: '', backCard2Style: '',
     monthLabel: '', approachOffset: 0, memberAvatars: [], memberNames: '', eventPhase: 'before', todayMood: '', todayMoodDisplay: '未记录',
     lastSeenLabel: '新的故事，从这次开始', topInset: 70, menuTop: 48, menuHeight: 32, headerRightInset: 108, hasOwnDailyMood: false, entryVisible: false, entryClosing: false, entryTimeKicker: poeticTimeKicker(), entrySaving: false, entryError: '', entryMoods: ENTRY_MOODS,
-    selectedEntryMood: '', entryMoodShared: true, themeClass: '', prepCompleted: 0, prepTotal: 0,
+    selectedEntryMood: '', entryMoodShared: true, themeClass: '', skin: 'default', skinMeta: themeManager.getSkinMeta('default'), skins: themeManager.SKINS, isDark: false, skinSheetOpen: false, groupQuest: null, groupQuestBusy: false, prepCompleted: 0, prepTotal: 0,
     countdownProgress: 0, dateStamp: '', heroImage: '/assets/travel/travel-hero.jpg', ownStatus: '', anticipationHearts: [], displayAnticipation: 0, jarColors: [], companionLayout: 'two', pattedMemberId: '', patSpeechMemberId: '', patSpeechText: '', selfSpeechText: '', selfSpeechMode: '', noteFlying: false, dialogueActive: false, stringPlucked: false, patActive: false, patNotice: '', flyingHeart: null, heartOffset: 0, heartX: 0, heartY: 0, jarRotateX: 0, jarRotateY: 0, jarTiltZ: 0, jarPouring: false, showerHearts: [], sensorOffset: 0, sensorOffsetY: 0, jarDragging: false,
     buddyStatus: '', coverEditorOpen: false, coverSaving: false, coverDraftSrc: '',
     coverThumbs: [], coverIndex: 0, coverZoom: 1, coverX: 50, coverY: 50, statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusError: '', statusSaving: false, statusKeyboardHeight: 0,
@@ -206,7 +207,7 @@ Page({
   syncTabBarCover() {
     this.getTabBar()?.setCovered(this.data.coverEditorOpen || this.data.createModalOpen ||
       this.data.inviteModalOpen || this.data.entryVisible || this.data.statusEditorOpen ||
-      this.data.moodNoteOpen || this.data.bottleCardOpen || this.data.bottleAlbumOpen)
+      this.data.skinSheetOpen || this.data.moodNoteOpen || this.data.bottleCardOpen || this.data.bottleAlbumOpen)
   },
   onHide() { this.coverHidden = true;
     this.homeRefresh = null
@@ -220,10 +221,32 @@ Page({
   },
   onUnload() { this.onHide() },
   applyTheme() {
-    const themeClass = store.getSettings().theme === 'dark' ? 'dark-theme' : ''
-    getApp().globalData.theme = themeClass ? 'dark' : 'light'
-    this.setData({ themeClass })
-    this.getTabBar()?.setTheme(themeClass)
+    const applied = themeManager.applyPageTheme(this)
+    this.setData({
+      themeClass: applied.themeClass,
+      skin: applied.skin,
+      skinMeta: applied.meta,
+      isDark: applied.dark
+    })
+  },
+  openSkinSheet() {
+    this.setData({ skinSheetOpen: true })
+    this.syncTabBarCover()
+  },
+  closeSkinSheet() {
+    this.setData({ skinSheetOpen: false })
+    this.syncTabBarCover()
+  },
+  chooseSkin(event) {
+    const nextSkin = event.currentTarget.dataset.skin
+    const res = themeManager.setSkin(nextSkin)
+    if (!res.ok) {
+      wx.showToast({ title: '皮肤切换失败', icon: 'none' })
+      return
+    }
+    this.applyTheme()
+    this.closeSkinSheet()
+    wx.showToast({ title: `已切换「${themeManager.getSkinMeta(res.skin).name}」`, icon: 'none' })
   },
   load(eventId, motion = '') {
     this.stopTimer()
@@ -451,6 +474,63 @@ Page({
       this.setData({ bottleAlbum: album })
       this.ensureBottleAlbumArt(eventId, album)
     })
+    ai.getGroupQuest(eventId, day).then(res => {
+      if (!res.ok || this.data.event?.id !== eventId) return
+      this.setData({ groupQuest: res.data?.quest || null })
+    })
+    ai.consumeEasterEggs({ eventId }).then(res => {
+      if (!res.ok || !res.data?.egg || this.data.event?.id !== eventId) return
+      const egg = res.data.egg
+      const fromName = this.resolveMemberDisplayName(egg.fromUserId, egg.fromName)
+      setTimeout(() => {
+        if (getCurrentPages().slice(-1)[0] !== this || this.data.entryVisible) return
+        this.playHomeEasterEgg({ ...egg, fromName, isRemote: true })
+      }, 420)
+    })
+  },
+  playHomeEasterEgg(egg) {
+    if (!egg) return
+    const payload = {
+      ...egg,
+      members: (this.data.memberAvatars || []).map(m => ({
+        id: m.id,
+        name: m.name,
+        initial: m.initial,
+        avatarUrl: this.data.profileAvatars?.['u' + m.id] || ''
+      }))
+    }
+    if (this.getTabBar()?.playEasterEgg?.(payload)) return
+    this.selectComponent?.('#home-egg-stage')?.play?.(payload)
+  },
+  onGroupQuestUpdated(detail = {}) {
+    if (detail.quest) this.setData({ groupQuest: detail.quest })
+    if (detail.rewardUnlocked && this.data.event?.id) {
+      const nextPercent = Math.min(100, (Number(this.data.displayAnticipation) || 0) + 15)
+      this.getJarComponent()?.dropHeart('#D83B68')
+      this.setData({ displayAnticipation: nextPercent })
+      store.increaseAnticipation(this.data.event.id, 10).catch(() => {})
+    }
+  },
+  async completeHomeGroupQuest() {
+    const quest = this.data.groupQuest
+    const eventId = this.data.event?.id
+    if (!quest || !eventId || this.data.groupQuestBusy) return
+    if (quest.mineCompleted) {
+      wx.showToast({ title: `${quest.title} · 已打卡 ${quest.completedCount}/${quest.targetCount} 人`, icon: 'none' })
+      return
+    }
+    this.setData({ groupQuestBusy: true })
+    try {
+      const res = await ai.completeGroupQuest(eventId)
+      if (!res.ok || !res.data?.quest) {
+        wx.showToast({ title: res.error || '打卡失败，请重试', icon: 'none' })
+        return
+      }
+      this.onGroupQuestUpdated({ quest: res.data.quest, rewardUnlocked: res.data.rewardUnlocked })
+      wx.showToast({ title: res.data.rewardUnlocked ? res.data.quest.rewardText : '打卡成功，快叫其他搭子一起接力！', icon: 'none' })
+    } finally {
+      this.setData({ groupQuestBusy: false })
+    }
   },
   async openMoodNoteCard(mood, day = date.localDay(), shared = true) {
     if (typeof wx === 'undefined' || !wx.cloud?.callFunction) return
@@ -935,6 +1015,9 @@ Page({
   getRainComponent() {
     return typeof this.selectComponent === 'function' ? this.selectComponent('#heart-rain') : null
   },
+  getParticlesComponent() {
+    return typeof this.selectComponent === 'function' ? this.selectComponent('#theme-particles') : null
+  },
   enableAnticipationMotion() {
     this.startAnticipationMotion()
   },
@@ -1121,6 +1204,7 @@ Page({
     this.data.sensorOffsetY = offsetY
     this.getJarComponent()?.setTilt(xDegrees, yDegrees)
     this.getRainComponent()?.setTilt(xDegrees)
+    this.getParticlesComponent()?.setTilt(xDegrees)
     if (!this.data.jarDragging) {
       this.setData({ heartOffset: offsetX, heartX: offsetX, heartY: offsetY })
     }

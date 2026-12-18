@@ -1,6 +1,7 @@
 const store = require('../../utils/store')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
+const themeManager = require('../../utils/theme-manager')
 
 const { nickname } = require('../../utils/nickname')
 const { renderEmoji } = require('../../utils/emoji')
@@ -17,23 +18,24 @@ function countBookmarks(userId) {
 }
 
 Page({
-  data: { themeClass: '', darkMode: false, notificationEnabled: false, topInset: 32, user: {}, userNameDisplay: '', bookmarkCount: 0, avatarSrc: '', editor: '', saving: false, keyboard: 0,
+  data: { themeClass: '', skin: 'default', skinMeta: themeManager.getSkinMeta('default'), skins: themeManager.SKINS, darkMode: false, notificationEnabled: false, topInset: 32, user: {}, userNameDisplay: '', bookmarkCount: 0, avatarSrc: '', editor: '', saving: false, keyboard: 0,
     canChoose: false, draft: '', nameLength: 0, nameError: '', cropReady: false, accountStatus: '正在连接', accountNumber: '', accountFailed: false },
   onLoad() { this.setData({ topInset: system.contentTopInset(), canChoose: wx.canIUse('button.open-type.chooseAvatar') }) },
   onShow() {
     if (!this.data.editor) this.refreshAccount()
     const settings = store.getSettings()
-    const darkMode = settings.theme === 'dark'
+    const { themeClass, skin, dark, meta } = themeManager.applyPageTheme(this)
     const user = store.getState()?.user || {}
     this.setData({
-      themeClass: darkMode ? 'dark-theme' : '',
-      darkMode,
+      themeClass,
+      skin,
+      skinMeta: meta,
+      darkMode: dark,
       notificationEnabled: !!settings.notificationEnabled,
       user,
       userNameDisplay: renderEmoji(user.name || ''),
       bookmarkCount: countBookmarks(user.id)
     })
-    this.getTabBar()?.setTheme(darkMode ? 'dark-theme' : '')
   },
   async refreshAccount(event) {
     if (this.refreshing || this.data.saving) return
@@ -157,11 +159,20 @@ Page({
       wx.showToast({ title: '设置未能保存', icon: 'none' })
       return
     }
-    getApp().globalData.theme = theme
-    this.setData({ darkMode, themeClass: darkMode ? 'dark-theme' : '' })
-    wx.setNavigationBarColor?.({ frontColor: darkMode ? '#ffffff' : '#000000', backgroundColor: darkMode ? '#111111' : '#FAFAFA' })
-    this.getTabBar()?.setTheme(darkMode ? 'dark-theme' : '')
+    const applied = themeManager.applyPageTheme(this)
+    this.setData({ darkMode: applied.dark, themeClass: applied.themeClass })
     wx.showToast({ title: darkMode ? '已切换深色模式' : '已切换浅色模式', icon: 'none' })
+  },
+  selectSkin(event) {
+    const nextSkin = event.currentTarget.dataset.skin
+    const res = themeManager.setSkin(nextSkin)
+    if (!res.ok) {
+      wx.showToast({ title: '皮肤未能保存', icon: 'none' })
+      return
+    }
+    const applied = themeManager.applyPageTheme(this)
+    this.setData({ skin: applied.skin, skinMeta: applied.meta, themeClass: applied.themeClass })
+    wx.showToast({ title: `已切换「${applied.meta.name}」`, icon: 'none' })
   },
   toggleNotifications(event) {
     const notificationEnabled = !!event.detail.value

@@ -172,6 +172,57 @@ function getRecapVoice({ eventId, text, voiceKey = 'warm_female' }) {
   })
 }
 
+function assistantTurn({ audioBase64 = '', text = '', eventId = '', targetUserIds = [], history = [], skin = 'default', voiceKey = 'warm_female', enableVoice = true }) {
+  return callAI('assistantTurn', {
+    audioBase64,
+    text,
+    eventId,
+    targetUserIds,
+    history,
+    skin,
+    voiceKey,
+    enableVoice
+  }, { force: true })
+}
+
+function sendEasterEgg({ eventId = '', eggType = 'fireworks', targetUserIds = [] }) {
+  return callAI('sendEasterEgg', { eventId, eggType, targetUserIds }, { force: true })
+}
+
+function consumeEasterEggs({ eventId = '' } = {}) {
+  return callAI('consumeEasterEggs', { eventId }, { force: true })
+}
+
+function submitMeteorWish({ eventId, text }) {
+  return callAI('submitMeteorWish', { eventId, text }, { force: true })
+}
+
+function getMeteorWishes(eventId) {
+  return callAI('getMeteorWishes', { eventId }, {
+    cacheKey: `meteorWishes:${eventId}`,
+    ttlMs: 60 * 1000
+  })
+}
+
+function getGroupQuest(eventId, day = '') {
+  return callAI('getGroupQuest', { eventId }, {
+    cacheKey: `groupQuest:${eventId}:${day}`,
+    ttlMs: 45 * 1000
+  })
+}
+
+function drawGroupQuest({ eventId, forceRefresh = false }) {
+  return callAI('drawGroupQuest', { eventId, forceRefresh }, { force: true })
+}
+
+function completeGroupQuest(eventId) {
+  return callAI('completeGroupQuest', { eventId }, { force: true })
+}
+
+function assistantDrawArt({ eventId = '', prompt = '' }) {
+  return callAI('assistantDrawArt', { eventId, prompt }, { force: true })
+}
+
 async function resolvePlayableAudioSrc(voiceData) {
   if (!voiceData) return ''
   const key = voiceData.fileID || voiceData.tempUrl || (voiceData.audioBase64 || '').slice(0, 32)
@@ -275,6 +326,15 @@ module.exports = {
   getEventRecap,
   getCaptionIdeas,
   getRecapVoice,
+  assistantTurn,
+  sendEasterEgg,
+  consumeEasterEggs,
+  submitMeteorWish,
+  getMeteorWishes,
+  getGroupQuest,
+  drawGroupQuest,
+  completeGroupQuest,
+  assistantDrawArt,
   resolvePlayableAudioSrc,
   getSavedChallenges,
   saveChallenges,

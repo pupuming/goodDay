@@ -73,3 +73,17 @@
 
 .dark-theme .editor-error { color: var(--color-danger); }
 .delete-account { color: var(--color-danger); }
+
+.settings-skin-block { padding: 20rpx 0 24rpx; border-bottom: 1rpx solid var(--color-divider); }
+.settings-skin-head { display: flex; align-items: center; justify-content: space-between; }
+.settings-skin-current { font-size: 21rpx; color: var(--color-brand); font-weight: 600; }
+.skin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14rpx; margin-top: 18rpx; }
+.skin-card { display: flex; flex-direction: column; padding: 16rpx; border: 1.5rpx solid var(--color-border); border-radius: 20rpx; background: var(--color-page); transition: border-color .2s ease, transform .16s ease, box-shadow .2s ease; box-sizing: border-box; }
+.skin-card:active { transform: scale(.97); }
+.skin-card.is-active { border-color: var(--color-brand); background: var(--color-brand-subtle); box-shadow: 0 8rpx 22rpx rgba(216,59,104,.10); }
+.skin-swatch { position: relative; display: flex; align-items: center; gap: 10rpx; height: 54rpx; padding: 0 14rpx; border: 1rpx solid var(--color-divider); border-radius: 14rpx; margin-bottom: 12rpx; }
+.skin-swatch-dot { width: 22rpx; height: 22rpx; border-radius: 50%; }
+.skin-swatch-dot.is-sub { width: 16rpx; height: 16rpx; opacity: .88; }
+.skin-swatch-badge { margin-left: auto; font-size: 24rpx; line-height: 1; }
+.skin-card-name { font-size: 24rpx; font-weight: 600; color: var(--color-text); }
+.skin-card-tag { margin-top: 4rpx; font-size: 19rpx; color: var(--color-secondary); }

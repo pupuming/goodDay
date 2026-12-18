@@ -1,0 +1,3 @@
+<view wx:if="{{active && rendered.length}}" class="theme-particles-layer skin-{{skin}} {{dark ? 'is-dark' : ''}}" aria-hidden="true">
+  <view wx:for="{{rendered}}" wx:key="id" class="tp-item tp-{{item.kind}} tone-{{item.tone}} depth-{{item.depth}}" style="{{item.style}}"></view>
+</view>

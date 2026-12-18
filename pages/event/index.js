@@ -2,6 +2,7 @@ const { loadGallery, galleryError } = require('../../utils/cover-gallery')
 const deletion = require('../../utils/event-deletion')
 const invitation = require('../../utils/invitation')
 const store = require('../../utils/store')
+const themeManager = require('../../utils/theme-manager')
 const date = require('../../utils/date')
 const system = require('../../utils/system')
 const flow = require('../../utils/flow')
@@ -67,7 +68,7 @@ Page({
       return
     }
 
-    this.setData({ themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' })
+    themeManager.applyPageTheme(this)
     if (!this.eventId) this.eventId = flow.resolveEventId('', store.getActiveEventId(), store.getMemberEvents())
     this.loadEvent()
     this.setData({ loadState: 'ready' })

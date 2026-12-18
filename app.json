@@ -36,7 +36,8 @@
   },
   "style": "v2",
   "permission": {
-    "scope.userLocation": { "desc": "用于在地图上选择并保存事件的相聚地点" }
+    "scope.userLocation": { "desc": "用于在地图上选择并保存事件的相聚地点" },
+    "scope.record": { "desc": "用于按住说话与 AI 语音助手交流及触发互动彩蛋" }
   },
   "requiredPrivateInfos": ["chooseLocation"],
   "sitemapLocation": "sitemap.json",

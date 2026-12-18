@@ -4,6 +4,7 @@ const DEFAULT_BASE_URL = 'https://api.minimax.cn'
 const DEFAULT_TEXT_MODEL = 'MiniMax-M3'
 const DEFAULT_TTS_MODEL = 'speech-2.8-hd'
 const DEFAULT_IMAGE_MODEL = 'image-01'
+const DEFAULT_ASR_MODEL = 'asr-1.0'
 const DEFAULT_TIMEOUT_MS = 20000
 
 const VOICE_PRESETS = {
@@ -49,14 +50,16 @@ function extractJson(text) {
 function defaultTransport(urlStr, headers, bodyObj, timeoutMs) {
   return new Promise((resolve, reject) => {
     const parsedUrl = new URL(urlStr)
-    const payload = Buffer.from(JSON.stringify(bodyObj), 'utf8')
+    const isRawBuffer = Buffer.isBuffer(bodyObj)
+    const payload = isRawBuffer ? bodyObj : Buffer.from(JSON.stringify(bodyObj), 'utf8')
+    const baseHeaders = isRawBuffer ? {} : { 'Content-Type': 'application/json' }
     const req = https.request({
       hostname: parsedUrl.hostname,
       port: parsedUrl.port || 443,
       path: parsedUrl.pathname + parsedUrl.search,
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
+        ...baseHeaders,
         'Content-Length': payload.length,
         ...headers
       },
@@ -279,15 +282,83 @@ async function callImage({
   }
 }
 
+function buildMultipartForm(fields, file) {
+  const boundary = '----GooddaysBoundary' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+  const chunks = []
+  for (const [name, value] of Object.entries(fields || {})) {
+    chunks.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`, 'utf8'))
+  }
+  if (file?.buffer) {
+    const safeName = String(file.filename || 'voice.mp3').replace(/[^a-zA-Z0-9._-]/g, '_')
+    const mime = file.contentType || 'audio/mpeg'
+    chunks.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${safeName}"\r\nContent-Type: ${mime}\r\n\r\n`, 'utf8'))
+    chunks.push(file.buffer)
+    chunks.push(Buffer.from('\r\n', 'utf8'))
+  }
+  chunks.push(Buffer.from(`--${boundary}--\r\n`, 'utf8'))
+  return { boundary, buffer: Buffer.concat(chunks) }
+}
+
+async function callAsr({
+  audioBuffer,
+  filename = 'voice.mp3',
+  contentType = 'audio/mpeg',
+  language = 'zh',
+  model,
+  timeoutMs = 18000,
+  apiKey,
+  baseUrl,
+  transport = defaultTransport
+}) {
+  const key = resolveApiKey(apiKey)
+  const root = resolveBaseUrl(baseUrl)
+  const targetModel = (model || process.env.MINIMAX_ASR_MODEL || DEFAULT_ASR_MODEL).trim()
+  if (!Buffer.isBuffer(audioBuffer) || audioBuffer.length < 16) {
+    throw Object.assign(new Error('ASR audio buffer is empty'), {
+      code: 'INVALID_INPUT',
+      publicMessage: '没有听到声音，按住说话再试一次吧'
+    })
+  }
+
+  const { boundary, buffer } = buildMultipartForm(
+    { model: targetModel, response_format: 'json' },
+    { filename, contentType, buffer: audioBuffer }
+  )
+  const endpoint = `${root}/v1/speech_to_text`
+  const res = await transport(endpoint, {
+    Authorization: `Bearer ${key}`,
+    'Content-Type': `multipart/form-data; boundary=${boundary}`,
+    language
+  }, buffer, timeoutMs)
+
+  const text = String(res.data?.text || res.data?.data?.text || '').trim()
+  if (res.statusCode < 200 || res.statusCode >= 300 || !text) {
+    const errMsg = res.data?.base_resp?.status_msg || res.data?.error?.message || res.raw?.slice(0, 200) || `HTTP ${res.statusCode}`
+    throw Object.assign(new Error(`MiniMax ASR error (${res.statusCode}): ${errMsg}`), {
+      code: 'AI_ASR_UPSTREAM',
+      statusCode: res.statusCode,
+      publicMessage: '没太听清刚才那句，可以再说一遍或切文字发给我'
+    })
+  }
+  return {
+    text,
+    model: targetModel,
+    durationSec: Number(res.data?.duration) || 0
+  }
+}
+
 module.exports = {
   DEFAULT_BASE_URL,
   DEFAULT_TEXT_MODEL,
   DEFAULT_TTS_MODEL,
   DEFAULT_IMAGE_MODEL,
+  DEFAULT_ASR_MODEL,
   VOICE_PRESETS,
   stripThinking,
   extractJson,
+  buildMultipartForm,
   callText,
   callSpeech,
-  callImage
+  callImage,
+  callAsr
 }

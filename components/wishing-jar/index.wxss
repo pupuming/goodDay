@@ -86,6 +86,24 @@
   background: radial-gradient(circle at 50% 74%, rgba(216,59,104,.18) 0%, rgba(242,156,183,.07) 54%, rgba(216,59,104,0) 78%);
   pointer-events: none;
 }
+.wishing-jar.skin-christmas .bottle-ambient-mist {
+  background: radial-gradient(circle at 50% 74%, rgba(184,37,62,.20) 0%, rgba(200,155,84,.16) 54%, rgba(200,155,84,0) 80%);
+}
+.wishing-jar.skin-disney .bottle-ambient-mist {
+  background: radial-gradient(circle at 50% 74%, rgba(108,92,231,.24) 0%, rgba(232,67,147,.12) 52%, rgba(244,185,66,0) 80%);
+}
+.wishing-jar.skin-birthday .bottle-ambient-mist {
+  background: radial-gradient(circle at 50% 74%, rgba(247,140,74,.24) 0%, rgba(224,62,107,.14) 52%, rgba(155,123,255,0) 80%);
+}
+.wishing-jar.skin-christmas .bottle-caustic {
+  background: radial-gradient(ellipse at center, rgba(200,155,84,.28) 0%, rgba(184,37,62,.10) 54%, rgba(200,155,84,0) 80%);
+}
+.wishing-jar.skin-disney .bottle-caustic {
+  background: radial-gradient(ellipse at center, rgba(108,92,231,.24) 0%, rgba(232,67,147,.12) 54%, rgba(108,92,231,0) 80%);
+}
+.wishing-jar.skin-birthday .bottle-caustic {
+  background: radial-gradient(ellipse at center, rgba(247,140,74,.26) 0%, rgba(224,62,107,.12) 54%, rgba(247,140,74,0) 80%);
+}
 
 .neck-drop-glow {
   position: absolute;

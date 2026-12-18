@@ -1,4 +1,4 @@
-<view class="wishing-jar {{isFull ? 'is-full' : ''}} {{dark ? 'is-dark' : ''}} {{dropping ? 'is-dropping' : ''}}"
+<view class="wishing-jar skin-{{skin || 'default'}} {{isFull ? 'is-full' : ''}} {{dark ? 'is-dark' : ''}} {{dropping ? 'is-dropping' : ''}}"
   catchtouchstart="onTouchStart" catchtouchmove="onTouchMove" catchtouchend="onTouchEnd" catchtouchcancel="onTouchEnd" catchtap="onTapJar">
   <view class="bottle-3d-stage" style="{{tiltStyle}}">
     <!-- Layer 0: Soft 3D caustic ground reflection -->

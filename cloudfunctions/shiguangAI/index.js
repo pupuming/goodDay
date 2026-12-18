@@ -3,9 +3,11 @@ const minimax = require('./minimax')
 const prompts = require('./prompts')
 
 const APP_ID = 'wx3010a5fbe5e2a213'
-const DAILY_TEXT_LIMIT = 30
-const DAILY_VOICE_LIMIT = 6
-const DAILY_IMAGE_LIMIT = 8
+const DAILY_TEXT_LIMIT = 60
+const DAILY_VOICE_LIMIT = 30
+const DAILY_IMAGE_LIMIT = 10
+const VALID_EGGS = new Set(['fireworks', 'pupu', 'meteor', 'hug'])
+const VALID_SKINS = new Set(['default', 'christmas', 'disney', 'birthday'])
 
 const hash = value => crypto.createHash('sha256').update(String(value)).digest('hex')
 const cacheId = (...parts) => hash(JSON.stringify(parts)).slice(0, 32)
@@ -703,6 +705,469 @@ function createHandler(deps = {}) {
     }
   }
 
+  function detectAssistantFallback(userText, profiles, uid) {
+    const t = String(userText || '').trim()
+    const others = (profiles || []).filter(p => p.id !== uid)
+    const matchedTargets = others.filter(p => p.name && t.includes(p.name)).map(p => p.id)
+
+    let eggType = ''
+    if (/烟花|烟火|礼花|firework/i.test(t)) eggType = 'fireworks'
+    else if (/噗噗|放屁|放个屁|臭屁|pupu/i.test(t)) eggType = 'pupu'
+    else if (/流星雨|下流星|流星|许愿雨|meteor/i.test(t)) eggType = 'meteor'
+    else if (/贴贴|抱抱|拥抱|hug/i.test(t)) eggType = 'hug'
+
+    let skin = ''
+    if (/换|切|用|开|变|皮肤|主题|装扮/.test(t)) {
+      if (/圣诞|下雪|雪花|noel/i.test(t)) skin = 'christmas'
+      else if (/迪士尼|城堡|星光|泡泡|disney/i.test(t)) skin = 'disney'
+      else if (/生日|庆生|气球|皇冠|birthday/i.test(t)) skin = 'birthday'
+      else if (/默认|经典|原版|恢复|还原/i.test(t)) skin = 'default'
+    }
+
+    const drawArt = /画一张|画个|画幅|帮我画|绘一张|生成.*封面|画.*封面|画.*插画|画.*图/.test(t)
+    const groupQuest = /群任务|盲盒任务|今日任务|抽.*盲盒|抽个任务|接力任务|今天干点啥/.test(t)
+
+    return { eggType, skin, drawArt, groupQuest, matchedTargets }
+  }
+
+  function resolveEggTargets(profiles, uid, explicitIds, namedTargets) {
+    const others = (profiles || []).filter(p => p.id !== uid)
+    if (Array.isArray(explicitIds) && explicitIds.length) {
+      const valid = explicitIds.filter(id => others.some(p => p.id === id))
+      if (valid.length) return { ids: valid, scope: valid.length === others.length ? 'all' : 'targeted' }
+    }
+    if (Array.isArray(namedTargets) && namedTargets.length) {
+      const matched = others.filter(p => namedTargets.some(n => n && p.name && (p.name.includes(n) || n.includes(p.name)))).map(p => p.id)
+      if (matched.length) return { ids: matched, scope: matched.length === others.length ? 'all' : 'targeted' }
+    }
+    return { ids: others.map(p => p.id), scope: 'all' }
+  }
+
+  function buildEggCaption(eggType, fromName, scope) {
+    const who = fromName || '好友'
+    if (eggType === 'fireworks') return scope === 'all' ? `${who} 为大家点亮了一场烟花 ✦` : `${who} 偷偷为你点亮了一场烟花 ✦`
+    if (eggType === 'pupu') return scope === 'all' ? `${who} 悄悄向全员发射了满屏噗噗！` : `${who} 悄悄对你放了满屏噗噗！`
+    if (eggType === 'meteor') return scope === 'all' ? `${who} 召唤了一场流星雨，快许个愿吧 ✦` : `${who} 送你一场流星雨，快许个愿吧 ✦`
+    return scope === 'all' ? `${who} 发起了一次全员贴贴抱抱 ✦` : `${who} 悄悄给了你一个暖暖抱抱 ✦`
+  }
+
+  async function dispatchEasterEgg({ eventId, fromUid, fromName, eggType, targetIds, scope, now }) {
+    const safeType = VALID_EGGS.has(eggType) ? eggType : 'fireworks'
+    const batchId = cacheId('egg', eventId || 'global', fromUid, safeType, now, Math.random())
+    const caption = buildEggCaption(safeType, fromName, scope)
+    const recipients = [...new Set(targetIds || [])].filter(id => id && id !== fromUid)
+    await Promise.all(recipients.map((toUserId, idx) => safePut('ai_easter_eggs', `${batchId}_${idx}`, {
+      batchId,
+      eventId: eventId || '',
+      fromUserId: fromUid,
+      fromName: fromName || fallbackLabel(fromUid),
+      toUserId,
+      eggType: safeType,
+      scope: scope || 'all',
+      caption,
+      createdAt: now,
+      consumedAt: 0
+    })))
+    return {
+      batchId,
+      eventId: eventId || '',
+      fromUserId: fromUid,
+      fromName: fromName || fallbackLabel(fromUid),
+      eggType: safeType,
+      scope: scope || 'all',
+      caption,
+      deliveredCount: recipients.length
+    }
+  }
+
+  async function handleSendEasterEgg(uid, params, now) {
+    const eggType = String(params.eggType || '').trim()
+    check(VALID_EGGS.has(eggType), '不支持的彩蛋类型')
+    const event = params.eventId ? await requireMemberEvent(params.eventId, uid) : null
+    const profiles = event ? await loadMemberProfiles(event, uid) : []
+    const self = profiles.find(p => p.isSelf)
+    const { ids, scope } = resolveEggTargets(profiles, uid, params.targetUserIds, params.targetNames)
+    const delivered = await dispatchEasterEgg({
+      eventId: event?.id || '',
+      fromUid: uid,
+      fromName: self?.name || fallbackLabel(uid),
+      eggType,
+      targetIds: ids,
+      scope,
+      now
+    })
+    const targetNames = profiles.filter(p => ids.includes(p.id)).map(p => p.name)
+    return { ...delivered, targetNames }
+  }
+
+  async function handleConsumeEasterEggs(uid, params, now) {
+    const rows = await safeQuery('ai_easter_eggs', { toUserId: uid, consumedAt: 0 }, 20)
+    const filtered = params.eventId
+      ? rows.filter(r => !r.eventId || r.eventId === params.eventId)
+      : rows
+    if (!filtered.length) return { egg: null, remainingCount: 0 }
+    filtered.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    const picked = filtered[0]
+    const docId = picked._id
+    if (docId) {
+      await safePut('ai_easter_eggs', docId, { ...picked, _id: undefined, consumedAt: now })
+    }
+    let fromName = picked.fromName || '搭子'
+    if (picked.eventId) {
+      try {
+        const event = await requireMemberEvent(picked.eventId, uid)
+        const profiles = await loadMemberProfiles(event, uid)
+        const sender = profiles.find(p => p.id === picked.fromUserId)
+        if (sender?.name) fromName = sender.name
+      } catch (_) {}
+    }
+    return {
+      egg: {
+        id: docId || picked.batchId || String(now),
+        eventId: picked.eventId || '',
+        fromUserId: picked.fromUserId || '',
+        fromName,
+        eggType: picked.eggType || 'fireworks',
+        scope: picked.scope || 'all',
+        caption: buildEggCaption(picked.eggType, fromName, picked.scope),
+        createdAt: picked.createdAt || now
+      },
+      remainingCount: Math.max(0, filtered.length - 1)
+    }
+  }
+
+  async function handleSubmitMeteorWish(uid, params, now, day) {
+    const event = await requireMemberEvent(params.eventId, uid)
+    const wishText = String(params.text || '').trim().slice(0, 60)
+    check(wishText, '先写下你的流星心愿吧')
+    const profiles = await loadMemberProfiles(event, uid)
+    const self = profiles.find(p => p.isSelf)
+    const docId = cacheId('meteorWish', event.id, uid, day, now)
+    const record = {
+      eventId: event.id,
+      userId: uid,
+      authorName: self?.name || fallbackLabel(uid),
+      text: wishText,
+      day,
+      createdAt: now
+    }
+    await safePut('ai_meteor_wishes', docId, record)
+    const all = await handleGetMeteorWishes(uid, { eventId: event.id })
+    return { wish: { id: docId, ...record }, wishes: all.wishes }
+  }
+
+  async function handleGetMeteorWishes(uid, params) {
+    const event = await requireMemberEvent(params.eventId, uid)
+    const profiles = await loadMemberProfiles(event, uid)
+    const nameMap = new Map(profiles.map(p => [p.id, p.name]))
+    const rows = await safeQuery('ai_meteor_wishes', { eventId: event.id }, 30)
+    const wishes = rows
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+      .slice(0, 20)
+      .map(r => ({
+        id: r._id || `${r.userId}-${r.createdAt}`,
+        userId: r.userId,
+        authorName: nameMap.get(r.userId) || r.authorName || '搭子',
+        text: r.text || '',
+        day: r.day || '',
+        createdAt: r.createdAt || 0
+      }))
+    return { wishes }
+  }
+
+  function formatQuestView(record, profiles, uid) {
+    if (!record) return null
+    const nameMap = new Map((profiles || []).map(p => [p.id, p.name]))
+    const completedIds = Array.isArray(record.completedUserIds) ? [...new Set(record.completedUserIds)] : []
+    const targetCount = Math.max(1, Number(record.targetCount) || Math.min(3, Math.max(1, (profiles || []).length)))
+    return {
+      id: record.id || `${record.eventId}:${record.day}`,
+      eventId: record.eventId,
+      day: record.day,
+      title: record.title,
+      detail: record.detail,
+      rewardText: record.rewardText || '全员打卡达成，心愿瓶能量满满 ✦',
+      targetCount,
+      completedUserIds: completedIds,
+      completedNames: completedIds.map(id => nameMap.get(id) || fallbackLabel(id)),
+      completedCount: completedIds.length,
+      mineCompleted: completedIds.includes(uid),
+      goalReached: completedIds.length >= targetCount,
+      createdAt: record.createdAt || 0
+    }
+  }
+
+  async function handleGetGroupQuest(uid, params, day) {
+    const event = await requireMemberEvent(params.eventId, uid)
+    const profiles = await loadMemberProfiles(event, uid)
+    const docId = cacheId('groupQuest', event.id, day)
+    const record = await safeRead('ai_group_quests', docId)
+    return { quest: formatQuestView(record, profiles, uid) }
+  }
+
+  async function handleDrawGroupQuest(uid, params, now, day) {
+    const event = await requireMemberEvent(params.eventId, uid)
+    const profiles = await loadMemberProfiles(event, uid)
+    const docId = cacheId('groupQuest', event.id, day)
+    if (!params.forceRefresh) {
+      const existing = await safeRead('ai_group_quests', docId)
+      if (existing?.title) {
+        return { quest: formatQuestView(existing, profiles, uid), cached: true }
+      }
+    }
+    await checkAndBumpQuota(uid, day, 'text')
+    const moodsSummary = profiles
+      .filter(p => p.dailyMood && p.dailyMoodShared)
+      .map(p => `${p.name}:${p.dailyMood}`)
+      .join('、')
+    const prompt = prompts.groupQuestPrompt({
+      eventTitle: event.title,
+      placeName: placeSummary(event),
+      phase: phaseForEvent(event, now),
+      memberCount: profiles.length,
+      moodsSummary
+    })
+    const res = await ai.callText({ ...prompt, maxTokens: 220, temperature: 0.9 })
+    const parsed = ai.extractJson(res.text)
+    const targetCount = Math.min(3, Math.max(1, profiles.length))
+    const record = {
+      id: docId,
+      eventId: event.id,
+      day,
+      title: String(parsed?.title || '拍下此刻眼前的微光').trim().slice(0, 20),
+      detail: String(parsed?.detail || '今天每人拍一张当下最喜欢的小风景或美食发到动态，一起点亮今日接力。').trim().slice(0, 70),
+      rewardText: String(parsed?.rewardText || '接力满员啦，心愿瓶瞬间元气满满 ✦').trim().slice(0, 32),
+      targetCount,
+      completedUserIds: [],
+      createdAt: now,
+      updatedAt: now
+    }
+    await safePut('ai_group_quests', docId, record)
+    return { quest: formatQuestView(record, profiles, uid), cached: false }
+  }
+
+  async function handleCompleteGroupQuest(uid, params, now, day) {
+    const event = await requireMemberEvent(params.eventId, uid)
+    const profiles = await loadMemberProfiles(event, uid)
+    const docId = cacheId('groupQuest', event.id, day)
+    const existing = await safeRead('ai_group_quests', docId)
+    check(existing?.title, '今天还没抽取群组盲盒任务哦')
+    const prevIds = Array.isArray(existing.completedUserIds) ? existing.completedUserIds : []
+    const alreadyMine = prevIds.includes(uid)
+    const nextIds = alreadyMine ? prevIds : [...prevIds, uid]
+    const targetCount = Math.max(1, Number(existing.targetCount) || Math.min(3, profiles.length))
+    const justReachedGoal = !alreadyMine && prevIds.length < targetCount && nextIds.length >= targetCount
+    const updated = { ...existing, _id: undefined, completedUserIds: nextIds, updatedAt: now }
+    await safePut('ai_group_quests', docId, updated)
+    return {
+      quest: formatQuestView(updated, profiles, uid),
+      newlyCompleted: !alreadyMine,
+      rewardUnlocked: justReachedGoal
+    }
+  }
+
+  async function handleAssistantDrawArt(uid, params, now, day, eventObj, profilesObj) {
+    const event = eventObj || (params.eventId ? await requireMemberEvent(params.eventId, uid) : null)
+    const profiles = profilesObj || (event ? await loadMemberProfiles(event, uid) : [])
+    const requestText = String(params.prompt || params.text || '').trim().slice(0, 120)
+    check(requestText, '告诉我你想画什么画面吧')
+    await checkAndBumpQuota(uid, day, 'image')
+    const imgPrompt = prompts.assistantArtPrompt({
+      userRequest: requestText,
+      eventTitle: event?.title || '',
+      placeName: placeSummary(event),
+      memberCount: Math.max(1, profiles.length)
+    })
+    const generated = await ai.callImage({ prompt: imgPrompt, aspectRatio: '4:3' })
+    const artId = cacheId('assistArt', event?.id || uid, requestText, now)
+    const cloudPath = `ai-art/assistant/${event?.id || uid}/${artId}.jpg`
+    const uploaded = await getCloud().uploadFile({ cloudPath, fileContent: generated.buffer })
+    const fileID = uploaded?.fileID || ''
+    check(fileID, '插画保存失败，请稍后重试')
+    let imageUrl = ''
+    try {
+      const tempRes = await getCloud().getTempFileURL({ fileList: [fileID] })
+      imageUrl = tempRes?.fileList?.[0]?.tempFileURL || ''
+    } catch (_) {}
+    return {
+      id: artId,
+      fileID,
+      imageUrl: imageUrl || fileID,
+      brief: requestText,
+      createdAt: now
+    }
+  }
+
+  async function handleAssistantTurn(uid, params, now, day) {
+    const event = params.eventId ? await requireMemberEvent(params.eventId, uid) : null
+    const profiles = event ? await loadMemberProfiles(event, uid) : []
+    const self = profiles.find(p => p.isSelf)
+    let userText = String(params.text || '').trim().slice(0, 300)
+
+    if (!userText && params.audioBase64) {
+      const rawB64 = String(params.audioBase64 || '').replace(/^data:audio\/[^;]+;base64,/, '')
+      const audioBuffer = Buffer.from(rawB64, 'base64')
+      check(audioBuffer.length >= 16 && audioBuffer.length <= 2 * 1024 * 1024, '语音时长异常，请重新按住说话')
+      const asr = await ai.callAsr({
+        audioBuffer,
+        filename: params.filename || 'voice.mp3',
+        contentType: params.contentType || 'audio/mpeg',
+        language: 'zh'
+      })
+      userText = asr.text.slice(0, 300)
+    }
+    check(userText, '先说点什么或输入一句吧')
+    await checkAndBumpQuota(uid, day, 'text')
+
+    let prepSummary = ''
+    let recentMoments = ''
+    if (event) {
+      const [preps, moments] = await Promise.all([
+        safeQuery('preparations', { eventId: event.id }, 25),
+        safeQuery('moments', { eventId: event.id }, 15)
+      ])
+      if (preps.length) {
+        const done = preps.filter(p => p.completed).length
+        const todo = preps.filter(p => !p.completed).slice(0, 5).map(p => p.title).join('、')
+        prepSummary = `已完成 ${done}/${preps.length} 项${todo ? `，待办：${todo}` : '（全部就绪）'}`
+      }
+      if (moments.length) {
+        const nameMap = new Map(profiles.map(p => [p.id, p.name]))
+        recentMoments = moments
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+          .slice(0, 6)
+          .map(m => `${nameMap.get(m.authorId) || m.authorNameAtCreation || '成员'}：${String(m.text || '[照片]').slice(0, 40)}`)
+          .join('\n')
+      }
+    }
+
+    const fallback = detectAssistantFallback(userText, profiles, uid)
+    const prompt = prompts.assistantTurnPrompt({
+      userText,
+      selfName: self?.name || fallbackLabel(uid),
+      members: profiles,
+      eventTitle: event?.title || '',
+      placeName: placeSummary(event),
+      daysLeft: daysUntilEvent(event, now),
+      phase: phaseForEvent(event, now),
+      prepSummary,
+      recentMoments,
+      currentSkin: String(params.skin || 'default'),
+      history: Array.isArray(params.history) ? params.history.slice(-4) : []
+    })
+
+    let parsed = null
+    let rawReply = ''
+    try {
+      const res = await ai.callText({ ...prompt, maxTokens: 320, temperature: 0.8 })
+      rawReply = res.text
+      parsed = ai.extractJson(res.text)
+    } catch (err) {
+      if (!fallback.eggType && !fallback.skin && !fallback.drawArt && !fallback.groupQuest) throw err
+    }
+
+    let intent = String(parsed?.intent || 'chat')
+    const eggType = fallback.eggType || (VALID_EGGS.has(parsed?.eggType) ? parsed.eggType : '')
+    const skin = fallback.skin || (VALID_SKINS.has(parsed?.skin) ? parsed.skin : '')
+    if (eggType) intent = 'egg'
+    else if (skin) intent = 'setSkin'
+    else if (fallback.drawArt) intent = 'drawArt'
+    else if (fallback.groupQuest) intent = 'groupQuest'
+
+    let reply = String(parsed?.reply || rawReply || '').replace(/^[“"「]+|[”"」]+$/g, '').trim().slice(0, 140)
+    let easterEgg = null
+    let uiAction = null
+    let artwork = null
+    let quest = null
+
+    if (intent === 'egg' && eggType) {
+      const explicitIds = Array.isArray(params.targetUserIds) && params.targetUserIds.length ? params.targetUserIds : fallback.matchedTargets
+      const { ids, scope } = resolveEggTargets(profiles, uid, explicitIds, parsed?.targetNames)
+      const delivered = await dispatchEasterEgg({
+        eventId: event?.id || '',
+        fromUid: uid,
+        fromName: self?.name || fallbackLabel(uid),
+        eggType,
+        targetIds: ids,
+        scope,
+        now
+      })
+      const targetNames = profiles.filter(p => ids.includes(p.id)).map(p => p.name)
+      easterEgg = { ...delivered, targetNames }
+      if (!reply) {
+        const targetCopy = targetNames.length ? targetNames.join('、') : '大家'
+        reply = eggType === 'pupu'
+          ? `哈哈已悄悄把满屏噗噗埋给${targetCopy}啦，下次打开屏幕就中招！`
+          : eggType === 'meteor'
+            ? `流星雨已经替你寄给${targetCopy}，等大家打开屏幕一起许愿吧。`
+            : eggType === 'hug'
+              ? `已经把暖暖的抱抱送给${targetCopy}啦，全员贴贴成功！`
+              : `烟花已寄给${targetCopy}，大家下次点开 gooddays 就会撞见满屏星火！`
+      }
+    } else if (intent === 'setSkin' && skin) {
+      uiAction = { type: 'setSkin', skin }
+      if (!reply) {
+        const names = { christmas: '圣诞夜 Noel', disney: '迪士尼星光', birthday: '生日快乐', default: '极简经典' }
+        reply = `已经帮你换上「${names[skin] || skin}」主题皮肤啦，氛围立刻拉满！`
+      }
+    } else if (intent === 'drawArt' && event) {
+      try {
+        artwork = await handleAssistantDrawArt(uid, { prompt: parsed?.artBrief || userText }, now, day, event, profiles)
+        if (!reply) reply = '画好啦，可以一键设为这场相聚的共享封面，或者直接发到动态里。'
+      } catch (err) {
+        reply = err.publicMessage || '画作绘制暂时开小差了，稍后再让我画一次吧。'
+      }
+    } else if (intent === 'groupQuest' && event) {
+      try {
+        const qRes = await handleDrawGroupQuest(uid, { eventId: event.id, forceRefresh: /换|再抽|重抽/.test(userText) }, now, day)
+        quest = qRes.quest
+        if (!reply && quest) reply = `今天的群组接力盲盒是「${quest.title}」，快叫上大家一起打卡充能吧！`
+      } catch (err) {
+        reply = err.publicMessage || '盲盒任务暂时没抽出来，稍后再试一次吧。'
+      }
+    }
+
+    if (!reply) reply = '我在呢，随时可以问我相聚进度，或者让我放烟花、放噗噗、换皮肤哦。'
+
+    // Synthesize natural voice reply via Speech 2.8 (best-effort)
+    let voice = null
+    if (params.enableVoice !== false) {
+      try {
+        const speech = await ai.callSpeech({ text: reply, voiceKey: params.voiceKey || 'warm_female' })
+        let fileID = ''
+        let tempUrl = ''
+        try {
+          const uploaded = await getCloud().uploadFile({
+            cloudPath: `ai-voice/assistant/${uid}/${cacheId('av', uid, now, reply)}.mp3`,
+            fileContent: speech.buffer
+          })
+          fileID = uploaded?.fileID || ''
+          if (fileID) {
+            const urlRes = await getCloud().getTempFileURL({ fileList: [fileID] })
+            tempUrl = urlRes?.fileList?.[0]?.tempFileURL || ''
+          }
+        } catch (_) {}
+        voice = {
+          fileID,
+          tempUrl,
+          durationMs: speech.audioLengthMs,
+          ...(fileID ? {} : { audioBase64: speech.buffer.toString('base64') })
+        }
+      } catch (_) {}
+    }
+
+    return {
+      transcript: userText,
+      reply,
+      intent,
+      voice,
+      easterEgg,
+      uiAction,
+      artwork,
+      quest
+    }
+  }
+
   return async function main(request = {}) {
     const { APPID, OPENID } = getCloud().getWXContext()
     try {
@@ -728,6 +1193,15 @@ function createHandler(deps = {}) {
         case 'eventRecap': data = await handleEventRecap(uid, params, now, day); break
         case 'captionIdeas': data = await handleCaptionIdeas(uid, params, now, day); break
         case 'recapVoice': data = await handleRecapVoice(uid, params, now, day); break
+        case 'assistantTurn': data = await handleAssistantTurn(uid, params, now, day); break
+        case 'sendEasterEgg': data = await handleSendEasterEgg(uid, params, now); break
+        case 'consumeEasterEggs': data = await handleConsumeEasterEggs(uid, params, now); break
+        case 'submitMeteorWish': data = await handleSubmitMeteorWish(uid, params, now, day); break
+        case 'getMeteorWishes': data = await handleGetMeteorWishes(uid, params); break
+        case 'getGroupQuest': data = await handleGetGroupQuest(uid, params, day); break
+        case 'drawGroupQuest': data = await handleDrawGroupQuest(uid, params, now, day); break
+        case 'completeGroupQuest': data = await handleCompleteGroupQuest(uid, params, now, day); break
+        case 'assistantDrawArt': data = await handleAssistantDrawArt(uid, params, now, day); break
         default: check(false, '未知的 AI 操作')
       }
       return { ok: true, data }

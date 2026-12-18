@@ -1,4 +1,4 @@
-/* 唯一色板来源：根目录《色彩规范.md》。页面与独立组件共享语义变量。 */
+/* 唯一色板来源：根目录《色彩规范.md》。页面与独立组件共享语义变量，严禁引入绿色。 */
 page, :host, .tabbar, .add-menu, .add-fab {
   font-family: "Songti SC", "Noto Serif CJK SC", "STSong", "Source Han Serif SC", Georgia, serif;
   --color-page: #FAFAFA;
@@ -15,6 +15,8 @@ page, :host, .tabbar, .add-menu, .add-fab {
   --color-brand-pressed: #B72D57;
   --color-brand-soft: #F9E6EC;
   --color-brand-subtle: #FFF6F9;
+  --color-accent: #5B6CFF;
+  --color-accent-soft: #EEF0FF;
   --color-success: #5B6CFF;
   --color-success-soft: #EEF0FF;
   --color-danger: #ED4956;
@@ -32,10 +34,121 @@ page, :host, .tabbar, .add-menu, .add-fab {
   --color-border: #333333;
   --color-divider: #333333;
   --color-brand: #E34A75;
+  --color-brand-pressed: #C83A63;
   --color-brand-soft: #252525;
   --color-brand-subtle: #1C1C1C;
+  --color-accent: #8A96FF;
+  --color-accent-soft: #252525;
   --color-success: #8A96FF;
   --color-success-soft: #252525;
   --color-danger: #FF6672;
   --color-danger-soft: #252525;
+}
+
+/* 圣诞夜 Noel：丝绒酒红 + 香槟金 + 霜雪珍珠白（无绿高奢风） */
+.skin-christmas {
+  --color-page: #FDFBF8;
+  --color-card: #FFFFFF;
+  --color-surface: #F8F2EA;
+  --color-text: #221619;
+  --color-secondary: #7A6769;
+  --color-muted: #A99596;
+  --color-border: #EADBC8;
+  --color-divider: #F2E7D9;
+  --color-brand: #B8253E;
+  --color-brand-pressed: #961B31;
+  --color-brand-soft: #FCEBEF;
+  --color-brand-subtle: #FFF7F8;
+  --color-accent: #C89B54;
+  --color-accent-soft: #FBF3E4;
+  --color-success: #5B6CFF;
+  --color-success-soft: #EEF0FF;
+}
+.dark-theme.skin-christmas {
+  --color-page: #141013;
+  --color-card: #1F181C;
+  --color-surface: #2B2126;
+  --color-text: #FAF4F1;
+  --color-secondary: #BBA9A6;
+  --color-muted: #847272;
+  --color-border: #3D2E33;
+  --color-divider: #33262A;
+  --color-brand: #DF435C;
+  --color-brand-pressed: #C2324A;
+  --color-brand-soft: #331D24;
+  --color-brand-subtle: #25161B;
+  --color-accent: #DFB56E;
+  --color-accent-soft: #2D251C;
+}
+
+/* 迪士尼星光：云雾浅紫 + 魔法蓝紫 + 仙女粉 + 星尘金 */
+.skin-disney {
+  --color-page: #F8F7FD;
+  --color-card: #FFFFFF;
+  --color-surface: #F1EFFB;
+  --color-text: #1B1833;
+  --color-secondary: #6F6B8C;
+  --color-muted: #9C98B8;
+  --color-border: #E2E0F5;
+  --color-divider: #ECEAF9;
+  --color-brand: #6C5CE7;
+  --color-brand-pressed: #5546CE;
+  --color-brand-soft: #EEEBFF;
+  --color-brand-subtle: #F7F5FF;
+  --color-accent: #E84393;
+  --color-accent-soft: #FDEBF4;
+  --color-success: #5B6CFF;
+  --color-success-soft: #EEF0FF;
+}
+.dark-theme.skin-disney {
+  --color-page: #101222;
+  --color-card: #181B32;
+  --color-surface: #232744;
+  --color-text: #F4F3FF;
+  --color-secondary: #ABA7CC;
+  --color-muted: #76729B;
+  --color-border: #32375B;
+  --color-divider: #2A2E4D;
+  --color-brand: #8F82FF;
+  --color-brand-pressed: #7667F0;
+  --color-brand-soft: #262247;
+  --color-brand-subtle: #1C1A38;
+  --color-accent: #F368A8;
+  --color-accent-soft: #331E30;
+}
+
+/* 生日快乐：奶油蛋糕白 + 派对玫瑰 + 烛光暖橘 + 马卡龙紫 */
+.skin-birthday {
+  --color-page: #FFFBF7;
+  --color-card: #FFFFFF;
+  --color-surface: #FDF1F5;
+  --color-text: #24181E;
+  --color-secondary: #7D6A73;
+  --color-muted: #AE9BA4;
+  --color-border: #F3DFE6;
+  --color-divider: #F8E9EE;
+  --color-brand: #E03E6B;
+  --color-brand-pressed: #C12D57;
+  --color-brand-soft: #FDE7EE;
+  --color-brand-subtle: #FFF5F8;
+  --color-accent: #F78C4A;
+  --color-accent-soft: #FFF1E7;
+  --color-success: #9B7BFF;
+  --color-success-soft: #F2EEFF;
+}
+.dark-theme.skin-birthday {
+  --color-page: #161116;
+  --color-card: #221A22;
+  --color-surface: #2E232E;
+  --color-text: #FFF6FA;
+  --color-secondary: #BCA8B4;
+  --color-muted: #86737F;
+  --color-border: #3F303F;
+  --color-divider: #352735;
+  --color-brand: #EC5B84;
+  --color-brand-pressed: #D2446D;
+  --color-brand-soft: #381F2A;
+  --color-brand-subtle: #281720;
+  --color-accent: #FCA56B;
+  --color-accent-soft: #33241B;
 }

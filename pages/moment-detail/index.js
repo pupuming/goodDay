@@ -1,4 +1,5 @@
 const store = require('../../utils/store')
+const themeManager = require('../../utils/theme-manager')
 const date = require('../../utils/date')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
@@ -21,7 +22,7 @@ Page({
     const synced = await store.refresh()
     if (getCurrentPages().slice(-1)[0] !== this) return
     if (!synced) return this.setData({ loading: false, syncFailed: true })
-    this.setData({ syncFailed: false, loading: false, themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' })
+    this.setData({ syncFailed: false, loading: false, themeClass: themeManager.getThemeClass() })
     this.loadMoment()
     if (this.focusComments && !this.didFocusComments) {
       this.didFocusComments = true
@@ -101,7 +102,7 @@ Page({
     const id = event.currentTarget.dataset.id
     const comment = this.data.comments.find(item => item.id === id)
     if (!comment?.mine || comment.deletedAt || this.data.commentBusy) return
-    const confirmColor = this.data.themeClass ? '#FF6672' : '#ED4956'
+    const confirmColor = themeManager.isDarkMode() ? '#FF6672' : '#ED4956'
     wx.showModal({ title: '删除这条评论？', confirmText: '删除', confirmColor, success: async result => {
       if (!result.confirm || this.data.commentBusy) return
       this.setData({ commentBusy: true })

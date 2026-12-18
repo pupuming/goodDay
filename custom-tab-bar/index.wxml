@@ -21,4 +21,8 @@
     <button class="add-option" hover-class="add-option-pressed" data-type="event" bindtap="chooseAddAction">添加新事件</button>
     <button class="add-option" hover-class="add-option-pressed" data-type="moment" bindtap="chooseAddAction">添加动态</button>
   </view>
+  <ai-assistant id="ai-assistant" themeClass="{{themeClass}}" hidden="{{addMenuOpen}}"
+    bind:skinchange="onAssistantSkinChange" bind:playegg="onAssistantPlayEgg"
+    bind:datarefresh="onAssistantDataRefresh" bind:questupdate="onAssistantQuestUpdate" />
 </block>
+<easter-egg-stage id="tab-egg-stage" />

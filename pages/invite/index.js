@@ -1,4 +1,5 @@
 const store = require('../../utils/store')
+const themeManager = require('../../utils/theme-manager')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
 
@@ -17,9 +18,7 @@ Page({
     this.setData({ topInset: system.contentTopInset(), fromCard: this.fromCard, code })
   },
   async onShow() {
-    let dark = false
-    try { dark = store.getSettings?.().theme === 'dark' } catch (_) {}
-    this.setData({ themeClass: dark ? 'dark-theme' : '' })
+    themeManager.applyPageTheme(this)
     if (this.fromCard) {
       if (!this.data.joinError) await this.acceptInvite()
       return
@@ -110,7 +109,7 @@ Page({
     if (this.removingMember) return
     const memberId = event.currentTarget.dataset.id
     const member = this.data.members.find(item => item.id === memberId)
-    const confirmColor = this.data.themeClass ? '#FF6672' : '#ED4956'
+    const confirmColor = themeManager.isDarkMode() ? '#FF6672' : '#ED4956'
     wx.showModal({
       title: member ? `移除「${member.name}」？` : '移除这位成员？',
       content: '已有的动态和回应会保留。之前发出的邀请码将失效。',

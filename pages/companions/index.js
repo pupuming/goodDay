@@ -1,4 +1,5 @@
 const store = require('../../utils/store')
+const themeManager = require('../../utils/theme-manager')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
 const { renderEmoji, firstGrapheme } = require('../../utils/emoji')
@@ -19,7 +20,7 @@ Page({
       return
     }
 
-    this.setData({ themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' })
+    themeManager.applyPageTheme(this)
     this.load()
     this.setData({ loaded: true })
   },

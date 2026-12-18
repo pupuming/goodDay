@@ -45,6 +45,10 @@ Component({
       type: Array,
       value: []
     },
+    skin: {
+      type: String,
+      value: 'default'
+    },
     dark: {
       type: Boolean,
       value: false

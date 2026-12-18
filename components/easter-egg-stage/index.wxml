@@ -1,0 +1,49 @@
+<view wx:if="{{visible}}" class="egg-stage egg-{{eggType}} {{fading ? 'is-fading' : ''}}">
+  <view class="egg-backdrop" bindtap="dismiss"></view>
+
+  <view wx:if="{{eggType === 'hug'}}" class="hug-ripples" aria-hidden="true">
+    <view class="hug-ripple r1"></view>
+    <view class="hug-ripple r2"></view>
+    <view class="hug-ripple r3"></view>
+  </view>
+
+  <view class="egg-canvas" aria-hidden="true">
+    <block wx:for="{{rendered}}" wx:key="id">
+      <view wx:if="{{item.kind === 'avatar'}}" class="egg-hug-avatar" style="{{item.style}}">
+        <view class="egg-hug-ring">
+          <image wx:if="{{item.avatarUrl}}" class="egg-hug-img" src="{{item.avatarUrl}}" mode="aspectFill" />
+          <text wx:else class="egg-hug-initial">{{item.initial}}</text>
+        </view>
+        <text class="egg-hug-name">{{item.name}}</text>
+      </view>
+      <view wx:elif="{{item.kind === 'cloud'}}" class="egg-pupu-cloud tone-{{item.tone}}" style="{{item.style}}">
+        <text wx:if="{{item.label}}" class="egg-pupu-tag">{{item.label}}</text>
+      </view>
+      <view wx:else class="egg-p egg-{{item.kind}} tone-{{item.tone}}" style="{{item.style}}"></view>
+    </block>
+  </view>
+
+  <view class="egg-banner">
+    <text class="egg-banner-text">{{caption}}</text>
+  </view>
+
+  <view wx:if="{{eggType === 'meteor' && eventId}}" class="egg-meteor-panel" catchtap="noop">
+    <view class="meteor-wish-row">
+      <input class="meteor-wish-input" value="{{wishDraft}}" maxlength="40" placeholder="趁流星划过，写下一个心愿…" placeholder-class="meteor-placeholder" bindinput="onWishInput" confirm-type="send" bindconfirm="submitWish" />
+      <view class="meteor-wish-btn {{wishSending ? 'is-busy' : ''}}" aria-role="button" bindtap="submitWish">{{wishSending ? '许愿中' : '✦ 许愿'}}</view>
+    </view>
+    <view wx:if="{{wishes.length}}" class="meteor-wish-list">
+      <view wx:for="{{wishes}}" wx:key="id" class="meteor-wish-item">
+        <text class="meteor-wish-author">{{item.authorName}}：</text>
+        <text class="meteor-wish-copy">{{item.text}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="egg-footer" catchtap="noop">
+    <view wx:if="{{canCounter && eggType === 'pupu'}}" class="egg-action-btn is-primary" aria-role="button" bindtap="counterEgg">💨 立刻反击给 {{fromName || 'TA'}}</view>
+    <view wx:elif="{{canCounter && eggType === 'fireworks'}}" class="egg-action-btn is-primary" aria-role="button" bindtap="counterEgg">🎆 回送烟花给 {{fromName || 'TA'}}</view>
+    <view wx:elif="{{canCounter && eggType === 'hug'}}" class="egg-action-btn is-primary" aria-role="button" bindtap="counterEgg">🫂 回抱 {{fromName || 'TA'}}</view>
+    <view class="egg-action-btn is-ghost" aria-role="button" bindtap="dismiss">{{eggType === 'pupu' ? '原谅TA' : '收好'}}</view>
+  </view>
+</view>

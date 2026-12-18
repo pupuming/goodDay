@@ -1,5 +1,6 @@
 const { coverStyle, systemCover, FALLBACK_COVER } = require('../../utils/event-cover')
 const store = require('../../utils/store')
+const themeManager = require('../../utils/theme-manager')
 const date = require('../../utils/date')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
@@ -20,7 +21,7 @@ Page({
       if (this.stopTimer) this.stopTimer()
       return
     }
-    this.setData({ themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '' })
+    themeManager.applyPageTheme(this)
     this.load()
     this.setData({ loaded: true })
   },

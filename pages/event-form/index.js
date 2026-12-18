@@ -1,6 +1,7 @@
 const date = require('../../utils/date')
 const deletion = require('../../utils/event-deletion')
 const store = require('../../utils/store')
+const themeManager = require('../../utils/theme-manager')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
 const { chooseEventPlace, samePlace, destinationImage } = require('../../utils/places')
@@ -22,7 +23,7 @@ Page({
   async onLoad(options) {
     this.options = options || {}
     this.eventId = this.options.id || ''
-    this.setData({ topInset: system.contentTopInset(), themeClass: store.getSettings().theme === 'dark' ? 'dark-theme' : '', editing: Boolean(this.eventId) })
+    this.setData({ topInset: system.contentTopInset(), themeClass: themeManager.getThemeClass(), editing: Boolean(this.eventId) })
     if (!store.getState() && !await store.refresh()) { this.setData({ unavailable: true, retryable: true, unavailableReason: '连接失败，这场相聚暂时无法编辑。' }); return }
     const now = new Date()
     const defaultStart = new Date(now.getTime() + 86400000)
