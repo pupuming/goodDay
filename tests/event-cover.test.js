@@ -29,11 +29,11 @@ test('首页封面编辑向所有相聚成员展示，并提供照片预览、�
   t.mock.method(store, 'getMemberEvent', id => id === event.id ? event : undefined)
   t.mock.method(store, 'getState', () => ({ user: { id: 'member' } }))
   const owner = pageWith({ hasEvent: true, canEditCover: true, event })
-  owner.homeCover = { version: 'v1', src: 'cover', style: 'custom' }
+  owner.gallery = { slides: [{ id: 'legacy', src: 'cover' }] }
   owner.openCoverEditor()
   assert.equal(owner.data.coverEditorOpen, true)
   assert.equal(owner.data.coverDraftSrc, 'cover')
-  assert.equal(owner.data.coverDraftMode, 'crop')
+  assert.equal(owner.data.coverCropReady, true)
   assert.deepEqual([owner.data.coverZoom, owner.data.coverX, owner.data.coverY], [1.4, 20, 70])
   assert.equal(owner.covered, true)
   owner.closeCoverEditor()
@@ -57,21 +57,21 @@ test('构图与恢复仅在保存时提交，取消恢复丢弃草稿', async t 
   const event = { id: 'group', customCoverVersion: 'old', coverRevision: 'r1', coverImage: 'system',
     customCoverCrop: { zoom: 1.2, x: 30, y: 60 } }
   const page = pageWith({ hasEvent: true, canEditCover: true, event })
-  page.homeCover = { version: 'old', src: 'custom', style: 'custom' }
+  page.gallery = { slides: [{ id: 'legacy', src: 'custom' }] }
   page.load = () => {}
   const writes = []
-  store.saveEventCover ??= async () => {}
-  t.mock.method(store, 'saveEventCover', async (...args) => {
+  store.saveEventCovers ??= async () => {}
+  t.mock.method(store, 'saveEventCovers', async (...args) => {
     writes.push(args)
     return { coverVersion: 'new' }
   })
   t.mock.method(store, 'getMemberEvent', () => event)
   t.mock.method(store, 'getState', () => ({ user: { id: 'owner' } }))
-  global.wx = { showToast() {} }
+  global.wx = { showToast() {}, showModal({ success }) { success({ confirm: true }) } }
 
   page.openCoverEditor()
   await page.saveCover()
-  assert.deepEqual(writes[0], ['group', 'crop', '', { zoom: 1.2, x: 30, y: 60 }, 'old', 'r1'])
+  assert.deepEqual(writes[0], ['group', [{id: 'legacy', src: 'custom', crop: { zoom: 1.2, x: 30, y: 60 }}], 'r1'])
   assert.equal(page.data.coverEditorOpen, false)
 
   page.openCoverEditor()
@@ -83,5 +83,34 @@ test('构图与恢复仅在保存时提交，取消恢复丢弃草稿', async t 
   assert.equal(page.data.coverDraftSrc, 'custom')
   page.restoreCover()
   await page.saveCover()
-  assert.deepEqual(writes[1], ['group', 'restore', '', null, 'old', 'r1'])
+  assert.deepEqual(writes[1], ['group', [], 'r1'])
+})
+
+test('多张封面切换、独立构图、排序和移除不影响原始列表', t => {
+  const event = { id: 'group', customCoverVersion: 'v', customCovers: ['a','b'].map(id => ({ id, crop: { zoom: 1, x: 50, y: 50 } })) }
+  t.mock.method(store, 'getMemberEvent', () => event)
+  t.mock.method(store, 'getState', () => ({ user: { id: 'owner' } }))
+  const page = pageWith({ event })
+  page.gallery = { slides: event.customCovers.map(({id}) => ({id, src:id})) }
+  page.selectedCover = 'b'
+  page.openCoverEditor()
+  page.onCoverAdjustment({ currentTarget: { dataset: { axis: 'zoom' } }, detail: { value: 2 } })
+  page.moveCover({ currentTarget: { dataset: { to: 0 } } })
+  assert.equal(page.data.coverDraftSrc, 'b')
+  assert.equal(page.data.coverZoom, 2)
+  assert.equal(event.customCovers[1].crop.zoom, 1)
+  page.removeCover()
+  assert.equal(page.data.coverDraftSrc, 'a')
+  assert.equal(page.data.coverZoom, 1)
+  page.closeCoverEditor()
+  assert.equal(event.customCovers.length, 2)
+})
+
+test('首页与详情使用三秒轮播，进行中仅保留动态照片轮播', () => {
+  const template = name => fs.readFileSync(require.resolve('../' + name + '/index.wxml'), 'utf8')
+  for (const page of ['home','event']) assert.match(template('pages/' + page), /<event-cover /)
+  assert.match(template('components/event-cover'), /interval="3000"/)
+  assert.match(template('components/event-cover'), /catchtouchstart="start"/)
+  assert.doesNotMatch(template('pages/during'), /event-cover|journey-card/)
+  assert.match(template('pages/during'), /post-swiper/)
 })

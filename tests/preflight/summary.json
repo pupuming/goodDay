@@ -1,0 +1,77 @@
+[
+  {
+    "label": "home",
+    "selector": ".home-page",
+    "status": "PASS",
+    "errors": [],
+    "memberEvent": true
+  },
+  {
+    "label": "event",
+    "selector": ".route-back",
+    "returnedHome": true,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "label": "during",
+    "selector": ".during-page",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "label": "invite",
+    "selector": ".member-count",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "label": "invalid-card",
+    "selector": ".invite-caption",
+    "returnedHome": true,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "label": "comments",
+    "selector": ".empty-state",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "label": "event-form",
+    "selector": ".submit-button",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "label": "dynamic",
+    "selector": ".dynamic-header",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "label": "memories",
+    "selector": ".memory-map-section",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "label": "event-list",
+    "selector": ".page-heading",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "label": "companions",
+    "selector": ".page-heading",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "label": "settings",
+    "selector": ".settings-profile",
+    "status": "PASS",
+    "errors": []
+  }
+]

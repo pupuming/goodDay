@@ -1,5 +1,7 @@
 {
   "navigationBarTitleText": "拾光",
-  "usingComponents": {},
+  "usingComponents": {
+    "event-cover": "/components/event-cover/index"
+  },
   "enablePullDownRefresh": true
 }

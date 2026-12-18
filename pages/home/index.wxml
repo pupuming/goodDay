@@ -11,7 +11,6 @@
     <view class="home-today-mood" aria-role="button" aria-label="编辑今日心情" bindtap="editTodayMood">
       <text class="home-today-mood-label">今日心情 ·</text>
       <text class="home-today-mood-value">{{todayMoodDisplay}}</text>
-      <text class="home-mood-chevron">⌄</text>
     </view>
     <view class="group-nav">
       <button class="group-arrow" aria-label="上一场相聚" disabled="{{!hasPreviousGroup || groupChanging || groupRefreshing}}" bindtap="moveGroup" data-direction="-1">
@@ -47,7 +46,7 @@
         <text wx:else>{{item.initial || item.name[0]}}</text>
       </view></view><text class="person-name">{{item.name}}</text><text wx:if="{{item.dailyMood}}" class="person-daily-mood">今日心情 · <text class="person-daily-mood-value">{{item.dailyMood}}</text></text></view></view>
     </view>
-    <view class="hero-photo-frame"><image class="hero-photo" src="{{heroImage}}" data-src="{{heroImage}}" binderror="onHeroImageError" mode="aspectFill" style="{{heroCoverStyle}}" /><button class="hero-cover-edit" aria-label="更换相聚封面" catchtap="openCoverEditor">更换封面</button></view>
+    <view class="hero-photo-frame"><event-cover slides="{{coverSlides}}" identity="{{coverKey}}" fallback="{{heroImage}}" paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen}}" bind:failed="onHeroImageError" bind:selected="onCoverSelected"/><button class="hero-cover-edit" aria-label="管理相聚封面" catchtap="openCoverEditor">管理封面</button></view>
     <view class="hero-caption"><text class="hero-caption-kicker">{{phaseCopy.chapter}}</text><text class="hero-caption-title">{{event.subtitle || event.title}}</text><text class="hero-caption-place">{{eventRoute}}</text></view>
     <view class="count-footer"><text>{{lastSeenLabel}}</text><text class="arrow-link">{{phaseCopy.action}}　↗</text></view>
   </view>
@@ -71,7 +70,6 @@
   <view class="home-today-mood empty-home-mood" aria-role="button" aria-label="编辑今日心情" bindtap="editTodayMood">
     <text class="home-today-mood-label">今日心情 ·</text>
     <text class="home-today-mood-value">{{todayMoodDisplay}}</text>
-    <text class="home-mood-chevron">⌄</text>
   </view>
   <text class="empty-title">把想念的日子，过成值得记住的日子。</text>
   <text class="empty-copy">点击右下角的「＋」创建第一次相聚。</text>
@@ -93,10 +91,10 @@
       <view class="entry-content">
         <view class="entry-heading">
           <view class="entry-heading-copy"><text class="entry-prompt">今天心情怎么样？</text><text class="entry-subtitle">选一个最接近此刻感受的状态</text></view>
-          <button class="entry-skip" disabled="{{entrySaving}}" bindtap="skipEntry">跳过</button>
+          <view class="entry-skip {{entrySaving ? 'disabled' : ''}}" aria-role="button" bindtap="skipEntry">跳过</view>
         </view>
         <view class="entry-moods">
-          <button wx:for="{{entryMoods}}" wx:key="label" class="entry-mood {{selectedEntryMood === item.label ? 'selected' : ''}}" disabled="{{entrySaving}}" data-mood="{{item.label}}" bindtap="selectEntryMood"><text class="entry-mood-emoji" aria-hidden="true">{{item.emoji}}</text><text>{{item.label}}</text></button>
+          <view wx:for="{{entryMoods}}" wx:key="label" class="entry-mood {{selectedEntryMood === item.label ? 'selected' : ''}} {{entrySaving ? 'disabled' : ''}}" aria-role="button" aria-pressed="{{selectedEntryMood === item.label}}" data-mood="{{item.label}}" bindtap="selectEntryMood"><text class="entry-mood-emoji" aria-hidden="true">{{item.emoji}}</text><text>{{item.label}}</text></view>
         </view>
         <view class="entry-visibility {{entryMoodShared ? 'checked' : ''}} {{entrySaving ? 'disabled' : ''}}" aria-role="button" aria-pressed="{{entryMoodShared}}" bindtap="toggleEntryMoodSharing"><text class="entry-visibility-icon" aria-hidden="true">✓</text><text class="entry-visibility-copy">你参与的共同事件中的陪伴成员可见</text></view>
         <text wx:if="{{entrySaving}}" class="entry-hint">正在保存…</text>
@@ -151,29 +149,45 @@
 
 <view wx:if="{{coverEditorOpen}}" class="home-modal cover-editor-overlay {{themeClass}}" catchtap="noop">
   <view class="home-modal-sheet cover-editor-sheet">
-    <view class="home-modal-header"><view><text class="home-modal-title">相聚封面</text><text class="home-modal-subtitle">{{event.title}}</text></view><button class="cover-editor-close" aria-label="关闭" disabled="{{coverSaving}}" bindtap="closeCoverEditor">×</button></view>
+    <view class="home-modal-header"><view><text class="home-modal-title">管理封面</text><text class="home-modal-subtitle">{{event.title}}</text></view><button class="cover-editor-close" aria-label="关闭" disabled="{{coverSaving}}" bindtap="closeCoverEditor">×</button></view>
     <scroll-view class="cover-editor-content" scroll-y enhanced show-scrollbar="{{false}}">
       <view class="cover-editor-preview">
         <image src="{{coverDraftSrc}}" mode="aspectFill" style="{{coverDraftStyle}}" />
         <view class="cover-editor-shade"></view>
         <view class="cover-editor-caption"><text class="cover-editor-kicker">{{phaseCopy.chapter}}</text><text class="cover-editor-title">{{event.subtitle || event.title}}</text><text>{{eventRoute || '地点待添加'}}</text></view>
       </view>
-      <view class="cover-editor-sources">
-        <button class="cover-editor-album" disabled="{{coverSaving || coverPicking || coverConflict}}" bindtap="chooseCover">从相册上传</button>
-        <button class="cover-editor-change" disabled="{{coverSaving || coverPicking || coverConflict || !coverHasCustom || coverDraftMode === 'restore'}}" bindtap="restoreCover">恢复系统封面</button>
+      <view class="cover-editor-adjust-head"><text>封面照片 {{coverThumbs.length}} / 6</text><text>{{coverThumbs.length > 1 ? '拖动照片调整顺序' : '添加两张及以上可轮播'}}</text></view>
+      <view class="cover-thumbs">
+        <view wx:for="{{coverThumbs}}" wx:key="id" class="cover-thumb {{coverIndex === index ? 'cover-chosen' : ''}}" data-index="{{index}}"
+          bindtouchstart="startCoverDrag" catchtouchmove="dragCover" bindtouchend="endCoverDrag" bindtouchcancel="endCoverDrag">
+          <image wx:if="{{item.src}}" src="{{item.src}}" mode="aspectFill" style="{{item.style}}"/>
+          <text>{{index === 0 ? '首图' : index + 1}}</text>
+        </view>
+        <button wx:if="{{coverThumbs.length < 6}}" class="cover-add" disabled="{{coverSaving || coverPicking || coverConflict}}" bindtap="chooseCover" aria-label="从相册添加照片">＋</button>
       </view>
-      <view class="cover-editor-adjust-head"><text>调整构图</text><text>实时预览</text></view>
+      <block wx:if="{{coverThumbs.length}}">
+        <view class="cover-editor-sources">
+          <button disabled="{{!coverIndex}}" data-to="{{coverIndex - 1}}" bindtap="moveCover" aria-label="向前移动">‹</button>
+          <button disabled="{{!coverIndex}}" data-to="0" bindtap="moveCover">设为首图</button>
+          <button data-mode="replace" bindtap="chooseCover">替换照片</button>
+          <button class="cover-remove" bindtap="removeCover">删除</button>
+          <button disabled="{{coverIndex + 1 >= coverThumbs.length}}" data-to="{{coverIndex + 1}}" bindtap="moveCover" aria-label="向后移动">›</button>
+        </view>
+        <text class="cover-editor-error" wx:if="{{!coverCropReady}}">照片暂未载入，可等待或替换照片</text>
+        <view class="cover-editor-adjust-head"><text>调整构图</text><text bindtap="resetCoverCrop">重置构图</text></view>
       <view class="cover-adjustments">
         <view class="cover-adjustment"><text>缩放</text><slider aria-label="缩放" min="1" max="2.5" step="0.01" value="{{coverZoom}}" disabled="{{coverSaving || coverPicking || coverConflict || !coverCropReady}}" activeColor="{{themeClass ? '#E34A75' : '#D83B68'}}" backgroundColor="{{themeClass ? '#333333' : '#E8E8E8'}}" block-size="16" data-axis="zoom" bindchanging="onCoverAdjustment" bindchange="onCoverAdjustment" /><text>{{coverZoom}}×</text></view>
         <view class="cover-adjustment"><text>左右位置</text><slider aria-label="左右位置" min="0" max="100" value="{{coverX}}" disabled="{{coverSaving || coverPicking || coverConflict || !coverCropReady}}" activeColor="{{themeClass ? '#E34A75' : '#D83B68'}}" backgroundColor="{{themeClass ? '#333333' : '#E8E8E8'}}" block-size="16" data-axis="x" bindchanging="onCoverAdjustment" bindchange="onCoverAdjustment" /><text>{{coverX}}%</text></view>
         <view class="cover-adjustment"><text>上下位置</text><slider aria-label="上下位置" min="0" max="100" value="{{coverY}}" disabled="{{coverSaving || coverPicking || coverConflict || !coverCropReady}}" activeColor="{{themeClass ? '#E34A75' : '#D83B68'}}" backgroundColor="{{themeClass ? '#333333' : '#E8E8E8'}}" block-size="16" data-axis="y" bindchanging="onCoverAdjustment" bindchange="onCoverAdjustment" /><text>{{coverY}}%</text></view>
       </view>
+        <button class="cover-restore" bindtap="restoreCover">恢复系统封面</button>
+      </block>
     </scroll-view>
     <view wx:if="{{coverError}}" class="cover-editor-error" role="alert">{{coverError}}</view>
     <view class="cover-editor-actions">
       <button class="cover-editor-change" disabled="{{coverSaving}}" bindtap="closeCoverEditor">取消</button>
       <button wx:if="{{coverConflict}}" class="cover-editor-save" loading="{{coverSaving}}" disabled="{{coverSaving}}" bindtap="reloadCoverDraft">检查云端封面</button>
-      <button wx:else class="cover-editor-save" loading="{{coverSaving}}" disabled="{{coverSaving || coverPicking || (coverDraftMode === 'crop' && !coverCropReady)}}" bindtap="saveCover">保存封面</button>
+      <button wx:else class="cover-editor-save" loading="{{coverSaving}}" disabled="{{coverSaving || coverPicking}}" bindtap="saveCover">保存封面</button>
     </view>
   </view>
 </view>

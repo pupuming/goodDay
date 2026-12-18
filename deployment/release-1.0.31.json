@@ -1,0 +1,16 @@
+{
+  "version": "1.0.31",
+  "appId": "wx3010a5fbe5e2a213",
+  "uploadedAt": "2026-12-18T13:15:54+08:00",
+  "packageBytes": 1004484,
+  "description": "首页与相聚详情支持最多6张共享封面，每3秒轮播，进行中页移除顶部封面",
+  "experienceVersion": true,
+  "cloudFunctions": [
+    {
+      "name": "shiguangData",
+      "environment": "nonline-d5gidzvdec12faa19",
+      "deployed": true,
+      "sourceVerified": true
+    }
+  ]
+}

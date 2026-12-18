@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "时间线",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "event-cover": "/components/event-cover/index"
+  }
 }

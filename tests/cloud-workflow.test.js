@@ -4,75 +4,7 @@ const fs = require('node:fs')
 const vm = require('node:vm')
 const crypto = require('node:crypto')
 
-function setup(security = { msgSecCheck: async () => ({ errCode: 0, result: { suggest: 'pass' } }), imgSecCheck: async () => ({ errCode: 0 }) }) {
-  const tables = new Map()
-  const db = {
-    serverDate: () => Date.now(),
-    command: {
-      in: ids => new Set(ids),
-      lte: value => actual => actual <= value,
-      exists: expected => actual => (actual !== undefined) === expected,
-      all: ids => ({ all: new Set(ids) })
-    },
-    collection(name) {
-      if (!tables.has(name)) tables.set(name, new Map())
-      const table = tables.get(name)
-      return {
-        doc(id) {
-          return {
-            get: async () => ({ data: structuredClone(table.get(id)) }),
-            set: async ({ data }) => table.set(id, { ...data, _id: id }),
-            update: async ({ data }) => {
-              if (!table.has(id)) return { stats: { updated: 0 } }
-              table.set(id, { ...table.get(id), ...data })
-              return { stats: { updated: 1 } }
-            },
-            remove: async () => table.delete(id)
-          }
-        },
-        where(filter) {
-          const values = [...table.values()].filter(row => Object.entries(filter).every(([k, v]) =>
-            v instanceof Set ? v.has(row[k]) : v?.all instanceof Set ? [...v.all].every(value => row[k]?.includes(value)) : typeof v === 'function' ? v(row[k]) : row[k] === v))
-          return {
-            field: fields => ({ limit: size => ({ get: async () => ({ data: values.slice(0, size).map(row =>
-              Object.fromEntries(Object.keys(fields).map(k => [k, row[k]]))) }) }) }),
-            orderBy: () => ({ skip: offset => ({ limit: size => ({
-              get: async () => ({ data: structuredClone(values.slice(offset, offset + size)) })
-            }) }) })
-          }
-        }
-      }
-    },
-    runTransaction: fn => fn(db)
-  }
-  const api = {}
-  let account
-  let now = Date.now()
-  class TestDate extends Date {
-    static now() { return now }
-  }
-  const sdk = {
-    init() {}, openapi: { security, wxacode: { getUnlimited: async () => ({ buffer: Buffer.from('png') }) } },
-    database: () => db,
-    getWXContext: () => ({ APPID: 'wx3010a5fbe5e2a213', OPENID: account })
-  }
-  vm.runInNewContext(fs.readFileSync(require.resolve('../cloudfunctions/shiguangData'), 'utf8'), {
-    exports: api, require: name => name === 'crypto' ? crypto : name.startsWith('./') ? require('../cloudfunctions/shiguangData/' + name.slice(2)) : sdk, console, Buffer, Date: TestDate
-  })
-  const call = async (user, action, ...args) => {
-    account = user
-    const id = crypto.createHash('sha256').update('wx3010a5fbe5e2a213:' + user).digest('hex')
-    if (user && !tables.get('users')?.has(id)) await db.collection('users').doc(id).set({ data: {} })
-    return api.main({ action, args })
-  }
-  call.advance = ms => { now += ms }
-  call.tables = tables
-  call.cleanup = async () => {
-    account = undefined
-    return api.main({ Type: 'Timer', TriggerName: 'shiguangCleanup' })
-  }
-  return call
-}
+const { setup } = require('./helpers/cloud-fixture')
 
 const event = { id: 'group', title: '出发', startAt: 10, endAt: Date.now() + 86400000 }
 test('已发布动态和回应读取当前昵称，共同成员才能读取对方的头像', async () => {
@@ -192,7 +124,7 @@ test('今日个人心情按设备本地日期记录，并展示给所有共同�
   assert.equal((await call('甲', 'saveDailyMood', today, '忙碌', timezoneOffset)).ok, false)
   const tomorrow = businessDay(now + 86400000)
   assert.equal((await call('乙', 'completeDailyMoodPrompt', tomorrow, timezoneOffset)).state.dailyMoodPromptDate, tomorrow)
-  assert.equal((await call('甲', 'saveDailyMood', today, '忙碌', 0)).ok, true)
+  assert.equal((await call('甲', 'saveDailyMood', today, '忙碌', 0)).ok, false)
   assert.equal((await call('甲', 'saveDailyMood', today, '忙碌', 841)).ok, false)
   assert.equal((await call('甲', 'saveDailyMood', today, '不开心', timezoneOffset)).ok, false)
   const noEventState = await call('丙', 'snapshot')
@@ -696,4 +628,57 @@ test('invite QR generation validates the active creator invitation and returns t
   const qr = await call('甲', 'inviteQRCode', event.id, code, 'trial')
   assert.equal(qr.qrBase64, Buffer.from('png').toString('base64'))
   assert.equal((await call('乙', 'inviteQRCode', event.id, code, 'trial')).ok, false)
+})
+
+test('六张封面共享、独立排序、旧版首图、隔离动态、冲突和草稿清理', async () => {
+  const call = setup()
+  await call('甲', 'upsertEvent', event)
+  const { code } = await call('甲', 'invite', event.id)
+  await call('乙', 'join', code)
+  const crop = { zoom: 1, x: 50, y: 50 }
+  const list = []
+  for (let i=0; i<7; i++) {
+    const item = await call('甲','uploadEventCover',event.id,'/9j/abc' + i)
+    assert.ok(item.file)
+    list.push({ id:item.file, crop })
+  }
+  const save = (who, items, rev='') => call(who,'saveEventCovers',event.id,items,rev)
+  assert.equal((await save('甲',list)).ok,false)
+  assert.equal((await save('乙',[list[0]])).ok,false)
+  assert.equal((await save('丙',[])).ok,false)
+  assert.equal((await call('甲','addMoment',event.id,{text:'动态',images:[list[0].id]})).ok,false)
+  const { file } = await call('甲','upload',event.id,'/9j/zzz0')
+  assert.equal((await save('甲',[{id:file,crop}])).ok,false)
+  const saved = await save('甲',list.slice(0,6))
+  assert.equal(saved.customCovers.length,6)
+  assert.ok(!JSON.stringify(saved).includes('/9j/'))
+  const version = saved.coverVersion
+  assert.equal((await call('乙','eventCover',event.id,version)).content,'/9j/abc0')
+  assert.equal((await call('乙','eventCover',event.id,version,list[4].id)).content,'/9j/abc4')
+  assert.equal((await call('乙','eventCover',event.id,version,list[6].id)).ok,false)
+  assert.equal((await call('丙','eventCover',event.id,version)).ok,false)
+  assert.equal((await call('甲','saveEventCover',event.id,'restore','',null,version)).ok,false)
+  assert.equal((await save('乙',[])).code,'COVER_CONFLICT')
+  const next=await save('乙',[{...list[2],crop:{...crop,zoom:2}},list[1]],version)
+  assert.equal(next.crop.zoom,2)
+  assert.equal((await call('甲','eventCover',event.id,next.coverVersion)).content,'/9j/abc2')
+  assert.equal(call.tables.get('moment_media').has(list[0].id), false)
+  call.advance(86400001)
+  await call.cleanup()
+  assert.equal(call.tables.get('moment_media').size,2)
+  assert.equal((await save('甲',[],next.coverRevision)).ok,true)
+  assert.equal(call.tables.get('moment_media').size,0)
+})
+
+test('旧单图首次保存迁移，旧客户端仍可调整单张构图并恢复',async()=>{
+  const call=setup()
+  await call('甲','upsertEvent',event)
+  const crop={zoom:1.2,x:30,y:40}
+  const old=await call('甲','saveEventCover',event.id,'image','/9j/1234',crop,'')
+  const next=await call('甲','saveEventCovers',event.id,[{id:'legacy',crop}],old.coverRevision)
+  assert.equal((await call('甲','eventCover',event.id,next.coverVersion)).content,'/9j/1234')
+  const changed=await call('甲','saveEventCover',event.id,'crop','',{...crop,x:20},next.coverVersion)
+  assert.equal(changed.crop.x,20)
+  assert.equal((await call('甲','saveEventCover',event.id,'restore','',null,changed.coverVersion)).ok,true)
+  assert.equal(call.tables.get('moment_media').size,0)
 })

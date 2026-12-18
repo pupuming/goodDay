@@ -216,3 +216,32 @@ test('自定义相聚封面按版本缓存，并忽略退出页面后的迟到�
   assert.equal(updates[0].src, 'data:image/jpeg;base64,/9j/jpeg')
   assert.deepEqual(updates[0].crop, { zoom: 1.5, x: 42, y: 61 })
 })
+
+test('封面保存按确认回执更新本地事件，不再读取整场快照', async t => {
+  const cloudPath = require.resolve('../utils/cloud-data')
+  delete require.cache[cloudPath]
+  const data = require(cloudPath)
+  const event = { id: 'group', memberIds: ['alice'], moments: [], customCoverVersion: '', coverRevision: 'r1' }
+  let snapshotCalls = 0
+  let saveCalls = 0
+  global.getApp = () => ({ loginToCloud: async () => 'alice' })
+  global.wx = { showToast() {}, cloud: { callFunction: async ({ data: request }) => {
+    if (request.action === 'snapshot') {
+      snapshotCalls++
+      return { result: { ok: true, state: { user: { id: 'alice' }, events: [event] } } }
+    }
+    assert.equal(request.action, 'saveEventCovers')
+    saveCalls++
+    return { result: { ok: true, actorId: 'alice', coverVersion: 'v2', coverRevision: 'r2',
+      customCovers: [{ id: 'cover-1', crop: { zoom: 1, x: 50, y: 50 } }], crop: { zoom: 1, x: 50, y: 50 } } }
+  } } }
+  assert.equal(await data.refresh(), true)
+  await assert.rejects(data.saveEventCovers('group', [{ path: '/tmp/new-cover.jpg', crop: { zoom: 1, x: 50, y: 50 } }], 'stale'),
+    error => error.code === 'COVER_CONFLICT')
+  assert.equal(saveCalls, 0)
+  const saved = await data.saveEventCovers('group', [{ id: 'cover-1', crop: { zoom: 1, x: 50, y: 50 } }], 'r1')
+  assert.equal(saved.coverVersion, 'v2')
+  assert.equal(snapshotCalls, 1)
+  assert.equal(data.getState().events[0].customCovers[0].id, 'cover-1')
+  assert.equal(data.getState().events[0].coverRevision, 'r2')
+})

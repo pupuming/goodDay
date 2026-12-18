@@ -59,6 +59,8 @@
         "coverImage",
         "customCoverContent",
         "customCoverVersion",
+        "coverRevision",
+        "customCovers",
         "customCoverCrop",
         "anticipationCount",
         "inviteVersion",
@@ -187,13 +189,16 @@
     },
     {
       "name": "moment_media",
-      "description": "动态照片",
+      "description": "动态照片与独立封面记录，kind=cover 仅由相聚封面接口读写",
       "fields": [
         "_id",
         "eventId",
         "ownerId",
         "momentId",
         "content",
+        "kind",
+        "bound",
+        "securityVersion",
         "sortOrder",
         "createdAt"
       ],

@@ -125,6 +125,7 @@ Page({
     const darkMode = !!event.detail.value
     const theme = darkMode ? 'dark' : 'light'
     if (!store.saveSettings({ theme })) {
+      this.setData({ darkMode: !darkMode })
       wx.showToast({ title: '设置未能保存', icon: 'none' })
       return
     }

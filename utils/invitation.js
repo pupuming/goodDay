@@ -36,7 +36,9 @@ async function prepare(page, eventId) {
 
 function card(eventId, code) {
   const event = store.getMemberEvent(eventId)
-  if (!event || !code || (Number.isFinite(event.endAt) && Date.now() >= event.endAt)) return { title: '拾光', path: '/pages/home/index' }
+  if (!event || !code || event.creatorId !== store.getState()?.user?.id ||
+      event.memberIds.length >= store.MAX_EVENT_MEMBERS ||
+      (Number.isFinite(event.endAt) && Date.now() >= event.endAt)) return { title: '拾光', path: '/pages/home/index' }
   return {
     title: '邀请你加入「' + event.title + '」，点击即加入',
     path: '/pages/invite/index?code=' + encodeURIComponent(code),

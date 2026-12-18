@@ -37,19 +37,19 @@ async function purgeDeleted(db, now, read) {
     if (!await clearChildren(db, _id, 'eventId', children)) continue
     if (!await read(db, 'events', _id)) continue
     await db.collection('events').doc(_id).update({ data: {
-      purgedAt: now, title: '', subtitle: '', stopIds: [], memberIds: [], coverImage: '', customCoverContent: '', customCoverVersion: '', customCoverCrop: null, coverRevision: ''
+      purgedAt: now, title: '', subtitle: '', stopIds: [], memberIds: [], coverImage: '', customCovers: [], customCoverContent: '', customCoverVersion: '', customCoverCrop: null, coverRevision: ''
     } })
   }
 }
 
 async function cleanup(db, now, read) {
   const age = db.command.lte(now - DAY)
-  const pending = await batch(db, 'moment_media', { createdAt: age, momentId: db.command.exists(false) })
+  const pending = await batch(db, 'moment_media', { createdAt: age, momentId: db.command.exists(false), bound: db.command.exists(false) })
   for (const { _id } of pending) {
     // An older draft can still be submitted while cleanup runs.
     await db.runTransaction(async tx => {
       const row = await read(tx, 'moment_media', _id)
-      if (row && !row.momentId && row.createdAt <= now - DAY) await tx.collection('moment_media').doc(_id).remove()
+      if (row && !row.bound && !row.momentId && row.createdAt <= now - DAY) await tx.collection('moment_media').doc(_id).remove()
     })
   }
   await purgeDeleted(db, now, read)

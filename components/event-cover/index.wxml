@@ -1,0 +1,12 @@
+<block wx:if="{{slides.length > 1}}">
+  <swiper class="track" circular autoplay="{{visible && !paused && !touching}}" interval="3000" duration="350"
+    current="{{position}}" bindchange="changed" catchtouchstart="start" bindtouchend="end" bindtouchcancel="end">
+    <swiper-item wx:for="{{slides}}" wx:key="id">
+      <image class="photo" mode="aspectFill" src="{{item.src}}" style="{{item.style}}" data-src="{{item.src}}" binderror="failed"/>
+    </swiper-item>
+  </swiper>
+  <view class="dots" aria-label="相聚封面 第{{position+1}}张 共{{slides.length}}张">
+    <view wx:for="{{slides}}" wx:key="id" class="dot {{index === position ? 'selected' : ''}}"></view>
+  </view>
+</block>
+<image wx:else class="photo" mode="aspectFill" src="{{slides[0].src || fallback}}" style="{{slides[0].style || ''}}" data-src="{{slides[0].src || fallback}}" binderror="failed"/>

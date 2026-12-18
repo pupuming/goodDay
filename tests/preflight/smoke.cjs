@@ -16,7 +16,7 @@ async function main(){
   let errors=[]
   m.on('exception',e=>errors.push(e.message || String(e)))
   m.on('console',e=>{if(e.type==='error')errors.push(JSON.stringify(e.args))})
-  let id=process.env.EVENT_ID
+  let id=process.env.EVENT_ID, momentQuery
   async function check(name,selector,ready,query='',label=name,back=false){
     const row={label}
     try{
@@ -36,6 +36,10 @@ async function main(){
           if(!size.width||!size.height)continue
           row.selector=target
           if(name==='home' && !id)id=d.event?.id
+          if(name==='dynamic' && d.moments?.length){
+            const m=d.moments[0]
+            momentQuery='?eventId='+encodeURIComponent(m.eventId)+'&momentId='+encodeURIComponent(m.id)
+          }
           if(back){
             await (await p.$('.route-back')).tap()
             while(Date.now()<end && (await m.currentPage()).path!=='pages/home/index')await sleep(300)
@@ -80,6 +84,8 @@ async function main(){
     await check('event-list','.page-heading',synced)
     await check('companions','.page-heading',synced)
     await check('settings','.settings-profile',d=>d.accountStatus==='已登录')
+    await check('moment-detail',momentQuery?'.detail-post':'.detail-missing',
+      d=>synced(d)&&!d.loading&&(momentQuery?!!d.moment?.id:!d.moment?.id),momentQuery||'')
   }finally{m.disconnect()}
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1})

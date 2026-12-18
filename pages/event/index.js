@@ -1,4 +1,4 @@
-const { coverStyle, systemCover, FALLBACK_COVER } = require('../../utils/event-cover')
+const { loadGallery, galleryError } = require('../../utils/cover-gallery')
 const deletion = require('../../utils/event-deletion')
 const invitation = require('../../utils/invitation')
 const store = require('../../utils/store')
@@ -34,20 +34,19 @@ Page({
     return invitation.share.call(this, event)
   },
   data: {
-    loadState: 'loading', event: {}, eventCoverSrc: '', eventCoverStyle: '', phases: PHASES, selectedPhase: 'before', filteredMoments: [], composerOpen: false, draftText: '', draftImages: [], moods: ['期待', '开心', '平静', '感动'], selectedMood: '', selectedStopId: '', stopOptions: [], editingMomentId: '', submitting: false, isCreator: false, currentUserId: '', memberNames: '', eventRange: '', routeLabel: '', countdownText: '', phaseCaption: '', composerPlaceholder: '', recordAction: '', actualPhase: '', topInset: 32, themeClass: '' },
+    loadState: 'loading', event: {}, phases: PHASES, selectedPhase: 'before', filteredMoments: [], composerOpen: false, draftText: '', draftImages: [], moods: ['期待', '开心', '平静', '感动'], selectedMood: '', selectedStopId: '', stopOptions: [], editingMomentId: '', submitting: false, isCreator: false, currentUserId: '', memberNames: '', eventRange: '', routeLabel: '', countdownText: '', phaseCaption: '', composerPlaceholder: '', recordAction: '', actualPhase: '', topInset: 32, themeClass: '' },
   onLoad(options) {
     this.eventId = options.id || ''
     this.pendingCommentId = this.eventId && options.commentId
     this.setData({ topInset: system.contentTopInset() })
   },
-  onEventCoverError() {
-    const src = this.data.eventCoverStyle ? systemCover(this.data.event) : FALLBACK_COVER
-    if (src !== this.data.eventCoverSrc) this.setData({ eventCoverSrc: src, eventCoverStyle: '' })
-  },
+  onEventCoverError: galleryError,
   async onPullDownRefresh() {
     try { await this.onShow() } finally { wx.stopPullDownRefresh() }
   },
   async onShow() {
+    this.coverHidden = false
+    if (this.gallery?.retry) this.gallery = null
     if (this.data.deleteStage) return this.verifyDeletion()
     if (this.data.loadState === 'error') this.setData({ loadState: 'loading' })
     const synced = await store.refresh()
@@ -65,12 +64,12 @@ Page({
     this.setData({ loadState: 'ready' })
     invitation.prepare(this, this.eventId)
   },
-  onHide() { this.stopTimer() },
+  onHide() { this.coverHidden = true; this.stopTimer() },
   onUnload() { deletion.dispose(this); this.stopTimer() },
   loadEvent() {
     const event = store.getMemberEvent(this.eventId)
     if (!event) {
-      this.setData({ event: {}, eventCoverSrc: '', eventCoverStyle: '', filteredMoments: [] })
+      this.setData({ event: {}, filteredMoments: [] })
       return
     }
     const phase = date.phaseFor(event)
@@ -78,7 +77,7 @@ Page({
     const memberNames = store.getEventMembers(event).map(member => member.name).join('、')
     const selectedPhase = this.data.event.id && this.data.selectedPhase !== this.data.actualPhase ? this.data.selectedPhase : phase
     this.setData({
-      event: { ...event, moments: [] }, eventCoverSrc: systemCover(event), eventCoverStyle: '', isCreator: event.creatorId === userId, memberNames,
+      event: { ...event, moments: [] }, isCreator: event.creatorId === userId, memberNames,
       eventRange: [event.startAt, event.endAt].map(value => date.formatDate(value, { year: true })).join(' — '),
       place: event.location || event.stops?.[0] || null,
       routeLabel: (event.stops || []).map(stop => stop.name).join(' → '),
@@ -86,9 +85,7 @@ Page({
       selectedPhase, actualPhase: phase
     })
     this.loadStopOptions(event)
-    store.showEventCover?.(this, event, image => this.setData({
-      eventCoverSrc: image.src || systemCover(event), eventCoverStyle: image.src ? coverStyle(image.crop) : ''
-    }))
+    loadGallery(this, event)
     this.refreshPhase()
     this.refreshMoments()
     this.stopTimer()

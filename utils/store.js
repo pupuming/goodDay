@@ -536,7 +536,7 @@ module.exports = {
 function useCloud() {
   cloudData = require('./cloud-data')
   const actions = [
-    'upsertEvent', 'saveEventCover', 'deleteEvent', 'saveCompanion', 'removeCompanion', 'removeEventMember',
+    'upsertEvent', 'deleteEvent', 'saveCompanion', 'removeCompanion', 'removeEventMember',
     'addMoment', 'updateMoment', 'deleteMoment', 'toggleMomentLike', 'setMomentLike', 'setMemberStatus',
     'setCommentLike', 'addMomentComment', 'updateMomentComment', 'deleteMomentComment', 'increaseAnticipation',
     'saveDailyMood', 'removeDailyMood', 'completeDailyMoodPrompt', 'togglePreparation', 'savePreparation', 'deletePreparation'
@@ -567,7 +567,7 @@ function useCloud() {
   }
   module.exports.showAvatar = cloudData.showAvatar
   module.exports.showEventCover = cloudData.showEventCover
-  module.exports.saveEventCover = cloudData.saveEventCover
+  module.exports.saveEventCovers = cloudData.saveEventCovers
   module.exports.showAvatars = cloudData.showAvatars
   module.exports.saveProfile = cloudData.saveProfile
   module.exports.loadPhotos = cloudData.loadPhotos

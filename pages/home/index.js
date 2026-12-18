@@ -1,10 +1,11 @@
+const { loadGallery, galleryError, entries } = require('../../utils/cover-gallery')
 const invitation = require('../../utils/invitation')
 const store = require('../../utils/store')
 const date = require('../../utils/date')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
 const { chooseEventPlace, destinationImage } = require('../../utils/places')
-const { DEFAULT_CROP, FALLBACK_COVER, systemCover, coverStyle, coverRevision } = require('../../utils/event-cover')
+const { DEFAULT_CROP, systemCover, coverStyle, coverRevision } = require('../../utils/event-cover')
 const privacy = require('../../utils/privacy')
 
 const PENDING_INVITE_KEY = 'shiguang-pending-invite-event'
@@ -66,7 +67,7 @@ Page({
     selectedEntryMood: '', entryMoodShared: true, themeClass: '', prepCompleted: 0, prepTotal: 0,
     countdownProgress: 0, dateStamp: '', heroImage: '/assets/travel/travel-hero.jpg', ownStatus: '', anticipationHearts: [], heartOffset: 0, sensorOffset: 0, jarDragging: false,
     buddyStatus: '', coverEditorOpen: false, coverSaving: false, coverDraftSrc: '',
-    coverDraftMode: 'image', coverZoom: 1, coverX: 50, coverY: 50, statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusError: '', statusSaving: false, statusKeyboardHeight: 0,
+    coverThumbs: [], coverIndex: 0, coverZoom: 1, coverX: 50, coverY: 50, statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusError: '', statusSaving: false, statusKeyboardHeight: 0,
     statusPresets: ['很幸福', '期待见面', '今天也在想你', '准备出发啦', '忙里偷闲中', '保持好心情'],
     createModalOpen: false, createKeyboardHeight: 0, createTitle: '', createStartDate: '', createEndDate: '', createDateError: '', createPlace: null, choosingPlace: false, creating: false,
     inviteModalOpen: false, inviteEvent: {}, inviteMembers: [], inviteMemberCount: 1, inviteFull: false, shareCode: ''
@@ -81,6 +82,8 @@ Page({
     try { await this.onShow() } finally { wx.stopPullDownRefresh() }
   },
   async onShow() {
+    this.coverHidden = false
+    if (this.gallery?.retry) this.gallery = null
     const refresh = {}
     this.homeRefresh = refresh
     this.stopTimer()
@@ -159,7 +162,7 @@ Page({
     this.getTabBar()?.setCovered(this.data.coverEditorOpen || this.data.createModalOpen ||
       this.data.inviteModalOpen || this.data.entryVisible || this.data.statusEditorOpen)
   },
-  onHide() {
+  onHide() { this.coverHidden = true;
     this.homeRefresh = null
     this.invitationRequest = null
     this.cancelGroupChange({ groupRefreshing: false })
@@ -187,7 +190,7 @@ Page({
     if (!selected) {
       this.invitationRequest = null
       this.homeInviteKey = ''
-      this.homeCover = null
+      this.gallery = null
       this.coverEdit = null
       this.lastHomeActiveId = ''
       this.setData({
@@ -211,13 +214,7 @@ Page({
     }
     this.lastHomeActiveId = current.id
     const sameEvent = current.id === previousId
-    const coverVersion = current.customCoverVersion || ''
     if (!sameEvent) this.coverEdit = null
-    const cover = this.homeCover
-    const defaultSrc = systemCover(current)
-    const sameCover = sameEvent && cover?.version === coverVersion && cover.defaultSrc === defaultSrc
-    this.homeCover = sameCover ? cover : { version: coverVersion, defaultSrc, src: defaultSrc, style: '' }
-    const currentCover = this.homeCover
     const countdown = date.countdown(current.startAt, now)
     const upcomingBuddy = (state.companions || []).find(item => current.memberIds.includes(item.id))
     const duration = Math.max(1, current.startAt - (current.createdAt || current.startAt))
@@ -255,19 +252,12 @@ Page({
       eventBuddy: memberAvatars.slice(1).map(item => item.name).join('、') || '大家', lastSeenLabel, monthLabel: date.businessDateLabel().split('月')[0] + '月', prepItems,
       prepCompleted, prepTotal: prepItems.length, countdownProgress, dateStamp: date.businessTime(Date.now()),
       todayMood: ownMood, todayMoodDisplay: ownMood || '未记录',
-      heroImage: currentCover.src, hasOwnDailyMood: Boolean(ownMood), ownStatus, buddyStatus, currentUserId: state.user.id,
+      hasOwnDailyMood: Boolean(ownMood), ownStatus, buddyStatus, currentUserId: state.user.id,
       anticipationHearts: anticipationHearts(current.anticipationCount, memberAvatars), heartOffset: this.data.heartOffset || 0,
       canEditCover: current.memberIds.includes(state.user.id),
-      customCoverVersion: current.customCoverVersion || '',
-      heroCoverStyle: currentCover.style
+      customCoverVersion: current.customCoverVersion || ''
     })
-    if (coverVersion && !currentCover.failed) store.showEventCover?.(this, current, image => {
-      if (this.homeCover !== currentCover || currentCover.failed || this.data.event.id !== current.id ||
-          store.getState()?.user?.id !== userId || !store.getMemberEvent(current.id)) return
-      currentCover.src = image.src || currentCover.defaultSrc
-      currentCover.style = image.src ? coverStyle(image.crop) : ''
-      this.setData({ heroImage: currentCover.src, heroCoverStyle: currentCover.style })
-    })
+    loadGallery(this, current)
     this.showMemberAvatars()
     if (inviteChanged) {
       this.homeInviteKey = inviteKey
@@ -285,15 +275,8 @@ Page({
       }
     }, nextBoundary - now)
   },
-  onHeroImageError(event) {
-    const cover = this.homeCover
-    if (!cover || event.currentTarget.dataset.src !== cover.src || cover.src === FALLBACK_COVER) return
-    const next = cover.src === cover.defaultSrc ? FALLBACK_COVER : cover.defaultSrc
-    cover.failed = true
-    cover.src = next
-    cover.style = ''
-    this.setData({ heroImage: next, heroCoverStyle: '' })
-  },
+  onHeroImageError: galleryError,
+  onCoverSelected(e) { this.selectedCover = e.detail },
   editTodayMood() {
     if (!this.data.groupRefreshing) this.openTodayMood(false)
   },
@@ -481,7 +464,9 @@ Page({
       confirmText: '加入',
       success: async result => {
         if (!result.confirm) return
-        navigation.openPage('/pages/invite/index?code=' + encodeURIComponent((result.content || '').trim()))
+        const code = (result.content || '').trim()
+        if (!code) return wx.showToast({ title: '请输入邀请码', icon: 'none' })
+        navigation.openPage('/pages/invite/index?code=' + encodeURIComponent(code))
       }
     })
   },
@@ -633,24 +618,78 @@ Page({
   openCoverEditor() {
     const event = store.getMemberEvent(this.data.event.id)
     if (this.data.groupChanging || this.data.groupRefreshing || !event || this.data.coverSaving) return
-    const edit = { eventId: event.id, userId: store.getState()?.user?.id, version: event.customCoverVersion || '',
-      revision: coverRevision(event), path: '' }
-    this.coverEdit = edit
-    const crop = event.customCoverCrop || DEFAULT_CROP
-    const customSrc = this.homeCover?.version === edit.version && this.homeCover?.style ? this.homeCover.src : ''
-    this.setData({
-      coverEditorOpen: true, coverDraftSrc: customSrc || systemCover(event),
-      coverDraftMode: edit.version ? 'crop' : 'image', coverConflict: false, coverPicking: false,
-      coverHasCustom: Boolean(edit.version), coverCropReady: Boolean(customSrc),
-      coverZoom: crop.zoom, coverX: crop.x, coverY: crop.y, coverDraftStyle: customSrc ? coverStyle(crop) : '',
-      coverError: ''
-    })
+    const items = entries(event).map(item => ({ ...item, crop: { ...item.crop }, src: '' }))
+    this.coverEdit = { eventId: event.id, userId: store.getState()?.user?.id,
+      revision: coverRevision(event), items, next: 0,
+      index: Math.max(0, items.findIndex(item => item.id === this.selectedCover)) }
+    this.setData({ coverEditorOpen: true, coverConflict: false, coverPicking: false, coverError: '' })
+    this.updateCoverSources()
     this.syncTabBarCover()
-    if (edit.version && !customSrc) store.showEventCover?.(this, event, image => {
-      if (!this.isCurrentCoverEdit(edit) || this.data.coverDraftMode !== 'crop') return
-      if (image.src) this.setData({ coverDraftSrc: image.src, coverDraftStyle: coverStyle(crop), coverCropReady: true })
-      else this.setData({ coverError: '自定义封面加载失败，可重新选择照片或恢复系统封面' })
+  },
+  updateCoverSources() {
+    const edit = this.coverEdit
+    if (!this.isCurrentCoverEdit(edit) || edit.revision !== coverRevision(this.data.event)) return
+    for (const item of edit.items) {
+      if (!item.path) item.src = this.gallery?.slides.find(slide => slide.id === item.id)?.src || ''
+    }
+    this.renderCoverDraft()
+  },
+  renderCoverDraft() {
+    const { items, index } = this.coverEdit
+    const selected = items[index]
+    const crop = selected?.crop || DEFAULT_CROP
+    this.setData({
+      coverThumbs: items.map(item => ({ id: item.id, src: item.src, style: coverStyle(item.crop) })),
+      coverIndex: index, coverDraftSrc: selected?.src || systemCover(this.data.event),
+      coverCropReady: Boolean(selected?.src), coverDraftStyle: selected?.src ? coverStyle(crop) : '',
+      coverZoom: crop.zoom, coverX: crop.x, coverY: crop.y
     })
+  },
+  canEditDraft() {
+    return this.isCurrentCoverEdit(this.coverEdit) && !this.data.coverSaving && !this.data.coverPicking && !this.data.coverConflict
+  },
+  selectCover(e) {
+    if (!this.canEditDraft()) return
+    this.coverEdit.index = Number(e.currentTarget.dataset.index)
+    this.renderCoverDraft()
+  },
+  moveCover(e) {
+    if (!this.canEditDraft()) return
+    const edit = this.coverEdit
+    const target = Number(e.currentTarget.dataset.to)
+    if (!edit.items[target]) return
+    edit.items.splice(target, 0, edit.items.splice(edit.index, 1)[0])
+    edit.index = target
+    this.renderCoverDraft()
+  },
+  startCoverDrag(e) {
+    if (!this.canEditDraft()) return
+    this.selectCover(e)
+    const drag = this.coverDrag = { edit: this.coverEdit, x: e.touches[0].clientX }
+    wx.createSelectorQuery().in(this).selectAll('.cover-thumb').boundingClientRect(rects => {
+      if (this.coverDrag === drag) drag.rects = rects
+    }).exec()
+  },
+  dragCover(e) {
+    const drag = this.coverDrag
+    if (!drag?.rects || drag.edit !== this.coverEdit) return
+    const x = e.touches[0].clientX
+    if (Math.abs(x - drag.x) < 5) return
+    const to = drag.rects.findIndex(rect => x >= rect.left && x <= rect.right)
+    if (to >= 0 && to !== drag.edit.index) this.moveCover({ currentTarget: { dataset: { to } } })
+  },
+  endCoverDrag() { this.coverDrag = null },
+  removeCover() {
+    if (!this.canEditDraft()) return
+    const edit = this.coverEdit
+    edit.items.splice(edit.index, 1)
+    edit.index = Math.max(0, Math.min(edit.index, edit.items.length - 1))
+    this.renderCoverDraft()
+  },
+  resetCoverCrop() {
+    if (!this.canEditDraft() || !this.data.coverCropReady) return
+    this.coverEdit.items[this.coverEdit.index].crop = { ...DEFAULT_CROP }
+    this.renderCoverDraft()
   },
   isCurrentCoverEdit(edit) {
     return Boolean(edit && this.coverEdit === edit && this.data.coverEditorOpen &&
@@ -659,12 +698,15 @@ Page({
   closeCoverEditor() {
     if (this.data.coverSaving) return
     this.coverEdit = null
-    this.setData({ coverEditorOpen: false, coverPicking: false, coverError: '' })
+    this.setData({ coverEditorOpen: false, coverThumbs: [], coverDraftSrc: '', coverPicking: false, coverError: '' })
     this.syncTabBarCover()
   },
-  chooseCover() {
+  chooseCover(e) {
     const edit = this.coverEdit
     if (!this.isCurrentCoverEdit(edit) || this.data.coverSaving || this.data.coverPicking || this.data.coverConflict) return
+    const replace = e.currentTarget.dataset.mode === 'replace'
+    const count = replace ? 1 : 6 - edit.items.length
+    if (!count || (replace && !edit.items[edit.index])) return
     this.setData({ coverPicking: true })
     const finish = () => {
       if (!this.isCurrentCoverEdit(edit)) return false
@@ -672,11 +714,16 @@ Page({
       return true
     }
     const success = result => {
-      const path = result.tempFiles?.[0]?.tempFilePath || result.tempFilePaths?.[0]
-      if (!finish() || !path) return
-      edit.path = path
-      this.setData({ coverDraftSrc: path, coverDraftMode: 'image', coverCropReady: true,
-        coverZoom: 1, coverX: 50, coverY: 50, coverDraftStyle: coverStyle(), coverError: '' })
+      const paths = result.tempFiles?.map(file => file.tempFilePath) || result.tempFilePaths || []
+      if (!finish() || !paths.length || paths.length > count) return
+      const added = paths.map(path => ({ path, src: path, id: 'new-' + edit.next++, crop: { ...DEFAULT_CROP } }))
+      if (replace) edit.items.splice(edit.index, 1, added[0])
+      else {
+        edit.index = edit.items.length
+        edit.items.push(...added)
+      }
+      this.setData({ coverError: '' })
+      this.renderCoverDraft()
     }
     const fail = error => {
       if (finish() && !/cancel/i.test(error?.errMsg || '')) wx.showToast({ title: '无法读取照片，请重试', icon: 'none' })
@@ -687,22 +734,29 @@ Page({
         finish()
         return wx.showToast({ title: '同意隐私保护指引后才能选择照片', icon: 'none' })
       }
-      if (wx.chooseMedia) wx.chooseMedia({ count: 1, mediaType: ['image'], sourceType: ['album'], success, fail })
-      else wx.chooseImage({ count: 1, sourceType: ['album'], sizeType: ['compressed'], success, fail })
+      if (wx.chooseMedia) wx.chooseMedia({ count, mediaType: ['image'], sourceType: ['album'], success, fail })
+      else wx.chooseImage({ count, sourceType: ['album'], sizeType: ['compressed'], success, fail })
     }).catch(fail)
   },
   onCoverAdjustment(event) {
     if (this.data.coverSaving || this.data.coverPicking || this.data.coverConflict || !this.data.coverCropReady) return
     const { axis } = event.currentTarget.dataset
     const crop = { zoom: this.data.coverZoom, x: this.data.coverX, y: this.data.coverY, [axis]: Number(event.detail.value) }
-    this.setData({ coverZoom: crop.zoom, coverX: crop.x, coverY: crop.y, coverDraftStyle: coverStyle(crop) })
+    this.coverEdit.items[this.coverEdit.index].crop = crop
+    this.renderCoverDraft()
   },
   restoreCover() {
+    if (!this.canEditDraft()) return
     const edit = this.coverEdit
-    if (!this.isCurrentCoverEdit(edit) || this.data.coverSaving || this.data.coverPicking || this.data.coverConflict || !edit.version) return
-    edit.path = ''
-    this.setData({ coverDraftMode: 'restore', coverDraftSrc: systemCover(this.data.event), coverCropReady: false,
-      coverZoom: 1, coverX: 50, coverY: 50, coverDraftStyle: '', coverError: '' })
+    wx.showModal({ title: '恢复系统封面？', content: '保存后将移除本场相聚的全部自定义封面。', confirmText: '恢复',
+      confirmColor: this.data.themeClass ? '#8A96FF' : '#5B6CFF',
+      success: result => {
+        if (!result.confirm || !this.canEditDraft() || edit !== this.coverEdit) return
+        edit.items = []
+        edit.index = 0
+        this.renderCoverDraft()
+      }
+    })
   },
   async reloadCoverDraft() {
     const edit = this.coverEdit
@@ -723,20 +777,11 @@ Page({
   },
   async saveCover() {
     const edit = this.coverEdit
-    const mode = this.data.coverDraftMode
-    if (!this.isCurrentCoverEdit(edit) || this.data.coverSaving || this.data.coverPicking || this.data.coverConflict) return
-    if (mode === 'image' && !edit.path) {
-      this.setData({ coverError: '请先从相册选择一张照片' })
-      return
-    }
-    if (mode === 'crop' && !this.data.coverCropReady) return
-    const crop = mode === 'restore' ? null : { zoom: this.data.coverZoom, x: this.data.coverX, y: this.data.coverY }
+    if (!this.canEditDraft()) return
     this.setData({ coverSaving: true, coverError: '' })
     let saved
     try {
-      saved = await store.saveEventCover(
-        edit.eventId, mode, edit.path, crop, edit.version, edit.revision
-      )
+      saved = await store.saveEventCovers(edit.eventId, edit.items, edit.revision)
     } catch (error) {
       if (!this.isCurrentCoverEdit(edit)) return
       this.setData({ coverSaving: false, coverConflict: error.coverResultUnknown || error.code === 'COVER_CONFLICT',
@@ -751,7 +796,7 @@ Page({
     }
     this.closeCoverEditor()
     this.load()
-    wx.showToast({ title: mode === 'restore' ? '已恢复系统封面' : '封面已保存', icon: 'none' })
+    wx.showToast({ title: !edit.items.length ? '已恢复系统封面' : '封面已保存', icon: 'none' })
   },
   stopTimer() {
     if (this.timer) clearTimeout(this.timer)

@@ -74,3 +74,6 @@
 .event-page .post-comments-preview,.during-page .post-comments-preview { margin-top: 10rpx; padding-top: 9rpx; border-top: 1rpx solid var(--color-divider); color: var(--color-secondary); font-size: 18rpx; line-height: 1.55; }
 .event-page .comment-preview-row,.during-page .comment-preview-row { overflow-wrap: anywhere; }.event-page .comment-preview-row.reply,.during-page .comment-preview-row.reply { padding-left: 26rpx; }.event-page .comment-preview-name,.during-page .comment-preview-name { color: var(--color-text); font-weight: 600; }.event-page .comment-empty-prompt,.during-page .comment-empty-prompt { display: block; color: var(--color-muted); }.event-page .comment-detail-link,.during-page .comment-detail-link { display: inline-block; margin-top: 7rpx; color: var(--color-brand); font-size: 17rpx; }
 .dark-theme .post-comments-preview { border-color: var(--color-border); }.dark-theme .comment-preview-name { color: var(--color-text); }
+
+.cover-caption, .cover-scrim { pointer-events: none; }
+.cover-caption { bottom: 40rpx; }

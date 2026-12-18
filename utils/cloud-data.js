@@ -1,19 +1,33 @@
 const { DEFAULT_CROP } = require('./event-cover')
 
 let state = null
+// 退出后，新会话不再接受前一批请求的结果（包括失败回调）。
+let session = 0
 let loading = null
 let serial = Promise.resolve()
 const photoIds = new Map()
 const coverCache = new Map()
 const coverPending = new Map()
+function discardCover(key) {
+  const image = coverCache.get(key)
+  coverCache.delete(key)
+  if (image?.local) {
+    try { wx.getFileSystemManager().unlinkSync(image.src) } catch (_) {}
+  }
+}
+function clearCovers() {
+  for (const key of coverCache.keys()) discardCover(key)
+}
 const files = new Map()
 const pending = new Map()
 
 async function call(action, ...args) {
+  const started = session
   const { result } = await wx.cloud.callFunction({
     name: 'shiguangData',
     data: { action, args, timezoneOffset: new Date().getTimezoneOffset() }
   })
+  if (started !== session) throw new Error('账号已变更，请重新登录')
   if (!result?.ok) throw Object.assign(new Error(result?.error || '云端连接失败'), {
     publicMessage: result?.error, code: result?.code
   })
@@ -37,7 +51,7 @@ async function photoPath(eventId, id) {
     return path
   })
   pending.set(id, task)
-  try { return await task } finally { pending.delete(id) }
+  try { return await task } finally { if (pending.get(id) === task) pending.delete(id) }
 }
 
 // 只在当前账号的内存中缓存头像，同一个版本合并请求。
@@ -117,10 +131,11 @@ async function showAvatars(page, ids, isVisible = () => getCurrentPages().slice(
 
 function saveProfile(field, value) {
   const id = state?.user?.id
+  const started = session
   return queue(async () => {
-    if (!id || id !== state?.user?.id || id !== await getApp().loginToCloud()) throw new Error('请重新登录')
+    if (!id || id !== state?.user?.id || id !== await getApp().loginToCloud() || started !== session) throw new Error('请重新登录')
     const result = await call('saveProfile', field, value)
-    if (result.id !== id) throw new Error('账号已变更，请重启')
+    if (result.id !== id || started !== session) throw new Error('账号已变更，请重启')
     const user = { ...state.user }
     if (field === 'name') {
       user.name = result.name
@@ -174,7 +189,7 @@ function accept(next) {
     try {
       const fs = wx.getFileSystemManager()
       for (const name of fs.readdirSync(wx.env.USER_DATA_PATH)) {
-        const match = /^sg-([a-f0-9]{32})\.(jpg|png)$/.exec(name)
+        const match = /^sg-(?:cover-)?([a-f0-9]{32})\.(jpg|png)$/.exec(name)
         if (!match) continue
         // New sessions reauthorize every photo before reading it from the server.
         try { fs.unlinkSync(wx.env.USER_DATA_PATH + '/' + name) } catch (_) {}
@@ -183,12 +198,12 @@ function accept(next) {
   }
   if (state?.user?.id !== next.user?.id) {
     avatarCache.clear()
-    coverCache.clear()
+    clearCovers()
     coverPending.clear()
   }
   const visibleCovers = new Set((next.events || []).filter(event => event.customCoverVersion)
     .map(event => String(next.user?.id) + ':' + event.id + ':' + event.customCoverVersion))
-  for (const key of coverCache.keys()) if (!visibleCovers.has(key)) coverCache.delete(key)
+  for (const key of coverCache.keys()) if (!visibleCovers.has(key.split('#')[0])) discardCover(key)
   for (const [id, { key }] of avatarCache) {
     const user = next.user?.id === id ? next.user : memberAvatars.get(id)?.user
     if (avatarKey(user) !== key) avatarCache.delete(id)
@@ -229,7 +244,7 @@ async function loadPhotos(page, visible, render) {
   if (failed) wx.showToast({ title: '部分照片未加载，请下拉重试', icon: 'none' })
 }
 
-async function showEventCover(page, event, field, onLoad) {
+async function showEventCover(page, event, field, onLoad, imageId = '') {
   if (typeof field === 'function') onLoad = field
   if (typeof onLoad !== 'function') onLoad = () => {}
   const userId = state?.user?.id
@@ -241,15 +256,22 @@ async function showEventCover(page, event, field, onLoad) {
     return
   }
   const version = event.customCoverVersion
-  const key = String(userId) + ':' + event.id + ':' + version
+  const key = String(userId) + ':' + event.id + ':' + version + (imageId ? '#' + imageId : '')
   try {
     let image = coverCache.get(key)
     if (!image) {
       let request = coverPending.get(key)
       if (!request) {
-        request = call('eventCover', event.id, version)
+        request = call('eventCover', event.id, version, imageId)
           .then(result => {
-            if (result.actorId !== userId || result.eventId !== event.id || result.version !== version) throw new Error('封面已更新')
+            if (result.actorId !== userId || result.eventId !== event.id || result.version !== version ||
+                (imageId && result.imageId !== imageId) || !current()) throw new Error('封面已更新')
+            if (imageId) {
+              const ext = result.content.startsWith('/9j/') ? 'jpg' : 'png'
+              const src = wx.env.USER_DATA_PATH + '/sg-cover-' + imageId + '.' + ext
+              wx.getFileSystemManager().writeFileSync(src, result.content, 'base64')
+              return { src, local: true, crop: result.crop }
+            }
             return {
               src: 'data:image/' + (result.content.startsWith('/9j/') ? 'jpeg' : 'png') + ';base64,' + result.content,
               crop: result.crop || DEFAULT_CROP
@@ -261,6 +283,9 @@ async function showEventCover(page, event, field, onLoad) {
         if (coverPending.get(key) === request) coverPending.delete(key)
       }
       if (current()) coverCache.set(key, image)
+      else if (image.local) {
+        try { wx.getFileSystemManager().unlinkSync(image.src) } catch (_) {}
+      }
     }
     if (visible()) onLoad(image)
   } catch (_) {
@@ -276,31 +301,38 @@ function queue(task) {
 
 function refresh() {
   if (loading) return loading
+  const started = session
   loading = queue(async () => {
     try {
+      if (started !== session) return false
       const [id, result] = await Promise.all([getApp().loginToCloud(), call('snapshot')])
+      if (started !== session) return false
       if (id !== result.state.user.id) throw new Error('账号已变更，请重启')
       accept(result.state)
       return true
     } catch (error) {
+      if (started !== session) return false
       accept({ events: [] })
       state = null
       wx.showToast({ title: '同步失败，请下拉重试', icon: 'none' })
       return false
-    } finally { loading = null }
+    } finally { if (started === session) loading = null }
   })
   return loading
 }
 
 function clearSession() {
+  session++
+  accept({ events: [] })
   state = null
   loading = null
   serial = Promise.resolve()
   avatarCache.clear()
   memberAvatars.clear()
-  coverCache.clear()
+  clearCovers()
   coverPending.clear()
   files.clear()
+  photoIds.clear()
   pending.clear()
 }
 
@@ -321,29 +353,46 @@ async function recoverCommentThread(eventId, momentId) {
   return true
 }
 
-async function saveEventCover(eventId, mode, path, crop, version, revision) {
-  const actor = state?.user?.id
-  let content = ''
-  if (mode === 'image') {
-    const fs = wx.getFileSystemManager()
-    const readImage = filePath => new Promise((resolve, reject) => {
-      fs.readFile({ filePath, encoding: 'base64', success: result => resolve(result.data), fail: reject })
+async function coverContent(path) {
+  const fs = wx.getFileSystemManager()
+  const readImage = filePath => new Promise((resolve, reject) => {
+    fs.readFile({ filePath, encoding: 'base64', success: result => resolve(result.data), fail: reject })
+  })
+  let content = await readImage(path)
+  for (const quality of [70, 40, 20]) {
+    if (content.length < 850000 && /^\/9j\//.test(content)) break
+    const compressed = await new Promise((resolve, reject) => {
+      wx.compressImage({ src: path, quality, compressedWidth: 1440, success: resolve, fail: reject })
     })
-    content = await readImage(path)
-    for (const quality of [70, 40, 20]) {
-      if (content.length < 850000 && /^\/9j\//.test(content)) break
-      const compressed = await new Promise((resolve, reject) => {
-        wx.compressImage({ src: path, quality, compressedWidth: 1440, success: resolve, fail: reject })
-      })
-      content = await readImage(compressed.tempFilePath)
-    }
-    if (content.length >= 850000 || !/^\/9j\//.test(content)) {
-      wx.showToast({ title: '请选择较小的 JPG 或 PNG 照片', icon: 'none' })
-      return false
-    }
+    content = await readImage(compressed.tempFilePath)
   }
-  if (state?.user?.id !== actor) return false
-  return write('saveEventCover', eventId, mode, content, crop, version, revision)
+  if (content.length >= 850000 || !/^\/9j\//.test(content)) {
+    wx.showToast({ title: '请选择较小的 JPG 或 PNG 照片', icon: 'none' })
+    return false
+  }
+  return content
+}
+
+async function saveEventCovers(eventId, items, revision) {
+  const actor = state?.user?.id
+  if (!actor || items.length > 6) return false
+  const event = state.events.find(item => item.id === eventId)
+  if (!event || (event.coverRevision || event.customCoverVersion || '') !== revision) {
+    throw Object.assign(new Error('封面已被其他成员更新'), { publicMessage: '封面已被其他成员更新', code: 'COVER_CONFLICT' })
+  }
+  const list = []
+  for (const item of items) {
+    let id = item.id
+    if (item.path) {
+      const content = await coverContent(item.path)
+      if (!content || actor !== state?.user?.id) return false
+      const result = await call('uploadEventCover', eventId, content)
+      if (actor !== state?.user?.id || result.actorId !== actor) return false
+      id = result.file
+    }
+    list.push({ id, crop: item.crop })
+  }
+  return write('saveEventCovers', eventId, list, revision)
 }
 
 function applyDailyMoodWrite(result) {
@@ -380,46 +429,68 @@ function applyDailyMoodWrite(result) {
 }
 
 function write(action, ...args) {
-  const coverActor = action === 'saveEventCover' ? state?.user?.id : null
+  const started = session
+  const coverWrite = action === 'saveEventCovers'
+  const coverActor = coverWrite ? state?.user?.id : null
   return queue(async () => {
     let result
     const actor = state?.user?.id
     const validActor = id => !actor || !id || actor === id
     try {
-      if (action === 'saveEventCover' && actor !== coverActor) return false
+      if (started !== session) return false
+      if (coverWrite && actor !== coverActor) return false
       result = await call(action, ...args)
-      if (action === 'saveEventCover' && state?.user?.id !== actor) return false
+      if (started !== session) return false
+      if (coverWrite && state?.user?.id !== actor) return false
       if (!validActor(result.actorId || result.state?.user?.id)) {
         accept({ events: [] })
         state = null
         throw new Error('账号已变更，请重启')
       }
     } catch (error) {
-      if (action === 'saveEventCover') throw Object.assign(error, { coverResultUnknown: !error.publicMessage })
+      if (started !== session) return false
+      if (coverWrite) throw Object.assign(error, { coverResultUnknown: !error.publicMessage })
       if (action !== 'deleteEvent') wx.showToast({ title: error.message || '云端保存失败，请重试', icon: 'none' })
       return false
+    }
+
+    if (coverWrite) {
+      const event = state?.events.find(item => item.id === args[0])
+      if (!event || started !== session || state?.user?.id !== actor) return false
+      for (const key of coverCache.keys()) {
+        if (key.startsWith(String(actor) + ':' + event.id + ':')) discardCover(key)
+      }
+      event.customCovers = result.customCovers || []
+      event.customCoverVersion = result.coverVersion || ''
+      event.customCoverCrop = result.crop || null
+      event.coverRevision = result.coverRevision || ''
+      return result
     }
 
     if (result.refreshRequired) {
       if (commentWrites.has(action)) {
         try {
-          if (await recoverCommentThread(args[0], args[1])) return { ...result, refreshRequired: false }
+          if (await recoverCommentThread(args[0], args[1])) return started === session && { ...result, refreshRequired: false }
         } catch (_) { /* 再尝试同步相聚快照 */ }
       }
+      if (started !== session) return false
       try {
         const next = (await call('snapshot')).state
-        if (action === 'saveEventCover' && state?.user?.id !== actor) return false
+        if (started !== session) return false
+        if (coverWrite && state?.user?.id !== actor) return false
         if (!validActor(next.user.id)) throw new Error('账号已变更，请重启')
         result.state = next
       } catch (error) {
+        if (started !== session) return false
         if (applyDailyMoodWrite(result)) return { ...result, refreshRequired: false }
-        if (action === 'saveEventCover' && state?.user?.id === actor && result.coverVersion !== undefined) {
+        if (coverWrite && state?.user?.id === actor && result.coverVersion !== undefined) {
           const event = state?.events.find(item => item.id === args[0])
           if (event) {
-            coverCache.delete(String(actor) + ':' + event.id + ':' + event.customCoverVersion)
+            discardCover(String(actor) + ':' + event.id + ':' + event.customCoverVersion)
             event.customCoverVersion = result.coverVersion
             event.customCoverCrop = result.coverVersion ? result.crop : null
             event.coverRevision = result.coverRevision
+            event.customCovers = result.customCovers
             result.refreshRequired = false
           }
         }
@@ -452,11 +523,14 @@ async function upload(eventId, path, requestId) {
 
 // 卡片冷启动时先完成微信账号建档，加入与状态回读在一次云函数调用中完成。
 function joinByCode(code) {
+  const started = session
   return queue(async () => {
     const uid = await getApp().loginToCloud()
+    if (started !== session) throw new Error('请重新登录')
     const joined = await call('join', code)
+    if (started !== session) throw new Error('请重新登录')
     const next = joined.state || (await call('snapshot')).state
-    if (uid !== next.user.id || !next.events.some(e => e.id === joined.eventId && e.memberIds.includes(uid))) {
+    if (started !== session || uid !== next.user.id || !next.events.some(e => e.id === joined.eventId && e.memberIds.includes(uid))) {
       throw new Error('暂时无法读取相聚')
     }
     accept(next)
@@ -464,4 +538,4 @@ function joinByCode(code) {
   })
 }
 
-module.exports = { showAvatar, showAvatars, showEventCover, saveEventCover, saveProfile, getInviteQRCode, accountDeletionStatus, deleteAccount, clearSession, joinByCode, refresh, write, upload, loadPhotos, getState: () => state }
+module.exports = { showAvatar, showAvatars, showEventCover, saveEventCovers, saveProfile, getInviteQRCode, accountDeletionStatus, deleteAccount, clearSession, joinByCode, refresh, write, upload, loadPhotos, getState: () => state }

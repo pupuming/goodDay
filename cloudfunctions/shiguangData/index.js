@@ -254,6 +254,15 @@ function validCoverCrop(crop) {
 async function saveEventCover(tx, uid, args, now) {
   const [eventId, mode, content, crop, version, expectedRevision] = args
   const event = await memberEvent(tx, validId(eventId), uid)
+  const covers = event.customCovers || []
+  check(covers.length <= 1, '请更新小程序后管理多张封面')
+  if (covers.length) {
+    const first = covers[0]
+    if (mode === 'crop') {
+      return saveEventCovers(tx, uid, [eventId, [{ id: first.id, crop }], expectedRevision ?? version], now)
+    }
+    check(mode === 'image' || mode === 'restore')
+  }
   const currentVersion = event.customCoverVersion || ''
   const currentRevision = event.coverRevision || currentVersion
   if ((expectedRevision !== undefined && expectedRevision !== currentRevision) ||
@@ -262,10 +271,11 @@ async function saveEventCover(tx, uid, args, now) {
       publicMessage: '封面已被其他成员更新', code: 'COVER_CONFLICT'
     })
   }
+  if (covers.length) await tx.collection('moment_media').doc(covers[0].id).remove()
   const coverRevision = randomId()
   if (mode === 'restore') {
     await change(tx, 'events', eventId, {
-      customCoverContent: '', customCoverVersion: '', customCoverCrop: null, coverRevision, updatedAt: now
+      customCovers: [], customCoverContent: '', customCoverVersion: '', customCoverCrop: null, coverRevision, updatedAt: now
     })
     return { coverVersion: '', coverRevision, crop: null }
   }
@@ -275,18 +285,65 @@ async function saveEventCover(tx, uid, args, now) {
   else check(typeof content === 'string' && content.length > 0, '请先选择封面照片')
   await change(tx, 'events', eventId, {
     ...(mode === 'image' ? { customCoverContent: content } : {}),
-    customCoverVersion: coverRevision, customCoverCrop: crop, coverRevision, updatedAt: now
+    customCovers: [], customCoverVersion: coverRevision, customCoverCrop: crop, coverRevision, updatedAt: now
   })
   return { coverVersion: coverRevision, coverRevision, crop }
 }
 
-async function readEventCover(uid, eventId, version) {
-  const event = await memberEvent(db, validId(eventId), uid)
-  check(event.customCoverContent && event.customCoverVersion === version, '相聚封面已更新')
-  return {
-    actorId: uid, eventId, version, crop: event.customCoverCrop || { zoom: 1, x: 50, y: 50 },
-    content: event.customCoverContent
+// Cover records share the private media collection but never have a momentId.
+async function saveEventCovers(tx, uid, args, now) {
+  const [eventId, items, expected] = args
+  const event = await memberEvent(tx, validId(eventId), uid)
+  if (expected !== (event.coverRevision || event.customCoverVersion || '')) {
+    throw Object.assign(new Error('封面版本冲突'), { code: 'COVER_CONFLICT', publicMessage: '封面已被其他成员更新' })
   }
+  check(Array.isArray(items) && items.length <= 6, '最多添加 6 张封面')
+  check(items.every(item => item && validCoverCrop(item.crop)), '封面构图参数无效')
+  check(new Set(items.map(item => validId(item.id))).size === items.length, '请勿重复添加同一张封面')
+  const previous = new Set((event.customCovers || []).map(item => item.id))
+  const seen = new Set(items.map(item => item.id))
+  const customCovers = []
+  for (const item of items) {
+    const { zoom, x, y } = item.crop
+    let id = item.id
+    if (id === 'legacy') {
+      check(event.customCoverContent && !previous.size, '原封面已变更')
+      id = randomId()
+      await put(tx, 'moment_media', id, { kind: 'cover', eventId, bound: true,
+        createdAt: now, securityVersion: 1, content: event.customCoverContent })
+    } else if (!previous.has(id)) {
+      const media = await read(tx, 'moment_media', id)
+      check(media?.kind === 'cover' && media.eventId === eventId && !media.bound &&
+        media.ownerId === uid && media.securityVersion === 1, '封面不可用，请重新选择照片')
+      await change(tx, 'moment_media', id, { bound: true })
+    }
+    customCovers.push({ id, crop: { zoom, x, y } })
+  }
+  for (const id of previous) {
+    if (!seen.has(id)) await tx.collection('moment_media').doc(id).remove()
+  }
+  const coverRevision = randomId()
+  const coverVersion = items.length ? coverRevision : ''
+  const crop = customCovers[0]?.crop || null
+  await change(tx, 'events', eventId, { customCovers, customCoverContent: '', customCoverCrop: crop,
+    customCoverVersion: coverVersion, coverRevision, updatedAt: now })
+  return { customCovers, coverRevision, coverVersion, crop }
+}
+
+async function readEventCover(uid, eventId, version, imageId) {
+  const event = await memberEvent(db, validId(eventId), uid)
+  check(version && event.customCoverVersion === version, '相聚封面已更新')
+  const list = event.customCovers || []
+  if (!list.length) {
+    check(event.customCoverContent && (!imageId || imageId === 'legacy'))
+    return { actorId: uid, eventId, version, imageId: 'legacy', content: event.customCoverContent,
+      crop: event.customCoverCrop || { zoom: 1, x: 50, y: 50 } }
+  }
+  const item = imageId ? list.find(entry => entry.id === imageId) : list[0]
+  check(item)
+  const media = await read(db, 'moment_media', item.id)
+  check(media?.kind === 'cover' && media.bound && media.eventId === eventId)
+  return { actorId: uid, eventId, version, imageId: item.id, crop: item.crop, content: media.content }
 }
 
 async function readCommentThread(uid, eventId, momentId) {
@@ -387,6 +444,13 @@ async function mutate(tx, uid, request, legacyPhotos) {
   const [eventId, id, third, fourth, fifth] = args
   const now = Date.now()
   if (action === 'upsertEvent') return saveEvent(tx, uid, eventId, now, id === true)
+  if (action === 'saveEventCovers') return saveEventCovers(tx, uid, args, now)
+  if (action === 'uploadEventCover') {
+    await memberEvent(tx, validId(eventId), uid)
+    const file = randomId()
+    await put(tx, 'moment_media', file, { kind: 'cover', eventId, ownerId: uid, createdAt: now, securityVersion: 1, content: id })
+    return { file, actorId: uid }
+  }
   if (action === 'saveEventCover') return saveEventCover(tx, uid, args, now)
   if (action === 'join') return join(tx, uid, eventId, now)
   if (action === 'saveCompanion' || action === 'removeCompanion') {
@@ -492,7 +556,7 @@ async function mutate(tx, uid, request, legacyPhotos) {
     return { file }
   } else if (action === 'photo') {
     const photo = await read(tx, 'moment_media', id)
-    check(photo && photo.eventId === eventId && photo.momentId)
+    check(photo && photo.kind !== 'cover' && photo.eventId === eventId && photo.momentId)
     const moment = await read(tx, 'moments', photo.momentId)
     check(moment && !moment.deletedAt && moment.images.includes(id))
     return { content: photo.content }
@@ -515,7 +579,7 @@ async function mutate(tx, uid, request, legacyPhotos) {
       check(content || images.length)
       for (const [sortOrder, file] of images.entries()) {
         const media = await read(tx, 'moment_media', file)
-        check(media && media.ownerId === uid && media.eventId === eventId && (!media.momentId || media.momentId === momentId))
+        check(media && media.kind !== 'cover' && media.ownerId === uid && media.eventId === eventId && (!media.momentId || media.momentId === momentId))
         check(media.securityVersion === 1 || legacyPhotos.get(file) === hash(media.content), '照片需要重新审核')
         await change(tx, 'moment_media', file, { momentId, sortOrder, securityVersion: 1 })
       }
@@ -629,6 +693,7 @@ async function moderate(request, uid, openid) {
       fields = [event.title, event.subtitle, ...stops.flatMap(stop => [stop.name, stop.address])]
       break
     }
+    case 'uploadEventCover':
     case 'upload':
       await memberEvent(db, args[0], uid)
       await checkImage(args[1])
@@ -642,7 +707,7 @@ async function moderate(request, uid, openid) {
       check(Array.isArray(images) && images.length <= 9)
       for (const id of images) {
         const media = await read(db, 'moment_media', id)
-        check(media && media.eventId === args[0] && media.ownerId === uid)
+        check(media && media.kind !== 'cover' && media.eventId === args[0] && media.ownerId === uid)
         if (media.securityVersion !== 1) {
           await checkImage(media.content)
           legacyPhotos.set(id, hash(media.content))
@@ -772,9 +837,11 @@ exports.main = async request => {
       check(['develop', 'trial', 'release'].includes(envVersion), '小程序版本环境无效')
       const event = await memberEvent(db, validId(eventId), uid)
       check(event.creatorId === uid, '仅创建者可以生成邀请二维码')
+      check(Date.now() < event.endAt, '相聚已结束，无法邀请新成员')
+      check(event.memberIds.length < 8, '人数已满，最多 8 人')
       check(typeof code === 'string' && /^[a-f0-9]{32}$/.test(code), '邀请码无效')
       const invite = await read(db, 'invites', hash(code))
-      check(invite && invite.creatorId === uid && invite.eventId === eventId && invite.version === event.inviteVersion && invite.expiresAt > Date.now(), '邀请码已过期，请重新生成')
+      check(invite && invite.creatorId === uid && invite.eventId === eventId && invite.version === event.inviteVersion && invite.expiresAt > Date.now() && invite.usesRemaining > 0, '邀请码已过期，请重新生成')
       const result = await cloud.openapi.wxacode.getUnlimited({ scene: code, page: 'pages/invite/index', envVersion, width: 430 })
       const buffer = Buffer.isBuffer(result) ? result : result?.buffer
       check(buffer && buffer.length, '二维码生成失败，请稍后重试')
@@ -795,7 +862,7 @@ exports.main = async request => {
     }
     if (request.action === 'eventCover') {
       const [eventId, version] = request.args
-      return { ok: true, ...(await readEventCover(uid, eventId, version)) }
+      return { ok: true, ...(await readEventCover(uid, eventId, version, request.args[2])) }
     }
     if (request.action === 'commentThread') {
       const [eventId, momentId] = request.args
@@ -811,7 +878,8 @@ exports.main = async request => {
       const legacyPhotos = await moderate(request, uid, OPENID)
       result = request.action === 'snapshot' ? {} : await db.runTransaction(tx => mutate(tx, uid, request, legacyPhotos))
     }
-    if (['invite', 'upload', 'photo'].includes(request.action)) return { ok: true, ...result }
+    if (['invite', 'upload', 'uploadEventCover', 'photo'].includes(request.action)) return { ok: true, ...result }
+    if (request.action === 'saveEventCovers') return { ok: true, ...result, actorId: uid }
     try {
       return { ok: true, ...result, actorId: uid, state: await snapshot(uid, request.timezoneOffset ?? -480) }
     } catch (error) {

@@ -1,0 +1,5 @@
+:host { display: block; position: absolute; inset: 0; overflow: hidden; }
+.track, .photo { display: block; width: 100%; height: 100%; }
+.dots { position: absolute; z-index: 1; bottom: 16rpx; left: 0; right: 0; display: flex; justify-content: center; gap: 10rpx; pointer-events: none; }
+.dot { height: 9rpx; width: 9rpx; border-radius: 12rpx; background: rgba(255,255,255,.62); box-shadow: 0 1rpx 5rpx rgba(0,0,0,.3); transition: width .2s; }
+.selected { width: 30rpx; background: #FFFFFF; }

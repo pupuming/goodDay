@@ -11,7 +11,7 @@ Page({
     let sceneCode = ''
     try { sceneCode = options.scene ? decodeURIComponent(options.scene) : '' } catch (_) { sceneCode = options.scene || '' }
     const code = options.code || sceneCode
-    this.fromCard = Boolean(code)
+    this.fromCard = options.code != null || options.scene != null
     this.eventId = options.id || ''
     this.setData({ topInset: system.contentTopInset(), fromCard: this.fromCard, code })
   },
@@ -25,7 +25,8 @@ Page({
   },
   async refresh() {
     const event = store.getMemberEvent(this.eventId)
-    if (!event) { this.setData({ event: {}, loading: false }); return }
+    this.setData({ syncFailed: false, qrSrc: '', qrError: '' })
+    if (!event) { this.setData({ event: {}, members: [], loading: false, canInvite: false, shareCode: '' }); return }
     const members = store.getEventMembers(event)
     const canManage = event.creatorId === store.getState().user.id
     const full = members.length >= store.MAX_EVENT_MEMBERS
@@ -78,8 +79,13 @@ Page({
     }
     return invitation.share.call(this, event)
   },
-  retryInvite: invitation.retry,
+  async retryInvite() {
+    this.setData({ qrSrc: '', qrError: '' })
+    await invitation.retry.call(this)
+    if (this.data.canInvite && this.data.shareCode) await this.loadInviteQRCode(this.eventId, this.data.shareCode)
+  },
   copyCode() {
+    if (!this.data.canInvite || this.data.full) return
     if (this.data.event.endAt > Date.now() && this.data.shareCode && this.data.shareExpiresAt > Date.now()) privacy.setClipboardData({ data: this.data.shareCode, success: () => wx.showToast({ title: '邀请码已复制', icon: 'success' }), fail: () => wx.showToast({ title: '复制失败，请重试', icon: 'none' }) })
     else if (this.data.shareCode) wx.showToast({ title: '邀请码已过期，请重新生成', icon: 'none' })
   },

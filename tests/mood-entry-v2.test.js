@@ -18,16 +18,20 @@ test('MUD-UI-001 页面保留六种心情并使用两列等宽网格', () => {
   assert.match(pageSource, /\{ label: '疲惫'/)
   assert.match(pageSource, /\{ label: '低落'/)
   assert.match(pageSource, /\{ label: '烦躁'/)
-  assert.match(styles, /\.entry-moods\s*\{[^}]*grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/)
-  assert.match(styles, /\.entry-mood\s*\{[^}]*width:\s*100%/)
+  assert.match(styles, /\.entry-moods\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/)
+  assert.match(styles, /\.entry-mood\s*\{[^}]*width:\s*auto[^}]*min-width:\s*0/)
+  assert.match(styles, /\.entry-mood\s*\{[^}]*box-sizing:\s*border-box/)
+  assert.match(template, /class="entry-mood[^"]*" aria-role="button" aria-pressed=/)
 })
 
 test('MUD-UI-002 跳过位于标题区右侧，页面删除入口已移除', () => {
-  assert.match(template, /class="entry-heading"[\s\S]*class="entry-skip"[\s\S]*跳过/)
+  assert.match(template, /class="entry-heading"[\s\S]*class="entry-skip[^\"]*"[\s\S]*跳过/)
   assert.doesNotMatch(template, /clear-entry-mood/)
   assert.doesNotMatch(template, /清除今日心情/)
-  assert.match(styles, /\.entry-heading\s*\{[^}]*position:\s*relative/)
-  assert.match(styles, /\.entry-skip\s*\{[^}]*position:\s*absolute/)
+  assert.match(styles, /\.entry-heading\s*\{[^}]*display:\s*flex[^}]*justify-content:\s*space-between/)
+  assert.match(styles, /\.entry-skip\s*\{[^}]*flex:\s*0 0 auto/)
+  assert.doesNotMatch(styles, /\.entry-prompt\s*\{[^}]*white-space:\s*nowrap/)
+  assert.doesNotMatch(styles, /\.entry-subtitle\s*\{[^}]*white-space:\s*nowrap/)
 })
 
 test('MUD-UI-003 可见范围是整行可点击控件，默认开启状态有选中样式', () => {

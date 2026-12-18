@@ -7,7 +7,7 @@
 1. 在微信开发者工具中导入本目录，使用具有开发权限的账号。项目的 AppID 见 project.config.json，当前环境见 app.js。
 2. 云函数 shiguangAccount 通过微信上下文识别用户并写入 users。shiguangData 负责成员校验、事件、动态、照片与互动。集合清单与云端权限回读保存在 deployment 目录。
 3. 运行 `node --test tests/*.test.js`。本地测试使用内存数据，不会向云端写入。开发者工具预览和体验版共用当前云环境，会写入实际数据。
-4. 使用干净目录打包，只复制 app.js、app.json、app.wxss、pages、components、utils、assets、custom-tab-bar、project.config.json 和 sitemap.json。部署云函数时另行上传对应目录，并在云端安装依赖。版本 1.0.0 文件指纹保存在 deployment/release-1.0.0.json。
+4. 使用干净目录打包，只复制 app.js、app.json、app.wxss、pages、components、utils、assets、custom-tab-bar、project.config.json 和 sitemap.json。部署云函数时另行上传对应目录。部署 shiguangData 前在干净副本中执行 `npm ci`，使用与云端一致的 Node.js 16.13.0 执行 `npm run test:startup`。将验证过的 node_modules 一起上传（`--remote-npm-install=false`），避免重新解析依赖。部署后在微信开发者工具验证登录、snapshot 和首页重启。版本 1.0.0 文件指纹保存在 deployment/release-1.0.0.json。
 5. 上线前检查地图选点接口、用户隐私保护指引、微信认证和备案状态、云套餐限制及内容安全方案，并用两部手机完成验收。
 
 ## 使用边界

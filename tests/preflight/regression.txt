@@ -1,0 +1,150 @@
+✔ 无缓存冷启动先等微信建档，重入只加入一次，按云端返回的 ID 直达 (1.528084ms)
+✔ 失败保留网络提示，重试成功直达，不返回首页 (2.404042ms)
+✔ 已移除、过期或已满时不跳转，展示具体原因 (1.027959ms)
+✔ 切换记忆时延迟返回的旧邀请码不会串到当前卡片 (0.775792ms)
+✔ 列表同步无需下载照片，详情仅下载当前动态，撤销权限后清理缓存 (1.653792ms)
+content security msgSecCheck 45009
+content security msgSecCheck NaN
+content security msgSecCheck NaN
+content security msgSecCheck NaN
+content security imgSecCheck 87014
+✔ 已发布动态和回应读取当前昵称，共同成员才能读取对方的头像 (42.250166ms)
+✔ 不同微信身份的邀请、个人心情、内容归属、移除与旧邀请失效 (4.215708ms)
+✔ 今日心情按成员、相聚和业务日期展示，跳过与清除保留账号当天完成状态 (12.515125ms)
+✔ 最多八名成员，重复加入不占名额 (8.31575ms)
+✔ 成员状态按 Unicode 最多 8 个字符，清除置空且快照不返回空状态 (1.572417ms)
+✔ 期待值按成员动作首次发生计分，重复、取消和修改不重复计分 (6.994209ms)
+✔ 较旧的微信选图接口返回统一的照片路径 (2.250875ms)
+✔ 微信审核额度用完时返回具体原因，动态和回应可在额度恢复后重试 (4.912375ms)
+✔ 云端编辑和重新读取时保留区域及地点分类 (4.453166ms)
+✔ 邀请被撤销、满员和删除时提示明确，老成员可反复直达 (10.086875ms)
+✔ 微信标记风险、建议复核或接口异常时，发布和编辑保留原状态 (7.12275ms)
+✔ 昵称长度、组合表情、空白字符与兼容计数 (3.693583ms)
+✔ 仅更新当前微信账号，昵称审核失败、刷新和他人访问不会覆盖旧值 (2.099625ms)
+✔ 头像与昵称独立更新，图片审核失败不覆盖，按本人及版本读取，可恢复默认 (1.436375ms)
+✔ 旧版评论、同线程回复与评论点赞兼容，跨动态拒绝，删除主评后保留回复 (9.404875ms)
+✔ 创建、发动态、评论和目标点赞重试不重复写入或计分 (3.1255ms)
+✔ 结束后旧成员仍可进详情和发回味，新成员不可用旧邀请加入 (4.684666ms)
+✔ 移除成员保留发表时的署名，编辑文字保留已删除地点和发布阶段 (13.566375ms)
+✔ 媒体上传重试复用记录，清理任务按引用和留存期分批删除 (2.870917ms)
+✔ 单条动态的评论回读与相聚快照一致，并重新校验成员和动态归属 (4.495625ms)
+✔ 统一评论组件通过客户端和云函数完成发布、回复、点赞、编辑及删除 (11.248834ms)
+✔ 详情页确认删除后返回首页，创建者重试不改写删除时间 (15.164625ms)
+✔ 相聚成员可上传封面和调整构图，共享新封面并恢复默认 (2.901209ms)
+✔ event pages prefer their route event over a different active event (0.579542ms)
+✔ global composer uses the selected group and never guesses when no target is chosen (0.092917ms)
+✔ event phase boundaries are inclusive at start and end (0.118375ms)
+✔ countdown clamps past events to zero (0.569875ms)
+✔ date labels are stable for local device time (5.3265ms)
+✔ local store seeds once and adds a moment exactly once per call (20.1175ms)
+✔ existing local event data migrates to demo interaction defaults (0.248833ms)
+✔ event invitations stop at eight members (6.462625ms)
+✔ 全屏创建时收起导航，键盘及地图取消保留草稿，返回原标签 (7.059583ms)
+✔ 全屏创建检查日期和主题，允许不填地点，连点仅保存一次并进入邀请 (2.570625ms)
+✔ deleting an event removes it from member lists and memory and invalidates its active ID (8.082583ms)
+✔ responses can only be edited or removed by their author and deleted moments reject mutations (4.368792ms)
+✔ removing a local companion preserves existing membership and the creator can manage event members (1.811708ms)
+✔ cleared moods and deleted preparation items stay removed after reload (3.278667ms)
+✔ back returns to the caller first and uses its fallback only without a usable page stack (0.284959ms)
+✔ 相聚页以浮动加号作为添加动态入口 (0.881334ms)
+✔ 删除事件位于详情页顶部返回入口旁 (0.255292ms)
+✔ 发布表单支持文字、心情、照片和空内容校验 (0.524583ms)
+✔ 发布后新增动态进入时间线并清空表单状态 (0.101667ms)
+✔ 删除事件先确认，取消不改变页面，确认后返回动态并隐藏入口 (0.550417ms)
+✔ 关闭发布表单可恢复焦点，阶段切换后加号仅在事前准备显示 (0.064959ms)
+✔ 第五版内嵌脚本语法有效 (0.466792ms)
+✔ 动态照片后先显示正文，再显示时间，最后显示互动栏 (3.794959ms)
+✔ 收藏默认同时显示图标和文字，并使用无障碍状态属性 (0.8955ms)
+✔ 收藏和取消收藏只切换图标填充、文字与状态 (1.759ms)
+✔ 评论和所属相聚保持独立的可访问控件与动态路由 (0.37775ms)
+✔ 动态页面的评论数字独立布局，零条评论也完整显示 (1.462166ms)
+✔ 所属相聚路由到与截图相符的详情页组件和内容 (1.164792ms)
+✔ 详情页加载后有浏览器返回历史时能返回上一页 (1.939042ms)
+✔ 直接打开详情深链后返回动态也能恢复原页面 (1.426125ms)
+✔ 相聚三个阶段正确更新选中态、时间线标题和阶段内容 (2.31325ms)
+✔ 窄屏下评论以底部面板显示，动态与详情使用流式宽度 (0.74075ms)
+✔ 桌面断点使用动态与评论并排布局 (0.475333ms)
+✔ 动态与详情页内嵌的 JPEG 文件头和结束标记完整 (2.189041ms)
+✔ 预览使用色彩规范里的文字、边框、品牌色和中性底色 (0.502625ms)
+✔ 交互脚本语法有效 (0.477459ms)
+✔ 页面保留评论、点赞、回复、编辑、删除和动态收藏交互入口 (0.195125ms)
+✔ 动态标题跟随胶囊位置变化，读不到胶囊时避开状态栏 (1.710375ms)
+✔ 切换动态分组回到首条，重复点击保留位置，收藏筛选可退出 (2.002583ms)
+✔ 同一场相聚的收藏按账号隔离，失权后隐藏并在重新加入后恢复 (1.493833ms)
+✔ home 首屏在数据就绪前隐藏空态，慢网、重试和后台刷新展示正确内容 (2.019125ms)
+✔ 今日心情等待保存、允许重试，选择与跳过都只关闭对应账号当天的提示 (2.676083ms)
+✔ event 首屏在数据就绪前隐藏空态，慢网、重试和后台刷新展示正确内容 (0.231917ms)
+✔ during 首次查询期间保持加载，回前台后重新校验成员可见性 (0.193959ms)
+✖ 首页封面编辑向所有相聚成员展示，并提供照片预览、构图、恢复与保存操作 (7.228375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  false !== true
+
+      at TestContext.<anonymous> (/Users/lixiang/Desktop/倒计时项目/tests/event-cover.test.js:30:10)
+      at Test.runInAsyncScope (node:async_hooks:211:14)
+      at Test.run (node:internal/test_runner/test:934:25)
+      at Test.start (node:internal/test_runner/test:833:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:297:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual'
+  }
+
+✔ 默认封面按地点优先匹配，再使用事件主题和旅行兜底 (0.530042ms)
+✔ 首页保存自定义图片和恢复系统封面使用独立云端动作 (1.162792ms)
+✔ 普通成员不能发起删除 (0.791792ms)
+✔ 两个入口共用确认，重复点击只弹一次，取消保留草稿 (11.56925ms)
+✔ 确认成功仅删除指定事件并回到首页 (0.970958ms)
+✔ 响应丢失且断网时等待核对，恢复网络后不重复删除 (5.796916ms)
+✔ 重新读取后事件仍存在，恢复编辑并要求再次确认 (0.278583ms)
+✔ 首页按相聚阶段翻页，动画期间拦截连点，垂直滑动和首尾手势不翻页 (9.4515ms)
+✔ 刷新取消旧翻页并按最新成员权限选卡，覆盖单场、无期待中及空相聚 (1.712667ms)
+✔ 刷新移除当前事件后选中最新排序中的下一场可见事件 (5.14325ms)
+✔ map overview includes both statuses and each route follows only its own card order (1.392834ms)
+✔ city choices draw area coverage with a clickable label and no visible point or route (0.479375ms)
+✔ missing coordinates remain written on event cards and do not create map points or invented legs (0.317584ms)
+✔ each completed event gets only its own visible review text and dynamic photos (0.206541ms)
+✔ 三个页面使用同一个评论组件，旧链接转到所属相聚的同一弹层 (6.075917ms)
+✔ 评论弹层发送后更新计数，关闭后清草稿，失权时禁用输入 (0.968458ms)
+✔ 评论确认保存但暂不可回读时，弹层显示同步入口且不会重复发送 (0.332375ms)
+✔ map selection saves a real location and opens again at the saved coordinates (1.5075ms)
+✔ clear city selections remain areas for the memory map (0.113542ms)
+✔ cancelling map selection keeps the draft and releases the picker guard (0.181916ms)
+✔ denied location permission offers settings and invalid coordinates cannot update the draft (0.173333ms)
+✔ 头像按账号和版本缓存，迟到的图片不会覆盖新头像，切换账号清除旧图 (1.157375ms)
+✔ 横图竖图及缩放拖到边缘后都能铺满 512 方图 (0.272792ms)
+✔ 动态头像合并重复请求，换头像后忽略旧响应，移除成员后清理图片 (1.358958ms)
+✔ 云端确认写入后补读超时，客户端保留已提交回执和旧快照 (0.810625ms)
+✔ 今日心情写入成功后补读超时，按回执更新心情并保留同伴、状态与头像 (0.564125ms)
+✔ 评论提交后整场快照不可用时，仅合并云端确认的单条评论列表 (0.434375ms)
+✔ 自定义相聚封面按版本缓存，并忽略退出页面后的迟到图片 (0.719834ms)
+ℹ tests 101
+ℹ suites 0
+ℹ pass 100
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 367.662292
+
+✖ failing tests:
+
+test at tests/event-cover.test.js:19:1
+✖ 首页封面编辑向所有相聚成员展示，并提供照片预览、构图、恢复与保存操作 (7.228375ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  false !== true
+
+      at TestContext.<anonymous> (/Users/lixiang/Desktop/倒计时项目/tests/event-cover.test.js:30:10)
+      at Test.runInAsyncScope (node:async_hooks:211:14)
+      at Test.run (node:internal/test_runner/test:934:25)
+      at Test.start (node:internal/test_runner/test:833:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:297:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual'
+  }

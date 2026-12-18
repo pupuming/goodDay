@@ -4,6 +4,10 @@
   "private": true,
   "main": "index.js",
   "dependencies": {
-    "wx-server-sdk": "3.0.4"
+    "wx-server-sdk": "3.0.4",
+    "sax": "1.8.1"
+  },
+  "scripts": {
+    "test:startup": "node -e \"require('./index.js')\""
   }
 }
