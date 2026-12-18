@@ -1,0 +1,15 @@
+{
+  "version": "1.0.35",
+  "appId": "wx3010a5fbe5e2a213",
+  "uploadedAt": "2026-12-19T01:48:48+08:00",
+  "packageBytes": 1258918,
+  "description": "专属插画自动异步生成、双人随机色流光连线防兼容偏移、气泡多行完整展示不截断",
+  "experienceVersion": true,
+  "cloudFunctions": [
+    {
+      "name": "shiguangAI",
+      "environment": "nonline-d5gidzvdec12faa19",
+      "deployed": true
+    }
+  ]
+}

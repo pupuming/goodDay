@@ -67,7 +67,7 @@
             <view class="duo-stage">
               <view class="companion-tile {{pattedMemberId === memberAvatars[0].id || stringPlucked ? 'is-patted' : ''}}" data-id="{{memberAvatars[0].id}}" catchtap="onAvatarTap">
                 <view class="member-top-slot">
-                  <view wx:if="{{selfSpeechText}}" class="pat-speech-bubble is-self-speech {{selfSpeechMode === 'recite' ? 'is-reciting' : 'is-sending'}}">
+                  <view wx:if="{{selfSpeechText}}" class="pat-speech-bubble align-left is-self-speech {{selfSpeechMode === 'recite' ? 'is-reciting' : 'is-sending'}}">
                     <view wx:if="{{selfSpeechMode === 'recite'}}" class="voice-bars" aria-hidden="true"><view class="voice-bar bar-1"></view><view class="voice-bar bar-2"></view><view class="voice-bar bar-3"></view></view>
                     <text class="pat-speech-text">{{selfSpeechText}}</text>
                   </view>
@@ -87,7 +87,7 @@
               <view class="companion-tile {{pattedMemberId === memberAvatars[1].id || stringPlucked ? 'is-patted' : ''}}" data-id="{{memberAvatars[1].id}}" catchtap="onAvatarTap">
                 <view wx:if="{{pattedMemberId === memberAvatars[1].id && !dialogueActive}}" class="pat-float-pill">+5%</view>
                 <view class="member-top-slot">
-                  <view wx:if="{{patSpeechMemberId === memberAvatars[1].id && patSpeechText}}" class="pat-speech-bubble {{dialogueActive ? 'is-dialogue' : ''}}">
+                  <view wx:if="{{patSpeechMemberId === memberAvatars[1].id && patSpeechText}}" class="pat-speech-bubble align-right {{dialogueActive ? 'is-dialogue' : ''}}">
                     <text class="pat-speech-text">{{patSpeechText}}</text>
                   </view>
                   <text wx:elif="{{memberAvatars[1].status}}" class="member-status-pill">{{memberAvatars[1].status}}</text>
@@ -412,12 +412,12 @@
     <block wx:elif="{{bottleCard}}">
       <view class="art-ticket-frame">
         <image wx:if="{{bottleCard.imageUrl}}" class="art-ticket-img" src="{{bottleCard.imageUrl}}" mode="aspectFill" data-src="{{bottleCard.imageUrl}}" bindtap="previewBottleArt" />
-        <view wx:elif="{{bottleArtLoadingId === bottleCard.id}}" class="art-ticket-painting">
-          <view class="ai-breathe-dot"></view>
-          <text class="art-painting-copy">正在落笔水彩插画…</text>
+        <view wx:elif="{{bottleArtFailedMap[bottleCard.id]}}" class="art-ticket-empty" data-id="{{bottleCard.id}}" bindtap="onGenerateCardArt">
+          <text class="art-paint-pill">轻点重新绘制插画</text>
         </view>
-        <view wx:else class="art-ticket-empty" data-id="{{bottleCard.id}}" bindtap="onGenerateCardArt">
-          <text class="art-paint-pill">✦ 绘一张专属插画</text>
+        <view wx:else class="art-ticket-painting">
+          <view class="ai-breathe-dot"></view>
+          <text class="art-painting-copy">正在异步绘制专属水彩插画…</text>
         </view>
         <text class="art-stamp-code">{{bottleCard.bottleCode || 'NO.01'}}</text>
         <text wx:if="{{bottleCard.tag}}" class="art-stamp-seal">{{bottleCard.tag}}</text>
@@ -453,12 +453,12 @@
         <view class="art-ticket-card {{bottleAlbumIndex === index ? 'is-active' : 'is-side'}}">
           <view class="art-ticket-frame">
             <image wx:if="{{item.imageUrl}}" class="art-ticket-img" src="{{item.imageUrl}}" mode="aspectFill" data-src="{{item.imageUrl}}" bindtap="previewBottleArt" />
-            <view wx:elif="{{bottleArtLoadingId === item.id}}" class="art-ticket-painting">
-              <view class="ai-breathe-dot"></view>
-              <text class="art-painting-copy">正在落笔水彩插画…</text>
+            <view wx:elif="{{bottleArtFailedMap[item.id]}}" class="art-ticket-empty" data-id="{{item.id}}" bindtap="onGenerateCardArt">
+              <text class="art-paint-pill">轻点重新绘制插画</text>
             </view>
-            <view wx:else class="art-ticket-empty" data-id="{{item.id}}" bindtap="onGenerateCardArt">
-              <text class="art-paint-pill">✦ 生成专属插画</text>
+            <view wx:else class="art-ticket-painting">
+              <view class="ai-breathe-dot"></view>
+              <text class="art-painting-copy">正在异步绘制专属水彩插画…</text>
             </view>
             <text class="art-stamp-code">{{item.bottleCode}}</text>
             <text wx:if="{{item.tag}}" class="art-stamp-seal">{{item.tag}}</text>
@@ -472,7 +472,8 @@
           <view class="art-ticket-foot">
             <text wx:if="{{item.imageUrl}}" class="sb-link" aria-role="button" data-src="{{item.imageUrl}}" bindtap="previewBottleArt">保存大图</text>
             <text wx:else class="sb-mark">gooddays 藏书票</text>
-            <text class="sb-link is-brand" aria-role="button" data-id="{{item.id}}" data-force="{{item.imageUrl ? '1' : '0'}}" bindtap="onGenerateCardArt">{{bottleArtLoadingId === item.id ? '绘制中…' : (item.imageUrl ? '重绘插画' : '✦ 绘插画')}}</text>
+            <text wx:if="{{item.imageUrl}}" class="sb-link is-brand" aria-role="button" data-id="{{item.id}}" data-force="1" bindtap="onGenerateCardArt">{{bottleArtLoadingId === item.id ? '重绘中…' : '重绘插画'}}</text>
+            <text wx:else class="sb-link">{{bottleArtFailedMap[item.id] ? '等待重试' : '自动绘制中…'}}</text>
           </view>
         </view>
       </swiper-item>

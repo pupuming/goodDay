@@ -127,7 +127,7 @@ function pickPatSpeech(eventId, memberName, cursor = 0) {
     .replace(/^[“"「]+|[”"」]+$/g, '')
     .trim()
   if (!raw) return FALLBACK_PAT_SPEECHES[cursor % FALLBACK_PAT_SPEECHES.length]
-  return raw.length > 16 ? raw.slice(0, 16) : raw
+  return raw.length > 36 ? raw.slice(0, 36) : raw
 }
 
 function getBottleCard({ eventId, forceNew = false }) {

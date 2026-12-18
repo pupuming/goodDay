@@ -10,6 +10,54 @@
   overflow: visible;
 }
 
+/* Rest state: 100% responsive full-width silk thread with random brand color & flowing light pulse */
+.ambient-bridge {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 36rpx;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ambient-track {
+  width: 100%;
+  height: 3rpx;
+  border-radius: 999rpx;
+  opacity: .26;
+  transition: background .4s ease;
+}
+
+.ambient-glint {
+  position: absolute;
+  top: 50%;
+  left: -28%;
+  width: 34%;
+  height: 4rpx;
+  border-radius: 999rpx;
+  opacity: .88;
+  transform: translateY(-50%);
+  will-change: left, opacity;
+  animation: bridge-flow 2.8s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+
+.ambient-center-orb {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  opacity: .92;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 6rpx rgba(255,255,255,.85);
+  transition: background .4s ease;
+  animation: orb-breathe 2.4s ease-in-out infinite;
+}
+
+/* Interactive elastic drag/pluck state */
 .elastic-canvas {
   position: relative;
   overflow: visible;
@@ -23,13 +71,12 @@
   width: 11rpx;
   height: 3.5rpx;
   border-radius: 999rpx;
-  background: var(--color-brand, #D83B68);
-  opacity: .56;
+  opacity: .72;
   transition: transform 42ms linear, opacity .18s ease;
   will-change: transform;
 }
 .elastic-string-box.is-dragging .string-dash {
-  opacity: .88;
+  opacity: .92;
 }
 
 .string-bead {
@@ -39,13 +86,24 @@
   width: 14rpx;
   height: 14rpx;
   border-radius: 50%;
-  background: var(--color-brand, #D83B68);
-  opacity: .92;
-  box-shadow: 0 0 0 6rpx var(--color-brand-soft, #F9E6EC);
+  opacity: .95;
+  box-shadow: 0 0 0 6rpx rgba(255,255,255,.78);
   transition: transform 42ms linear, box-shadow .18s ease;
   will-change: transform;
 }
 .string-bead.is-taut {
   opacity: 1;
-  box-shadow: 0 0 0 12rpx var(--color-brand-soft, #F9E6EC);
+  box-shadow: 0 0 0 11rpx rgba(216,59,104,.16);
+}
+
+@keyframes bridge-flow {
+  0% { left: -32%; opacity: 0; }
+  18% { opacity: .9; }
+  82% { opacity: .9; }
+  100% { left: 102%; opacity: 0; }
+}
+
+@keyframes orb-breathe {
+  0%, 100% { transform: translate(-50%, -50%) scale(.92); opacity: .78; }
+  50% { transform: translate(-50%, -50%) scale(1.18); opacity: 1; }
 }
