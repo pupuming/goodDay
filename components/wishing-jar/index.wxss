@@ -5,102 +5,103 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 164rpx;
+  width: 156rpx;
   transition: transform .22s cubic-bezier(.16,1,.3,1);
 }
-.wishing-jar:active { transform: scale(.96); }
+.wishing-jar:active { transform: scale(.965); }
 
 .bottle-3d-stage {
   position: relative;
-  width: 160rpx;
-  height: 200rpx;
+  width: 156rpx;
+  height: 210rpx;
   transform-style: preserve-3d;
-  transition: transform .28s cubic-bezier(.16,1,.3,1);
+  transition: transform .30s cubic-bezier(.16,1,.3,1);
   will-change: transform;
 }
 
+/* Soft luminous caustic pool cast through thick optical crystal base */
 .bottle-caustic {
   position: absolute;
-  bottom: 2rpx;
+  bottom: 4rpx;
   left: 50%;
-  width: 112rpx;
-  height: 18rpx;
+  width: 104rpx;
+  height: 16rpx;
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(23,23,23,.14) 0%, rgba(23,23,23,.04) 48%, rgba(23,23,23,0) 76%);
+  background: radial-gradient(ellipse at center, rgba(168,142,152,.22) 0%, rgba(168,142,152,.06) 52%, rgba(168,142,152,0) 78%);
   transform: translateX(-50%);
-  transition: background .35s ease;
+  transition: background .4s ease;
 }
 .wishing-jar.is-full .bottle-caustic {
-  background: radial-gradient(ellipse at center, rgba(216,59,104,.26) 0%, rgba(242,156,183,.10) 52%, rgba(216,59,104,0) 78%);
+  background: radial-gradient(ellipse at center, rgba(216,59,104,.24) 0%, rgba(242,156,183,.11) 52%, rgba(216,59,104,0) 80%);
 }
 .wishing-jar.is-dark .bottle-caustic {
-  background: radial-gradient(ellipse at center, rgba(0,0,0,.52) 0%, rgba(0,0,0,0) 76%);
+  background: radial-gradient(ellipse at center, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 76%);
 }
 
-/* 3D Spherical Crystal Ball Stopper with studio reflection & plug */
+/* Sculpted Faceted Crystal Finial Stopper (French Fragrance Flacon) */
 .bottle-orb-stopper {
   position: absolute;
   top: 0;
   left: 0;
   z-index: 5;
-  width: 160rpx;
-  height: 62rpx;
+  width: 156rpx;
+  height: 66rpx;
   background-repeat: no-repeat;
   background-position: center top;
-  background-size: 160rpx 62rpx;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 62'%3E%3Cdefs%3E%3CradialGradient id='orb' cx='36%25' cy='30%25' r='68%25'%3E%3Cstop offset='0%25' stop-color='%23FFFFFF'/%3E%3Cstop offset='42%25' stop-color='%23F4EFF1'/%3E%3Cstop offset='78%25' stop-color='%23D6CDD2'/%3E%3Cstop offset='100%25' stop-color='%23F6E9EE'/%3E%3C/radialGradient%3E%3ClinearGradient id='plug' x1='0%25' y1='0%25' x2='100%25' y2='0%25'%3E%3Cstop offset='0%25' stop-color='%23CBC2C6' stop-opacity='.85'/%3E%3Cstop offset='45%25' stop-color='%23FFFFFF' stop-opacity='.92'/%3E%3Cstop offset='100%25' stop-color='%23BEB4B8' stop-opacity='.85'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M70 36 L90 36 L88 50 C88 53 72 53 72 50 Z' fill='url(%23plug)' stroke='%23B8AEB2' stroke-opacity='.45' stroke-width='1'/%3E%3Ccircle cx='80' cy='23' r='15.5' fill='url(%23orb)' stroke='%23C6BDC1' stroke-opacity='.55' stroke-width='1.1'/%3E%3Cellipse cx='74.5' cy='16.8' rx='4.8' ry='2.8' transform='rotate(-26 74.5 16.8)' fill='%23FFFFFF' fill-opacity='.92'/%3E%3Cpath d='M71 33.5 Q80 37.5 89 33.5' fill='none' stroke='%23FFFFFF' stroke-opacity='.72' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
-  transition: transform .48s cubic-bezier(.16,1,.3,1);
+  background-size: 156rpx 66rpx;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 156 66'%3E%3Cdefs%3E%3ClinearGradient id='finL' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FFFFFF'/%3E%3Cstop offset='55%25' stop-color='%23F6F1F3'/%3E%3Cstop offset='100%25' stop-color='%23E3D9DD'/%3E%3C/linearGradient%3E%3ClinearGradient id='finR' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23F1EAED'/%3E%3Cstop offset='65%25' stop-color='%23D6CBD0'/%3E%3Cstop offset='100%25' stop-color='%23EFE3E8'/%3E%3C/linearGradient%3E%3ClinearGradient id='finTop' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FFFFFF'/%3E%3Cstop offset='100%25' stop-color='%23EDE5E8'/%3E%3C/linearGradient%3E%3ClinearGradient id='plug' x1='0%25' y1='0%25' x2='100%25' y2='0%25'%3E%3Cstop offset='0%25' stop-color='%23CFC5CA' stop-opacity='.75'/%3E%3Cstop offset='42%25' stop-color='%23FFFFFF' stop-opacity='.92'/%3E%3Cstop offset='100%25' stop-color='%23C6BBC0' stop-opacity='.75'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M70 40 L86 40 L84.5 55 C84.5 57.5 71.5 57.5 71.5 55 Z' fill='url(%23plug)'/%3E%3Cpath d='M78 8 L90 15 L88 37 L78 41 L68 37 L66 15 Z' fill='url(%23finL)' stroke='%23CEC4C8' stroke-opacity='.55' stroke-width='.9' stroke-linejoin='round'/%3E%3Cpath d='M78 8 L90 15 L88 37 L78 41 Z' fill='url(%23finR)' fill-opacity='.65'/%3E%3Cpath d='M78 8 L84 15 L78 22 L72 15 Z' fill='url(%23finTop)'/%3E%3Cpath d='M72 15 L78 22 L78 41 L68 37 Z' fill='%23FFFFFF' fill-opacity='.42'/%3E%3Cpath d='M69.5 16.5 L71 33.5' stroke='%23FFFFFF' stroke-opacity='.95' stroke-width='2.1' stroke-linecap='round'/%3E%3C/svg%3E");
+  transition: transform .52s cubic-bezier(.16,1,.3,1);
   pointer-events: none;
 }
 .wishing-jar.is-full .bottle-orb-stopper {
   transform: translate3d(0, -6rpx, 0);
 }
 .wishing-jar.is-dark .bottle-orb-stopper {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 62'%3E%3Cdefs%3E%3CradialGradient id='orbd' cx='36%25' cy='30%25' r='68%25'%3E%3Cstop offset='0%25' stop-color='%23787478'/%3E%3Cstop offset='48%25' stop-color='%23434044'/%3E%3Cstop offset='85%25' stop-color='%23252326'/%3E%3Cstop offset='100%25' stop-color='%23564B50'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M70 36 L90 36 L88 50 C88 53 72 53 72 50 Z' fill='%23333333' stroke='%23888888' stroke-opacity='.38' stroke-width='1'/%3E%3Ccircle cx='80' cy='23' r='15.5' fill='url(%23orbd)' stroke='%23999999' stroke-opacity='.42' stroke-width='1.1'/%3E%3Cellipse cx='74.5' cy='16.8' rx='4.8' ry='2.8' transform='rotate(-26 74.5 16.8)' fill='%23FFFFFF' fill-opacity='.42'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 156 66'%3E%3Cdefs%3E%3ClinearGradient id='finLd' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%236B666B'/%3E%3Cstop offset='100%25' stop-color='%23333034'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M70 40 L86 40 L84.5 55 C84.5 57.5 71.5 57.5 71.5 55 Z' fill='%23323034'/%3E%3Cpath d='M78 8 L90 15 L88 37 L78 41 L68 37 L66 15 Z' fill='url(%23finLd)' stroke='%239A949A' stroke-opacity='.42' stroke-width='.9' stroke-linejoin='round'/%3E%3Cpath d='M72 15 L78 22 L78 41 L68 37 Z' fill='%23FFFFFF' fill-opacity='.14'/%3E%3Cpath d='M69.5 16.5 L71 33.5' stroke='%23FFFFFF' stroke-opacity='.45' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
-/* Back Volumetric 3D Hand-Blown Glass Bottle Shell */
+/* Back Volumetric Elongated S-Curve Amphora Crystal Shell + Double Glass Wall + Champagne Collar + Optical Pedestal */
 .bottle-shell-back {
   position: absolute;
   inset: 0;
   z-index: 2;
   background-repeat: no-repeat;
   background-position: center;
-  background-size: 160rpx 200rpx;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 200'%3E%3Cdefs%3E%3ClinearGradient id='cyl' x1='0%25' y1='0%25' x2='100%25' y2='0%25'%3E%3Cstop offset='0%25' stop-color='%23CFC6CB' stop-opacity='.58'/%3E%3Cstop offset='16%25' stop-color='%23FFFFFF' stop-opacity='.82'/%3E%3Cstop offset='42%25' stop-color='%23FDF9FB' stop-opacity='.46'/%3E%3Cstop offset='78%25' stop-color='%23EDE7EA' stop-opacity='.54'/%3E%3Cstop offset='100%25' stop-color='%23C4BAC0' stop-opacity='.62'/%3E%3C/linearGradient%3E%3ClinearGradient id='base' x1='0%25' y1='0%25' x2='0%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FFFFFF' stop-opacity='.32'/%3E%3Cstop offset='55%25' stop-color='%23E3DCE0' stop-opacity='.66'/%3E%3Cstop offset='100%25' stop-color='%23FFFFFF' stop-opacity='.88'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cellipse cx='80' cy='46' rx='21' ry='5.2' fill='%23E7E0E4' fill-opacity='.55' stroke='%23BDB3B8' stroke-opacity='.65' stroke-width='1.2'/%3E%3Cpath d='M61 46 L61 62 C61 78 24 82 24 114 L24 162 C24 184 44 192 80 192 C116 192 136 184 136 162 L136 114 C136 82 99 78 99 62 L99 46' fill='url(%23cyl)' stroke='%23C6BCC1' stroke-opacity='.68' stroke-width='1.4'/%3E%3Cpath d='M28 164 C28 182 46 190 80 190 C114 190 132 182 132 164 C122 174 104 179 80 179 C56 179 38 174 28 164 Z' fill='url(%23base)'/%3E%3Cellipse cx='80' cy='174' rx='42' ry='8.5' fill='%23FFFFFF' fill-opacity='.34' stroke='%23FFFFFF' stroke-opacity='.55' stroke-width='1'/%3E%3C/svg%3E");
+  background-size: 156rpx 210rpx;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 156 210'%3E%3Cdefs%3E%3ClinearGradient id='glassCyl' x1='0%25' y1='0%25' x2='100%25' y2='0%25'%3E%3Cstop offset='0%25' stop-color='%23D6CCD1' stop-opacity='.52'/%3E%3Cstop offset='14%25' stop-color='%23FFFFFF' stop-opacity='.86'/%3E%3Cstop offset='38%25' stop-color='%23FEFBFD' stop-opacity='.42'/%3E%3Cstop offset='76%25' stop-color='%23F3ECEF' stop-opacity='.48'/%3E%3Cstop offset='92%25' stop-color='%23DDD3D8' stop-opacity='.58'/%3E%3Cstop offset='100%25' stop-color='%23CBBEC4' stop-opacity='.52'/%3E%3C/linearGradient%3E%3ClinearGradient id='pedestal' x1='0%25' y1='0%25' x2='0%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FFFFFF' stop-opacity='.25'/%3E%3Cstop offset='42%25' stop-color='%23E7DDE2' stop-opacity='.72'/%3E%3Cstop offset='82%25' stop-color='%23F9F3F5' stop-opacity='.88'/%3E%3Cstop offset='100%25' stop-color='%23D9CED3' stop-opacity='.85'/%3E%3C/linearGradient%3E%3ClinearGradient id='champagne' x1='0%25' y1='0%25' x2='100%25' y2='0%25'%3E%3Cstop offset='0%25' stop-color='%23D7C4BF'/%3E%3Cstop offset='32%25' stop-color='%23FFF8F5'/%3E%3Cstop offset='64%25' stop-color='%23EEDAD3'/%3E%3Cstop offset='100%25' stop-color='%23C9B4AE'/%3E%3C/linearGradient%3E%3C/defs%3E%3C!-- Outer graceful S-curve perfume decanter silhouette --%3E%3Cpath d='M65 51 L65 66 C65 82 26 88 26 118 C26 142 30 166 36 180 C42 192 56 197 78 197 C100 197 114 192 120 180 C126 166 130 142 130 118 C130 88 91 82 91 66 L91 51 Z' fill='url(%23glassCyl)' stroke='%23CEC3C8' stroke-opacity='.52' stroke-width='1'/%3E%3C!-- Subtle inner glass wall showing real hand-blown crystal thickness --%3E%3Cpath d='M69 68 C69 85 33 91 33 118 C33 140 37 160 42 170 C47 177 60 180 78 180 C96 180 109 177 114 170 C119 160 123 140 123 118 C123 91 87 85 87 68' fill='none' stroke='%23FFFFFF' stroke-opacity='.68' stroke-width='1.1'/%3E%3C!-- Heavy optical crystal pedestal base --%3E%3Cpath d='M35 168 C42 178 58 182 78 182 C98 182 114 178 121 168 L119 180 C113 191 99 196 78 196 C57 196 43 191 37 180 Z' fill='url(%23pedestal)'/%3E%3Cellipse cx='78' cy='174' rx='35' ry='6.5' fill='%23FFFFFF' fill-opacity='.38' stroke='%23FFFFFF' stroke-opacity='.62' stroke-width='.9'/%3E%3C!-- Delicate Champagne-Rose Metallic Neck Collar --%3E%3Crect x='61' y='46' width='34' height='7.5' rx='3.75' fill='url(%23champagne)' stroke='%23C8B5AF' stroke-opacity='.48' stroke-width='.7'/%3E%3C/svg%3E");
   pointer-events: none;
 }
 .wishing-jar.is-dark .bottle-shell-back {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 200'%3E%3Cdefs%3E%3ClinearGradient id='cyld' x1='0%25' y1='0%25' x2='100%25' y2='0%25'%3E%3Cstop offset='0%25' stop-color='%23565256' stop-opacity='.58'/%3E%3Cstop offset='20%25' stop-color='%233A383A' stop-opacity='.45'/%3E%3Cstop offset='52%25' stop-color='%23222022' stop-opacity='.38'/%3E%3Cstop offset='84%25' stop-color='%23383438' stop-opacity='.52'/%3E%3Cstop offset='100%25' stop-color='%23605A60' stop-opacity='.58'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cellipse cx='80' cy='46' rx='21' ry='5.2' fill='%23363636' fill-opacity='.75' stroke='%238E8A8E' stroke-opacity='.42' stroke-width='1.2'/%3E%3Cpath d='M61 46 L61 62 C61 78 24 82 24 114 L24 162 C24 184 44 192 80 192 C116 192 136 184 136 162 L136 114 C136 82 99 78 99 62 L99 46' fill='url(%23cyld)' stroke='%238E8A8E' stroke-opacity='.42' stroke-width='1.4'/%3E%3Cellipse cx='80' cy='174' rx='42' ry='8.5' fill='%23FFFFFF' fill-opacity='.08' stroke='%23FFFFFF' stroke-opacity='.14' stroke-width='1'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 156 210'%3E%3Cdefs%3E%3ClinearGradient id='glassCyld' x1='0%25' y1='0%25' x2='100%25' y2='0%25'%3E%3Cstop offset='0%25' stop-color='%23585258' stop-opacity='.54'/%3E%3Cstop offset='18%25' stop-color='%233A363A' stop-opacity='.42'/%3E%3Cstop offset='54%25' stop-color='%23201E20' stop-opacity='.36'/%3E%3Cstop offset='88%25' stop-color='%233C363C' stop-opacity='.48'/%3E%3Cstop offset='100%25' stop-color='%23605860' stop-opacity='.54'/%3E%3C/linearGradient%3E%3ClinearGradient id='champagned' x1='0%25' y1='0%25' x2='100%25' y2='0%25'%3E%3Cstop offset='0%25' stop-color='%236A5A56'/%3E%3Cstop offset='40%25' stop-color='%23A8928C'/%3E%3Cstop offset='100%25' stop-color='%23564845'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M65 51 L65 66 C65 82 26 88 26 118 C26 142 30 166 36 180 C42 192 56 197 78 197 C100 197 114 192 120 180 C126 166 130 142 130 118 C130 88 91 82 91 66 L91 51 Z' fill='url(%23glassCyld)' stroke='%238E868C' stroke-opacity='.36' stroke-width='1'/%3E%3Cpath d='M69 68 C69 85 33 91 33 118 C33 140 37 160 42 170 C47 177 60 180 78 180 C96 180 109 177 114 170 C119 160 123 140 123 118 C123 91 87 85 87 68' fill='none' stroke='%23FFFFFF' stroke-opacity='.14' stroke-width='1'/%3E%3Cellipse cx='78' cy='174' rx='35' ry='6.5' fill='%23FFFFFF' fill-opacity='.08' stroke='%23FFFFFF' stroke-opacity='.16' stroke-width='.9'/%3E%3Crect x='61' y='46' width='34' height='7.5' rx='3.75' fill='url(%23champagned)'/%3E%3C/svg%3E");
 }
 
 .bottle-ambient-mist {
   position: absolute;
-  top: 90rpx;
-  left: 30rpx;
+  top: 96rpx;
+  left: 34rpx;
   z-index: 3;
-  width: 100rpx;
-  height: 92rpx;
+  width: 88rpx;
+  height: 82rpx;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 72%, rgba(216,59,104,.22) 0%, rgba(242,156,183,.09) 52%, rgba(216,59,104,0) 76%);
+  background: radial-gradient(circle at 50% 74%, rgba(216,59,104,.18) 0%, rgba(242,156,183,.07) 54%, rgba(216,59,104,0) 78%);
   pointer-events: none;
 }
 
 .neck-drop-glow {
   position: absolute;
-  top: 46rpx;
+  top: 52rpx;
   left: 50%;
   z-index: 4;
-  width: 38rpx;
-  height: 38rpx;
+  width: 34rpx;
+  height: 34rpx;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(216,59,104,.40) 0%, rgba(216,59,104,0) 72%);
+  background: radial-gradient(circle, rgba(216,59,104,.36) 0%, rgba(216,59,104,0) 72%);
   transform: translateX(-50%);
   animation: neck-shimmer .62s cubic-bezier(.16,1,.3,1) forwards;
   pointer-events: none;
 }
 
-/* Physical hearts layer directly in 160x200 coordinate space */
+/* Physical jewel hearts directly in 156x210 coordinate space */
 .bottle-hearts {
   position: absolute;
   inset: 0;
@@ -120,37 +121,37 @@
   will-change: transform;
 }
 .phy-heart.tone-0 {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='g0' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23F47B9E'/%3E%3Cstop offset='55%25' stop-color='%23D83B68'/%3E%3Cstop offset='100%25' stop-color='%23A8244D'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23g0)'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.1' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.54'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='g0' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23F68BAA'/%3E%3Cstop offset='55%25' stop-color='%23D83B68'/%3E%3Cstop offset='100%25' stop-color='%23A8244D'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23g0)' fill-opacity='.92'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.1' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.58'/%3E%3C/svg%3E");
 }
 .phy-heart.tone-1 {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='g1' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23FBA4BF'/%3E%3Cstop offset='58%25' stop-color='%23E5648A'/%3E%3Cstop offset='100%25' stop-color='%23C63E68'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23g1)'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.1' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.60'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='g1' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23FCAFC7'/%3E%3Cstop offset='58%25' stop-color='%23E5648A'/%3E%3Cstop offset='100%25' stop-color='%23C63E68'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23g1)' fill-opacity='.92'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.1' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.62'/%3E%3C/svg%3E");
 }
 .phy-heart.tone-2 {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='g2' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23FFD3E1'/%3E%3Cstop offset='58%25' stop-color='%23F29CB7'/%3E%3Cstop offset='100%25' stop-color='%23DA6D90'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23g2)'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.1' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.66'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='g2' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23FFD9E5'/%3E%3Cstop offset='58%25' stop-color='%23F29CB7'/%3E%3Cstop offset='100%25' stop-color='%23DA6D90'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23g2)' fill-opacity='.92'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.1' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.68'/%3E%3C/svg%3E");
 }
 .phy-heart.tone-3 {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='g3' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23FFE0C7'/%3E%3Cstop offset='58%25' stop-color='%23F4B48C'/%3E%3Cstop offset='100%25' stop-color='%23DC8557'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23g3)'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.1' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.64'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='g3' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23FFE4CE'/%3E%3Cstop offset='58%25' stop-color='%23F4B48C'/%3E%3Cstop offset='100%25' stop-color='%23DC8557'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23g3)' fill-opacity='.90'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.1' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.66'/%3E%3C/svg%3E");
 }
 .phy-heart.tone-4 {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='g4' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23C6CBFF'/%3E%3Cstop offset='58%25' stop-color='%238E97FA'/%3E%3Cstop offset='100%25' stop-color='%23636EE6'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23g4)'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.1' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.60'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cdefs%3E%3CradialGradient id='g4' cx='32%25' cy='28%25' r='76%25'%3E%3Cstop offset='0%25' stop-color='%23CCD1FF'/%3E%3Cstop offset='58%25' stop-color='%238E97FA'/%3E%3Cstop offset='100%25' stop-color='%23636EE6'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M18 31.2C18 31.2 4.5 22.8 4.5 13.1C4.5 8.1 8.4 4.8 12.7 4.8C15.3 4.8 17.1 6.1 18 7.8C18.9 6.1 20.7 4.8 23.3 4.8C27.6 4.8 31.5 8.1 31.5 13.1C31.5 22.8 18 31.2 18 31.2Z' fill='url(%23g4)' fill-opacity='.88'/%3E%3Cellipse cx='12.3' cy='11.2' rx='3.1' ry='1.7' transform='rotate(-28 12.3 11.2)' fill='%23FFFFFF' fill-opacity='.64'/%3E%3C/svg%3E");
 }
 
-/* Front 3D Curved Studio Specular Glass Reflections (layered OVER hearts for real glass depth) */
+/* Front 3D Curved Studio Specular Glass Reflections & Luminous Crystal Pedestal Arc */
 .bottle-shell-front {
   position: absolute;
   inset: 0;
   z-index: 6;
   background-repeat: no-repeat;
   background-position: center;
-  background-size: 160rpx 200rpx;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 200'%3E%3Cdefs%3E%3ClinearGradient id='softbox' x1='0%25' y1='0%25' x2='0%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FFFFFF' stop-opacity='.92'/%3E%3Cstop offset='65%25' stop-color='%23FFFFFF' stop-opacity='.42'/%3E%3Cstop offset='100%25' stop-color='%23FFFFFF' stop-opacity='.04'/%3E%3C/linearGradient%3E%3ClinearGradient id='rimR' x1='0%25' y1='0%25' x2='0%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FFFFFF' stop-opacity='.72'/%3E%3Cstop offset='100%25' stop-color='%23FFFFFF' stop-opacity='.06'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M57 47 C64 52 96 52 103 47' fill='none' stroke='%23FFFFFF' stroke-opacity='.88' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M65 65 C61 78 36 86 35 114 L35 158 C35 166 39 172 46 176' fill='none' stroke='url(%23softbox)' stroke-width='7.5' stroke-linecap='round'/%3E%3Cpath d='M125 104 L125 156 C125 164 121 171 114 175' fill='none' stroke='url(%23rimR)' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M48 183 C60 188 100 188 112 183' fill='none' stroke='%23FFFFFF' stroke-opacity='.88' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-size: 156rpx 210rpx;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 156 210'%3E%3Cdefs%3E%3ClinearGradient id='softRibbon' x1='0%25' y1='0%25' x2='0%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FFFFFF' stop-opacity='.96'/%3E%3Cstop offset='55%25' stop-color='%23FFFFFF' stop-opacity='.46'/%3E%3Cstop offset='100%25' stop-color='%23FFFFFF' stop-opacity='.04'/%3E%3C/linearGradient%3E%3ClinearGradient id='rightHair' x1='0%25' y1='0%25' x2='0%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FFFFFF' stop-opacity='.78'/%3E%3Cstop offset='100%25' stop-color='%23FFFFFF' stop-opacity='.06'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M68 68 C65 82 37 89 36 118 C36 138 39 156 44 166' fill='none' stroke='url(%23softRibbon)' stroke-width='6.2' stroke-linecap='round'/%3E%3Cpath d='M120 106 C121 128 118 152 112 167' fill='none' stroke='url(%23rightHair)' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M48 188 C60 193 96 193 108 188' fill='none' stroke='%23FFFFFF' stroke-opacity='.92' stroke-width='2.8' stroke-linecap='round'/%3E%3Cpath d='M64 49.5 L92 49.5' stroke='%23FFFFFF' stroke-opacity='.85' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
   pointer-events: none;
 }
 .wishing-jar.is-full .bottle-shell-front {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 200'%3E%3Cdefs%3E%3ClinearGradient id='softboxf' x1='0%25' y1='0%25' x2='0%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FFFFFF' stop-opacity='.95'/%3E%3Cstop offset='65%25' stop-color='%23FFFFFF' stop-opacity='.45'/%3E%3Cstop offset='100%25' stop-color='%23FFFFFF' stop-opacity='.05'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M61 46 L61 62 C61 78 24 82 24 114 L24 162 C24 184 44 192 80 192 C116 192 136 184 136 162 L136 114 C136 82 99 78 99 62 L99 46' fill='none' stroke='%23D83B68' stroke-opacity='.34' stroke-width='1.5'/%3E%3Cpath d='M57 47 C64 52 96 52 103 47' fill='none' stroke='%23FFFFFF' stroke-opacity='.92' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M65 65 C61 78 36 86 35 114 L35 158 C35 166 39 172 46 176' fill='none' stroke='url(%23softboxf)' stroke-width='7.5' stroke-linecap='round'/%3E%3Cpath d='M125 104 L125 156 C125 164 121 171 114 175' fill='none' stroke='%23FFFFFF' stroke-opacity='.58' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M48 183 C60 188 100 188 112 183' fill='none' stroke='%23FFFFFF' stroke-opacity='.92' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 156 210'%3E%3Cdefs%3E%3ClinearGradient id='softRibbonF' x1='0%25' y1='0%25' x2='0%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FFFFFF' stop-opacity='.98'/%3E%3Cstop offset='55%25' stop-color='%23FFFFFF' stop-opacity='.50'/%3E%3Cstop offset='100%25' stop-color='%23FFFFFF' stop-opacity='.05'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M68 68 C65 82 37 89 36 118 C36 138 39 156 44 166' fill='none' stroke='url(%23softRibbonF)' stroke-width='6.4' stroke-linecap='round'/%3E%3Cpath d='M120 106 C121 128 118 152 112 167' fill='none' stroke='%23FFFFFF' stroke-opacity='.66' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M48 188 C60 193 96 193 108 188' fill='none' stroke='%23F7D0DD' stroke-opacity='.92' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M64 49.5 L92 49.5' stroke='%23FFFFFF' stroke-opacity='.9' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 .wishing-jar.is-dark .bottle-shell-front {
-  opacity: .38;
+  opacity: .36;
 }
 
 .jar-caption {

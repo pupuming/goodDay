@@ -1,28 +1,30 @@
-// 2D rigid-body physics engine for the 3D crystal perfume bottle (coordinate space: 160 x 200 rpx)
-const W = 160
-const H = 200
-const CX = 80
-const TOP_Y = 66
-const BOT_Y = 178
-const BODY_RX = 54
-const NECK_RX = 17
-const WALL_PAD = 5
-// Curated editorial Rose Quartz / Champagne / Soft Iris palette (zero green per 色彩规范.md)
+// 2D rigid-body physics engine for the luxury crystal perfume flacon (coordinate space: 156 x 210 rpx)
+const W = 156
+const H = 210
+const CX = 78
+const TOP_Y = 74
+const BOT_Y = 172
+const BODY_RX = 46
+const NECK_RX = 13
+const WALL_PAD = 4
+// Curated translucent Rose Quartz / Champagne / Soft Iris jewel palette (zero green per 色彩规范.md)
 const DEFAULT_COLORS = ['#D83B68', '#E5648A', '#F29CB7', '#F4B896', '#8E97FA']
 
 function maxHalfWidthAt(y) {
-  if (y < 76) return NECK_RX
-  if (y < 104) {
-    const t = (y - 76) / 28
+  if (y < 82) return NECK_RX
+  if (y < 114) {
+    const t = (y - 82) / 32
     return NECK_RX + (BODY_RX - NECK_RX) * (t * t * (3 - 2 * t))
   }
-  if (y > BOT_Y - 28) {
-    const dy = y - (BOT_Y - 28)
-    const r = 28
+  if (y > BOT_Y - 24) {
+    const dy = y - (BOT_Y - 24)
+    const r = 24
     const inset = r - Math.sqrt(Math.max(0, r * r - dy * dy))
-    return Math.max(20, BODY_RX - inset * 0.85)
+    return Math.max(18, BODY_RX - inset * 0.72)
   }
-  return BODY_RX
+  // Subtle graceful downward taper like a luxury perfume flacon
+  const taper = ((y - 114) / Math.max(1, BOT_Y - 114)) * 3.5
+  return BODY_RX - taper
 }
 
 function targetHeartCount(percent) {
@@ -35,17 +37,17 @@ function createHeart(index, color, fromNeck = false, seed = 0) {
   const pseudo = Math.sin((index + 1) * 12.9898 + seed * 78.233) * 43758.5453
   const frac = pseudo - Math.floor(pseudo)
   const frac2 = Math.abs(Math.sin((index + 3) * 4.17 + seed))
-  const r = 10.6 + frac * 2.2
+  const r = 8.8 + frac * 1.9
   const tone = (index + seed) % DEFAULT_COLORS.length
   return {
     id: `h-${seed}-${index}`,
-    x: CX + (frac - 0.5) * (fromNeck ? 10 : 54),
-    y: fromNeck ? TOP_Y + r + 2 : (BOT_Y - r - 8 - frac2 * 40),
-    vx: (frac - 0.5) * (fromNeck ? 1.2 : 0.7),
-    vy: fromNeck ? 1.4 : 0,
+    x: CX + (frac - 0.5) * (fromNeck ? 8 : 44),
+    y: fromNeck ? TOP_Y + r + 2 : (BOT_Y - r - 6 - frac2 * 38),
+    vx: (frac - 0.5) * (fromNeck ? 1.0 : 0.65),
+    vy: fromNeck ? 1.3 : 0,
     r,
-    angle: (frac - 0.5) * 0.55,
-    va: (frac2 - 0.5) * 0.05,
+    angle: (frac - 0.5) * 0.5,
+    va: (frac2 - 0.5) * 0.045,
     tone,
     color: color || DEFAULT_COLORS[tone]
   }
@@ -59,7 +61,7 @@ function createWorld(percent = 0, colors = DEFAULT_COLORS) {
     topY: TOP_Y,
     botY: BOT_Y,
     gx: 0,
-    gy: 0.48,
+    gy: 0.46,
     hearts: [],
     seed: 1
   }
@@ -96,16 +98,16 @@ function setGravityFromTilt(world, gammaDeg = 0, betaDeg = 0) {
   const clampedY = Math.max(-60, Math.min(75, Number(betaDeg) || 0))
   const radX = (clampedX * Math.PI) / 180
   const radY = (clampedY * Math.PI) / 180
-  world.gx = Math.sin(radX) * 0.52
-  world.gy = Math.cos(radX) * Math.cos(radY) * 0.52 - Math.sin(radY) * 0.42
+  world.gx = Math.sin(radX) * 0.50
+  world.gy = Math.cos(radX) * Math.cos(radY) * 0.50 - Math.sin(radY) * 0.40
 }
 
-function shake(world, strength = 7) {
+function shake(world, strength = 6.5) {
   world.hearts.forEach((h, i) => {
     const dir = (i % 2 === 0 ? 1 : -1) * (0.42 + ((i * 7) % 10) / 12)
-    h.vx += dir * strength * 0.8
+    h.vx += dir * strength * 0.78
     h.vy -= (0.42 + ((i * 5) % 9) / 11) * strength
-    h.va += dir * 0.2
+    h.va += dir * 0.18
   })
 }
 
@@ -151,12 +153,12 @@ function step(world) {
           const rvy = b.vy - a.vy
           const vn = rvx * nx + rvy * ny
           if (vn < 0) {
-            const imp = -vn * 0.56
+            const imp = -vn * 0.55
             a.vx -= imp * nx
             a.vy -= imp * ny
             b.vx += imp * nx
             b.vy += imp * ny
-            const torque = (nx * rvy - ny * rvx) * 0.0036
+            const torque = (nx * rvy - ny * rvx) * 0.0034
             a.va += torque
             b.va -= torque
           }
@@ -164,21 +166,21 @@ function step(world) {
       }
       if (a.y + a.r > BOT_Y) {
         a.y = BOT_Y - a.r
-        if (a.vy > 0) a.vy *= -0.3
+        if (a.vy > 0) a.vy *= -0.28
         a.vx *= 0.9
-        a.va = a.vx * 0.032
+        a.va = a.vx * 0.03
       }
       if (a.y - a.r < TOP_Y) {
         a.y = TOP_Y + a.r
-        if (a.vy < 0) a.vy *= -0.3
+        if (a.vy < 0) a.vy *= -0.28
       }
       const hw = Math.max(4, maxHalfWidthAt(a.y) - WALL_PAD - a.r)
       if (a.x > CX + hw) {
         a.x = CX + hw
-        if (a.vx > 0) a.vx *= -0.36
+        if (a.vx > 0) a.vx *= -0.35
       } else if (a.x < CX - hw) {
         a.x = CX - hw
-        if (a.vx < 0) a.vx *= -0.36
+        if (a.vx < 0) a.vx *= -0.35
       }
     }
   }
