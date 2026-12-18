@@ -5,27 +5,38 @@
   z-index: 90;
   inset: 0;
   overflow: hidden;
-  transition: opacity .36s ease;
+  opacity: 0;
+  transition: opacity .28s cubic-bezier(.22,1,.36,1);
+  will-change: opacity;
 }
-.egg-stage.is-fading { opacity: 0; }
+.egg-stage.is-entering { opacity: 0; }
+.egg-stage.is-active { opacity: 1; }
+.egg-stage.is-fading { opacity: 0; transition: opacity .36s ease; }
 
 .egg-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(16, 18, 34, .68);
-  backdrop-filter: blur(4px);
+  background: rgba(8, 9, 24, .78);
 }
 .egg-pupu .egg-backdrop {
-  background: rgba(34, 24, 28, .28);
-  backdrop-filter: blur(2px);
+  background: radial-gradient(circle at 50% 82%, rgba(212,158,72,.38) 0%, rgba(56,36,24,.34) 68%, rgba(36,24,20,.26) 100%);
 }
 .egg-hug .egg-backdrop {
-  background: radial-gradient(circle at 50% 44%, rgba(216,59,104,.28) 0%, rgba(24,18,28,.64) 76%);
+  background: radial-gradient(circle at 50% 44%, rgba(216,59,104,.32) 0%, rgba(24,18,28,.72) 76%);
+}
+
+.egg-canvas-2d {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
 }
 
 .egg-canvas {
   position: absolute;
   inset: 0;
+  z-index: 2;
   pointer-events: none;
 }
 
@@ -34,29 +45,28 @@
   top: 0;
   left: 0;
   border-radius: 50%;
-  transition: transform 58ms linear, opacity 90ms linear;
+  transition: transform 54ms linear, opacity 80ms linear;
   will-change: transform, opacity;
 }
 
-/* Fireworks shells & luminous multi-tone sparks (Zero Green) */
+/* Fallback Fireworks & Meteor styling (Zero Green) */
 .egg-shell {
-  background: radial-gradient(circle, #FFFFFF 0%, #FCAF45 55%, rgba(252,175,69,0) 100%);
-  box-shadow: 0 0 22rpx rgba(252,175,69,.92);
+  background: radial-gradient(circle, #FFFFFF 0%, #FFD670 55%, rgba(255,214,112,0) 100%);
+  box-shadow: 0 0 24rpx rgba(255,214,112,.92);
 }
-.egg-spark.tone-0 { background: radial-gradient(circle, #FFFFFF 0%, #F47B9E 45%, #D83B68 100%); box-shadow: 0 0 16rpx rgba(216,59,104,.85); }
-.egg-spark.tone-1 { background: radial-gradient(circle, #FFFFFF 0%, #FFE4A3 48%, #FCAF45 100%); box-shadow: 0 0 16rpx rgba(252,175,69,.85); }
-.egg-spark.tone-2 { background: radial-gradient(circle, #FFFFFF 0%, #B8BFFF 48%, #5B6CFF 100%); box-shadow: 0 0 16rpx rgba(91,108,255,.85); }
-.egg-spark.tone-3 { background: radial-gradient(circle, #FFFFFF 0%, #FFC299 48%, #F77737 100%); box-shadow: 0 0 16rpx rgba(247,119,55,.85); }
-.egg-spark.tone-4 { background: radial-gradient(circle, #FFFFFF 0%, #F2D7FF 52%, #9B7BFF 100%); box-shadow: 0 0 16rpx rgba(155,123,255,.85); }
+.egg-spark.tone-0 { background: radial-gradient(circle, #FFFFFF 0%, #FF82A9 45%, #D83B68 100%); box-shadow: 0 0 18rpx rgba(216,59,104,.9); }
+.egg-spark.tone-1 { background: radial-gradient(circle, #FFFFFF 0%, #FFF0B8 48%, #FFD670 100%); box-shadow: 0 0 18rpx rgba(255,214,112,.9); }
+.egg-spark.tone-2 { background: radial-gradient(circle, #FFFFFF 0%, #BFC6FF 48%, #6E7EFF 100%); box-shadow: 0 0 18rpx rgba(110,126,255,.9); }
+.egg-spark.tone-3 { background: radial-gradient(circle, #FFFFFF 0%, #FFD0A8 48%, #FF8A4C 100%); box-shadow: 0 0 18rpx rgba(255,138,76,.9); }
+.egg-spark.tone-4 { background: radial-gradient(circle, #FFFFFF 0%, #EBD6FF 52%, #B58BFF 100%); box-shadow: 0 0 18rpx rgba(181,139,255,.9); }
 
-/* Meteor diagonal shooting stars */
 .egg-meteor {
   border-radius: 999rpx;
-  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(155,123,255,.42) 48%, rgba(252,175,69,.82) 84%, #FFFFFF 100%);
-  box-shadow: 0 0 18rpx rgba(255,235,190,.82);
+  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(181,139,255,.45) 45%, rgba(255,214,112,.88) 84%, #FFFFFF 100%);
+  box-shadow: 0 0 20rpx rgba(255,240,200,.9);
 }
 
-/* Kawaii pastel cartoon Pupu clouds (Zero Green: peach / cream / amber / lilac) */
+/* Fallback Comic Pupu clouds (Zero Green: mustard-ochre / caramel / cream / peach-taupe) */
 .egg-pupu-cloud {
   position: absolute;
   top: 0;
@@ -67,31 +77,32 @@
   background-repeat: no-repeat;
   background-position: center;
   background-size: contain;
-  transition: transform 60ms linear, opacity 110ms linear;
+  transition: transform 56ms linear, opacity 100ms linear;
   will-change: transform, opacity;
 }
 .egg-pupu-cloud.tone-0 {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 92'%3E%3Cpath d='M32 76 C14 76 6 62 12 48 C8 32 24 18 42 22 C52 8 76 8 86 24 C104 22 116 38 110 54 C116 68 104 78 88 76 Z' fill='%23FFE8D6' stroke='%23E8B899' stroke-width='2.5'/%3E%3Ccircle cx='46' cy='47' r='3.5' fill='%2359433B'/%3E%3Ccircle cx='74' cy='47' r='3.5' fill='%2359433B'/%3E%3Cellipse cx='38' cy='54' rx='5.5' ry='3' fill='%23F49BB4' fill-opacity='.65'/%3E%3Cellipse cx='82' cy='54' rx='5.5' ry='3' fill='%23F49BB4' fill-opacity='.65'/%3E%3Cpath d='M55 54 Q60 60 65 54' fill='none' stroke='%2359433B' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 92'%3E%3Cpath d='M32 76 C14 76 6 62 12 48 C8 32 24 18 42 22 C52 8 76 8 86 24 C104 22 116 38 110 54 C116 68 104 78 88 76 Z' fill='%23EBC374' stroke='%236E4B26' stroke-width='3'/%3E%3Ccircle cx='46' cy='47' r='3.8' fill='%234A3118'/%3E%3Ccircle cx='74' cy='47' r='3.8' fill='%234A3118'/%3E%3Cpath d='M52 58 Q60 52 68 58' fill='none' stroke='%234A3118' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 .egg-pupu-cloud.tone-1 {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 92'%3E%3Cpath d='M32 76 C14 76 6 62 12 48 C8 32 24 18 42 22 C52 8 76 8 86 24 C104 22 116 38 110 54 C116 68 104 78 88 76 Z' fill='%23FFF2CC' stroke='%23E5C57B' stroke-width='2.5'/%3E%3Ccircle cx='46' cy='47' r='3.5' fill='%2359433B'/%3E%3Ccircle cx='74' cy='47' r='3.5' fill='%2359433B'/%3E%3Cellipse cx='38' cy='54' rx='5.5' ry='3' fill='%23F49BB4' fill-opacity='.65'/%3E%3Cellipse cx='82' cy='54' rx='5.5' ry='3' fill='%23F49BB4' fill-opacity='.65'/%3E%3Cpath d='M54 55 Q60 51 66 55' fill='none' stroke='%2359433B' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 92'%3E%3Cpath d='M32 76 C14 76 6 62 12 48 C8 32 24 18 42 22 C52 8 76 8 86 24 C104 22 116 38 110 54 C116 68 104 78 88 76 Z' fill='%23DFAD72' stroke='%23664224' stroke-width='3'/%3E%3Cpath d='M40 44 L50 49 L40 53' fill='none' stroke='%234A3118' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M80 44 L70 49 L80 53' fill='none' stroke='%234A3118' stroke-width='2.6' stroke-linecap='round'/%3E%3Ccircle cx='60' cy='58' r='4' fill='%234A3118'/%3E%3C/svg%3E");
 }
 .egg-pupu-cloud.tone-2 {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 92'%3E%3Cpath d='M32 76 C14 76 6 62 12 48 C8 32 24 18 42 22 C52 8 76 8 86 24 C104 22 116 38 110 54 C116 68 104 78 88 76 Z' fill='%23FDE4EE' stroke='%23E6A5BF' stroke-width='2.5'/%3E%3Ccircle cx='46' cy='47' r='3.5' fill='%2359433B'/%3E%3Ccircle cx='74' cy='47' r='3.5' fill='%2359433B'/%3E%3Cpath d='M55 54 Q60 60 65 54' fill='none' stroke='%2359433B' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 92'%3E%3Cpath d='M32 76 C14 76 6 62 12 48 C8 32 24 18 42 22 C52 8 76 8 86 24 C104 22 116 38 110 54 C116 68 104 78 88 76 Z' fill='%23F7E1B5' stroke='%2375532E' stroke-width='3'/%3E%3Ccircle cx='46' cy='47' r='3.5' fill='%234A3118'/%3E%3Ccircle cx='74' cy='47' r='3.5' fill='%234A3118'/%3E%3Cpath d='M53 55 Q60 62 67 55' fill='none' stroke='%234A3118' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 .egg-pupu-cloud.tone-3 {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 92'%3E%3Cpath d='M32 76 C14 76 6 62 12 48 C8 32 24 18 42 22 C52 8 76 8 86 24 C104 22 116 38 110 54 C116 68 104 78 88 76 Z' fill='%23ECE9FF' stroke='%23BEB6EE' stroke-width='2.5'/%3E%3Ccircle cx='46' cy='47' r='3.5' fill='%234A4166'/%3E%3Ccircle cx='74' cy='47' r='3.5' fill='%234A4166'/%3E%3Cpath d='M55 54 Q60 60 65 54' fill='none' stroke='%234A4166' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 92'%3E%3Cpath d='M32 76 C14 76 6 62 12 48 C8 32 24 18 42 22 C52 8 76 8 86 24 C104 22 116 38 110 54 C116 68 104 78 88 76 Z' fill='%23E9B99F' stroke='%236E4335' stroke-width='3'/%3E%3Ccircle cx='46' cy='47' r='3.5' fill='%234A3118'/%3E%3Ccircle cx='74' cy='47' r='3.5' fill='%234A3118'/%3E%3Cpath d='M52 57 Q60 51 68 57' fill='none' stroke='%234A3118' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 .egg-pupu-tag {
   margin-top: -54rpx;
-  padding: 4rpx 14rpx;
+  padding: 5rpx 16rpx;
+  border: 2rpx solid #5A3B22;
   border-radius: 999rpx;
-  background: rgba(255,255,255,.94);
-  color: #3A2A28;
-  font-size: 20rpx;
+  background: #FFF9EB;
+  color: #4A3118;
+  font-size: 21rpx;
   font-weight: 700;
   white-space: nowrap;
-  box-shadow: 0 4rpx 12rpx rgba(0,0,0,.12);
+  box-shadow: 0 4rpx 12rpx rgba(60,34,12,.2);
 }
 
 /* Group Hug ripples & converging avatars */
@@ -99,6 +110,7 @@
   position: absolute;
   top: 44%;
   left: 50%;
+  z-index: 1;
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -127,7 +139,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  transition: transform 60ms linear, opacity 120ms linear;
+  transition: transform 54ms linear, opacity 120ms linear;
   will-change: transform, opacity;
 }
 .egg-hug-ring {
@@ -139,8 +151,8 @@
   overflow: hidden;
   border: 5rpx solid #FFFFFF;
   border-radius: 50%;
-  background: var(--color-brand-soft);
-  color: var(--color-brand);
+  background: var(--color-brand-soft, #F9E6EC);
+  color: var(--color-brand, #D83B68);
   box-shadow: 0 12rpx 28rpx rgba(216,59,104,.35);
 }
 .egg-hug-img { width: 100%; height: 100%; }
@@ -150,7 +162,7 @@
 /* Banner, Meteor Wish Bar, Bottom Action Footer */
 .egg-banner {
   position: absolute;
-  top: calc(136rpx + env(safe-area-inset-top));
+  top: calc(132rpx + env(safe-area-inset-top));
   right: 40rpx;
   left: 40rpx;
   z-index: 4;
@@ -162,41 +174,44 @@
   padding: 14rpx 30rpx;
   border: 1rpx solid rgba(255,255,255,.32);
   border-radius: 999rpx;
-  background: rgba(20, 20, 32, .56);
-  backdrop-filter: blur(12px);
+  background: rgba(16, 16, 30, .58);
   color: #FFFFFF;
-  font-size: 25rpx;
+  font-size: 24rpx;
   font-weight: 600;
   letter-spacing: 1rpx;
   text-align: center;
-  box-shadow: 0 12rpx 32rpx rgba(0,0,0,.22);
+  box-shadow: 0 12rpx 32rpx rgba(0,0,0,.28);
+}
+.egg-pupu .egg-banner-text {
+  border-color: rgba(247,225,181,.65);
+  background: rgba(74, 49, 24, .78);
+  color: #FFF7E4;
 }
 
 .egg-meteor-panel {
   position: absolute;
   right: 36rpx;
-  bottom: calc(176rpx + env(safe-area-inset-bottom));
+  bottom: calc(174rpx + env(safe-area-inset-bottom));
   left: 36rpx;
   z-index: 5;
-  padding: 22rpx;
-  border: 1rpx solid rgba(255,255,255,.22);
+  padding: 20rpx;
+  border: 1rpx solid rgba(255,255,255,.24);
   border-radius: 26rpx;
-  background: rgba(18, 20, 38, .72);
-  backdrop-filter: blur(14px);
+  background: rgba(14, 16, 38, .76);
 }
 .meteor-wish-row { display: flex; align-items: center; gap: 14rpx; }
-.meteor-wish-input { flex: 1; height: 72rpx; padding: 0 22rpx; border-radius: 999rpx; background: rgba(255,255,255,.12); color: #FFFFFF; font-size: 24rpx; }
+.meteor-wish-input { flex: 1; height: 70rpx; padding: 0 22rpx; border-radius: 999rpx; background: rgba(255,255,255,.12); color: #FFFFFF; font-size: 24rpx; }
 .meteor-placeholder { color: rgba(255,255,255,.55); }
-.meteor-wish-btn { padding: 0 26rpx; height: 72rpx; line-height: 72rpx; border-radius: 999rpx; background: linear-gradient(135deg, var(--color-brand), var(--color-success)); color: #FFFFFF; font-size: 23rpx; font-weight: 600; white-space: nowrap; }
+.meteor-wish-btn { padding: 0 26rpx; height: 70rpx; line-height: 70rpx; border-radius: 999rpx; background: linear-gradient(135deg, var(--color-brand, #D83B68), var(--color-success, #5B6CFF)); color: #FFFFFF; font-size: 23rpx; font-weight: 600; white-space: nowrap; }
 .meteor-wish-btn.is-busy { opacity: .65; }
-.meteor-wish-list { margin-top: 16rpx; display: flex; flex-direction: column; gap: 8rpx; }
+.meteor-wish-list { margin-top: 14rpx; display: flex; flex-direction: column; gap: 8rpx; }
 .meteor-wish-item { font-size: 21rpx; color: rgba(255,255,255,.88); line-height: 1.45; }
-.meteor-wish-author { color: #FCAF45; font-weight: 600; }
+.meteor-wish-author { color: #FFD670; font-weight: 600; }
 
 .egg-footer {
   position: absolute;
   right: 36rpx;
-  bottom: calc(64rpx + env(safe-area-inset-bottom));
+  bottom: calc(60rpx + env(safe-area-inset-bottom));
   left: 36rpx;
   z-index: 5;
   display: flex;
@@ -206,20 +221,25 @@
 }
 .egg-action-btn {
   padding: 0 34rpx;
-  height: 76rpx;
-  line-height: 76rpx;
+  height: 74rpx;
+  line-height: 74rpx;
   border-radius: 999rpx;
-  font-size: 25rpx;
+  font-size: 24rpx;
   font-weight: 600;
   white-space: nowrap;
 }
 .egg-action-btn.is-primary {
-  background: linear-gradient(135deg, var(--color-brand) 0%, var(--color-accent) 100%);
+  background: linear-gradient(135deg, var(--color-brand, #D83B68) 0%, var(--color-accent, #5B6CFF) 100%);
   color: #FFFFFF;
-  box-shadow: 0 12rpx 28rpx rgba(216,59,104,.32);
+  box-shadow: 0 12rpx 28rpx rgba(216,59,104,.35);
 }
 .egg-action-btn.is-ghost {
-  border: 1rpx solid rgba(255,255,255,.36);
-  background: rgba(255,255,255,.16);
+  border: 1rpx solid rgba(255,255,255,.38);
+  background: rgba(20, 20, 34, .45);
   color: #FFFFFF;
+}
+.egg-pupu .egg-action-btn.is-ghost {
+  border-color: rgba(247,225,181,.65);
+  background: rgba(74, 49, 24, .72);
+  color: #FFF7E4;
 }

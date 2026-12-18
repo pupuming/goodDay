@@ -47,6 +47,7 @@ Component({
       this.detached = true
       clearTimeout(this.closeTimer)
       clearTimeout(this.openTimer)
+      clearTimeout(this.effectLaunchTimer)
     }
   },
   methods: {
@@ -79,6 +80,7 @@ Component({
     openDrawer() {
       clearTimeout(this.closeTimer)
       clearTimeout(this.openTimer)
+      this.suspendedForEffect = false
       const eventId = this.refreshContext()
       // Silently pre-warm cloud container, DB context cache & MiniMax TLS while user reads/types
       ai.warmupAssistant(eventId)
@@ -97,6 +99,7 @@ Component({
       }, 24)
     },
     closeDrawer() {
+      this.suspendedForEffect = false
       if (!this.data.drawerVisible || this.data.drawerPhase === 'closing') return
       clearTimeout(this.openTimer)
       clearTimeout(this.closeTimer)
@@ -111,7 +114,31 @@ Component({
       this.closeTimer = setTimeout(() => {
         if (this.detached) return
         this.setData({ drawerVisible: false, drawerPhase: 'closed' })
-      }, 220)
+      }, 230)
+    },
+    suspendForEffect() {
+      if (!this.data.drawerVisible || this.data.drawerPhase === 'closing') return false
+      this.suspendedForEffect = true
+      clearTimeout(this.openTimer)
+      clearTimeout(this.closeTimer)
+      this.sheetTouch = null
+      this.setData({
+        drawerPhase: 'closing',
+        dragging: false,
+        keyboardHeight: 0,
+        sheetStyle: '',
+        backdropStyle: ''
+      })
+      this.closeTimer = setTimeout(() => {
+        if (this.detached) return
+        this.setData({ drawerVisible: false, drawerPhase: 'closed' })
+      }, 230)
+      return true
+    },
+    resumeAfterEffect() {
+      if (!this.suspendedForEffect || this.detached) return
+      this.suspendedForEffect = false
+      this.openDrawer()
     },
     onSheetTouchStart(event) {
       const touch = event.touches?.[0]
@@ -225,11 +252,14 @@ Component({
         this.triggerEvent('skinchange', { skin: data.uiAction.skin })
       }
       if (data.easterEgg) {
-        this.closeDrawer()
-        this.triggerEvent('playegg', {
-          ...data.easterEgg,
-          isRemote: false
-        })
+        const eggPayload = { ...data.easterEgg, isRemote: false }
+        // Let the user glimpse the AI reply, then smoothly slide the drawer down before launching the fullscreen show
+        clearTimeout(this.effectLaunchTimer)
+        this.suspendForEffect()
+        this.effectLaunchTimer = setTimeout(() => {
+          if (this.detached) return
+          this.triggerEvent('playegg', eggPayload)
+        }, 190)
       }
       if (data.quest) {
         this.triggerEvent('questupdate', { quest: data.quest })

@@ -1,13 +1,18 @@
-<view wx:if="{{visible}}" class="egg-stage egg-{{eggType}} {{fading ? 'is-fading' : ''}}">
+<view wx:if="{{visible}}" class="egg-stage egg-{{eggType}} is-{{stagePhase}}">
   <view class="egg-backdrop" bindtap="dismiss"></view>
 
+  <!-- 60fps Hardware-Accelerated Canvas 2D Stage for Disney Fireworks, Meteor Shower & Comic Pupu -->
+  <canvas wx:if="{{useCanvas}}" type="2d" id="egg-canvas-2d" class="egg-canvas-2d" bindtap="dismiss"></canvas>
+
+  <!-- Cozy Group Hug ripples -->
   <view wx:if="{{eggType === 'hug'}}" class="hug-ripples" aria-hidden="true">
     <view class="hug-ripple r1"></view>
     <view class="hug-ripple r2"></view>
     <view class="hug-ripple r3"></view>
   </view>
 
-  <view class="egg-canvas" aria-hidden="true">
+  <!-- DOM Layer: Group Hug Avatars OR Graceful Fallback if Canvas 2D unavailable -->
+  <view wx:if="{{eggType === 'hug' || useDomFallback}}" class="egg-canvas" aria-hidden="true">
     <block wx:for="{{rendered}}" wx:key="id">
       <view wx:if="{{item.kind === 'avatar'}}" class="egg-hug-avatar" style="{{item.style}}">
         <view class="egg-hug-ring">
@@ -44,6 +49,6 @@
     <view wx:if="{{canCounter && eggType === 'pupu'}}" class="egg-action-btn is-primary" aria-role="button" bindtap="counterEgg">💨 立刻反击给 {{fromName || 'TA'}}</view>
     <view wx:elif="{{canCounter && eggType === 'fireworks'}}" class="egg-action-btn is-primary" aria-role="button" bindtap="counterEgg">🎆 回送烟花给 {{fromName || 'TA'}}</view>
     <view wx:elif="{{canCounter && eggType === 'hug'}}" class="egg-action-btn is-primary" aria-role="button" bindtap="counterEgg">🫂 回抱 {{fromName || 'TA'}}</view>
-    <view class="egg-action-btn is-ghost" aria-role="button" bindtap="dismiss">{{eggType === 'pupu' ? '原谅TA' : '收好'}}</view>
+    <view class="egg-action-btn is-ghost" aria-role="button" bindtap="dismiss">{{eggType === 'pupu' ? '快散开！原谅TA' : '收好这份浪漫'}}</view>
   </view>
 </view>

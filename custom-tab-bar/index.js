@@ -61,6 +61,8 @@ Component({
     playEasterEgg(egg) {
       const stage = this.selectComponent?.('#tab-egg-stage')
       if (!stage) return false
+      const assistant = this.selectComponent?.('#ai-assistant')
+      const wasOpen = assistant?.suspendForEffect?.()
       const payload = { ...egg }
       if (payload.eggType === 'hug' && (!payload.members || !payload.members.length)) {
         const page = getCurrentPages().slice(-1)[0]
@@ -73,8 +75,19 @@ Component({
           avatarUrl: map['u' + m.id] || ''
         }))
       }
-      stage.play(payload)
+      if (wasOpen) {
+        clearTimeout(this.eggLaunchTimer)
+        this.eggLaunchTimer = setTimeout(() => stage.play(payload), 180)
+      } else {
+        stage.play(payload)
+      }
       return true
+    },
+    onEggStageDone() {
+      const assistant = this.selectComponent?.('#ai-assistant')
+      if (!assistant) return
+      clearTimeout(this.eggResumeTimer)
+      this.eggResumeTimer = setTimeout(() => assistant.resumeAfterEffect?.(), 150)
     },
     openAssistant() {
       if (this.data.covered) return

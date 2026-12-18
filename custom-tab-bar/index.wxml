@@ -25,4 +25,4 @@
     bind:skinchange="onAssistantSkinChange" bind:playegg="onAssistantPlayEgg"
     bind:datarefresh="onAssistantDataRefresh" bind:questupdate="onAssistantQuestUpdate" />
 </block>
-<easter-egg-stage id="tab-egg-stage" />
+<easter-egg-stage id="tab-egg-stage" bind:done="onEggStageDone" />

@@ -1,5 +1,5 @@
 /* 唯一色板来源：根目录《色彩规范.md》。页面与独立组件共享语义变量，严禁引入绿色。 */
-page, :host, .tabbar, .add-menu, .add-fab {
+page, :host, .tabbar, .add-menu, .add-fab, .ai-assist-root, .ai-drawer-sheet {
   font-family: "Songti SC", "Noto Serif CJK SC", "STSong", "Source Han Serif SC", Georgia, serif;
   --color-page: #FAFAFA;
   --color-card: #FFFFFF;
