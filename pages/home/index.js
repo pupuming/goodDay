@@ -101,7 +101,7 @@ Page({
     moodNoteOpen: false, moodNoteLoading: false, moodNote: null, moodNoteSent: false, moodNoteSending: false, moodNoteFace: 'daily',
     chemistryLoading: false, chemistryNote: null, chemistryError: '',
     inboxNote: null, inboxChemistryReady: false,
-    bottleCardOpen: false, bottleCardLoading: false, bottleCard: null, bottleAlbumOpen: false, bottleAlbum: []
+    bottleCardOpen: false, bottleCardLoading: false, bottleCard: null, bottleAlbumOpen: false, bottleAlbum: [], bottleAlbumIndex: 0, bottleArtLoadingId: ''
   },
   onLoad() { this.updateHeaderMetrics() },
   onResize() { this.updateHeaderMetrics() },
@@ -548,6 +548,44 @@ Page({
       bottleCard: res.data.card,
       bottleAlbum: Array.isArray(res.data.album) ? res.data.album : this.data.bottleAlbum
     })
+    if (!res.data.card.imageUrl) {
+      this.generateBottleArtFor(res.data.card.id, false)
+    }
+  },
+  async generateBottleArtFor(cardId, forceRefresh = false) {
+    const eventId = this.data.event?.id || ''
+    if (!eventId || !cardId || this.data.bottleArtLoadingId) return
+    if (typeof wx === 'undefined' || !wx.cloud?.callFunction) return
+    this.setData({ bottleArtLoadingId: cardId })
+    const res = await ai.getBottleArt({ eventId, cardId, forceRefresh })
+    if (getCurrentPages().slice(-1)[0] !== this) return
+    if (!res.ok || !res.data?.card) {
+      this.setData({ bottleArtLoadingId: '' })
+      if (forceRefresh) wx.showToast({ title: res.error || '插画绘制失败，请稍后重试', icon: 'none' })
+      return
+    }
+    const updatedCard = res.data.card
+    const nextAlbum = Array.isArray(res.data.album) ? res.data.album : this.data.bottleAlbum
+    const patch = { bottleArtLoadingId: '', bottleAlbum: nextAlbum }
+    if (this.data.bottleCard?.id === updatedCard.id) {
+      patch.bottleCard = updatedCard
+    }
+    this.setData(patch)
+  },
+  onGenerateCardArt(event) {
+    const cardId = event.currentTarget.dataset.id || this.data.bottleCard?.id || this.data.bottleAlbum[this.data.bottleAlbumIndex]?.id
+    const force = event.currentTarget.dataset.force === '1'
+    if (cardId) this.generateBottleArtFor(cardId, force)
+  },
+  previewBottleArt(event) {
+    const src = event.currentTarget.dataset.src
+    if (!src) return
+    const urls = (this.data.bottleAlbum || []).map(item => item.imageUrl).filter(Boolean)
+    if (!urls.includes(src)) urls.unshift(src)
+    wx.previewImage({ current: src, urls })
+  },
+  onBottleAlbumChange(event) {
+    this.setData({ bottleAlbumIndex: Number(event.detail.current) || 0 })
   },
   refreshBottleCard() {
     if (!this.data.bottleCardLoading) this.revealBottleCard(true)
@@ -559,7 +597,7 @@ Page({
   },
   openBottleAlbum() {
     if (!this.data.bottleAlbum.length) return
-    this.setData({ bottleAlbumOpen: true })
+    this.setData({ bottleAlbumOpen: true, bottleAlbumIndex: 0 })
     this.syncTabBarCover()
   },
   closeBottleAlbum() {

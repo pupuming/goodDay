@@ -391,45 +391,83 @@
 </view>
 
 <view wx:if="{{bottleCardOpen}}" class="ai-card-backdrop {{themeClass}}" catchtap="closeBottleCard">
-  <view class="ai-editorial-card sb-card is-bottle" catchtap="noop">
-    <view class="sb-card-head">
-      <text class="sb-card-date">{{bottleCard ? bottleCard.day : ''}}<text wx:if="{{bottleCard && bottleCard.bottleCode}}"> · {{bottleCard.bottleCode}}</text></text>
-      <text class="ai-card-close" aria-role="button" bindtap="closeBottleCard">×</text>
-    </view>
+  <view class="art-ticket-card is-single" catchtap="noop">
     <view wx:if="{{bottleCardLoading}}" class="ai-card-loading">
       <view class="ai-breathe-dot"></view>
       <text class="ai-loading-text">正在封存这一刻…</text>
     </view>
-    <view wx:elif="{{bottleCard}}" class="sb-card-body">
-      <view class="sb-accent-bar"></view>
-      <text class="sb-quote">{{bottleCard.text}}</text>
-      <text class="sb-sign">— {{bottleCard.title || bottleCard.eventTitle}}</text>
-    </view>
-    <view wx:if="{{!bottleCardLoading}}" class="sb-card-foot">
-      <text class="sb-link" aria-role="button" bindtap="refreshBottleCard">换一句</text>
-      <button class="sb-pill-btn is-brand" bindtap="closeBottleCard">珍藏</button>
-    </view>
+    <block wx:elif="{{bottleCard}}">
+      <view class="art-ticket-frame">
+        <image wx:if="{{bottleCard.imageUrl}}" class="art-ticket-img" src="{{bottleCard.imageUrl}}" mode="aspectFill" data-src="{{bottleCard.imageUrl}}" bindtap="previewBottleArt" />
+        <view wx:elif="{{bottleArtLoadingId === bottleCard.id}}" class="art-ticket-painting">
+          <view class="ai-breathe-dot"></view>
+          <text class="art-painting-copy">正在落笔水彩插画…</text>
+        </view>
+        <view wx:else class="art-ticket-empty" data-id="{{bottleCard.id}}" bindtap="onGenerateCardArt">
+          <text class="art-paint-pill">✦ 绘一张专属插画</text>
+        </view>
+        <text class="art-stamp-code">{{bottleCard.bottleCode || 'NO.01'}}</text>
+        <text wx:if="{{bottleCard.tag}}" class="art-stamp-seal">{{bottleCard.tag}}</text>
+        <text class="art-close-btn" aria-role="button" bindtap="closeBottleCard">×</text>
+      </view>
+      <view class="art-ticket-seam"><view class="art-seam-line"></view></view>
+      <view class="art-ticket-body">
+        <view class="sb-accent-bar"></view>
+        <text class="sb-quote">{{bottleCard.text}}</text>
+        <text class="sb-sign">— {{bottleCard.title || bottleCard.eventTitle}} · {{bottleCard.day}}</text>
+      </view>
+      <view class="art-ticket-foot">
+        <text class="sb-link" aria-role="button" bindtap="refreshBottleCard">换一瓶</text>
+        <text wx:if="{{bottleCard.imageUrl}}" class="sb-link" aria-role="button" data-id="{{bottleCard.id}}" data-force="1" bindtap="onGenerateCardArt">{{bottleArtLoadingId === bottleCard.id ? '重绘中…' : '重绘插画'}}</text>
+        <button class="sb-pill-btn is-brand" bindtap="closeBottleCard">珍藏</button>
+      </view>
+    </block>
   </view>
 </view>
 
-<view wx:if="{{bottleAlbumOpen}}" class="ai-card-backdrop {{themeClass}}" catchtap="closeBottleAlbum">
-  <view class="ai-album-sheet" catchtap="noop">
-    <view class="ai-card-kicker-row">
-      <text class="ai-card-kicker">BOTTLE ALBUM · 瓶中纪念册</text>
-      <text class="ai-card-close" aria-role="button" bindtap="closeBottleAlbum">×</text>
-    </view>
-    <text class="ai-album-sub">每一次攒满 100% 的心心雨，都会在这里留下一枚限定注脚</text>
-    <scroll-view class="ai-album-list" scroll-y enhanced show-scrollbar="false">
-      <view wx:for="{{bottleAlbum}}" wx:key="id" class="ai-album-item">
-        <view class="ai-album-item-head">
-          <text class="ai-album-code">{{item.bottleCode}}</text>
-          <text class="ai-album-tag">{{item.tag}}</text>
-        </view>
-        <text class="ai-album-title">「{{item.title}}」</text>
-        <text class="ai-album-copy">{{item.text}}</text>
-        <text class="ai-album-date">{{item.day}}</text>
+<view wx:if="{{bottleAlbumOpen}}" class="ai-card-backdrop is-gallery {{themeClass}}" catchtap="closeBottleAlbum">
+  <view class="gallery-deck-wrap" catchtap="noop">
+    <view class="gallery-deck-head">
+      <view class="gallery-head-left">
+        <text class="gallery-deck-title">瓶中纪念册</text>
+        <text class="gallery-deck-count">{{bottleAlbumIndex + 1}} / {{bottleAlbum.length}}</text>
       </view>
-    </scroll-view>
+      <text class="gallery-deck-close" aria-role="button" bindtap="closeBottleAlbum">×</text>
+    </view>
+
+    <swiper class="gallery-swiper" current="{{bottleAlbumIndex}}" previous-margin="36rpx" next-margin="36rpx" bindchange="onBottleAlbumChange">
+      <swiper-item wx:for="{{bottleAlbum}}" wx:key="id" class="gallery-swiper-item">
+        <view class="art-ticket-card {{bottleAlbumIndex === index ? 'is-active' : 'is-side'}}">
+          <view class="art-ticket-frame">
+            <image wx:if="{{item.imageUrl}}" class="art-ticket-img" src="{{item.imageUrl}}" mode="aspectFill" data-src="{{item.imageUrl}}" bindtap="previewBottleArt" />
+            <view wx:elif="{{bottleArtLoadingId === item.id}}" class="art-ticket-painting">
+              <view class="ai-breathe-dot"></view>
+              <text class="art-painting-copy">正在落笔水彩插画…</text>
+            </view>
+            <view wx:else class="art-ticket-empty" data-id="{{item.id}}" bindtap="onGenerateCardArt">
+              <text class="art-paint-pill">✦ 生成专属插画</text>
+            </view>
+            <text class="art-stamp-code">{{item.bottleCode}}</text>
+            <text wx:if="{{item.tag}}" class="art-stamp-seal">{{item.tag}}</text>
+          </view>
+          <view class="art-ticket-seam"><view class="art-seam-line"></view></view>
+          <view class="art-ticket-body">
+            <view class="sb-accent-bar"></view>
+            <text class="sb-quote">{{item.text}}</text>
+            <text class="sb-sign">— {{item.title || item.eventTitle}} · {{item.day}}</text>
+          </view>
+          <view class="art-ticket-foot">
+            <text wx:if="{{item.imageUrl}}" class="sb-link" aria-role="button" data-src="{{item.imageUrl}}" bindtap="previewBottleArt">保存大图</text>
+            <text wx:else class="sb-mark">拾光藏书票</text>
+            <text class="sb-link is-brand" aria-role="button" data-id="{{item.id}}" data-force="{{item.imageUrl ? '1' : '0'}}" bindtap="onGenerateCardArt">{{bottleArtLoadingId === item.id ? '绘制中…' : (item.imageUrl ? '重绘插画' : '✦ 绘插画')}}</text>
+          </view>
+        </view>
+      </swiper-item>
+    </swiper>
+
+    <view wx:if="{{bottleAlbum.length > 1}}" class="gallery-dots">
+      <view wx:for="{{bottleAlbum}}" wx:key="id" class="gallery-dot {{bottleAlbumIndex === index ? 'is-active' : ''}}"></view>
+    </view>
   </view>
 </view>
 

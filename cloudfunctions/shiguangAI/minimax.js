@@ -3,6 +3,7 @@ const https = require('https')
 const DEFAULT_BASE_URL = 'https://api.minimax.cn'
 const DEFAULT_TEXT_MODEL = 'MiniMax-M3'
 const DEFAULT_TTS_MODEL = 'speech-2.8-hd'
+const DEFAULT_IMAGE_MODEL = 'image-01'
 const DEFAULT_TIMEOUT_MS = 20000
 
 const VOICE_PRESETS = {
@@ -224,13 +225,69 @@ async function callSpeech({
   }
 }
 
+async function callImage({
+  prompt,
+  aspectRatio = '4:3',
+  model,
+  timeoutMs = 22000,
+  apiKey,
+  baseUrl,
+  transport = defaultTransport
+}) {
+  const key = resolveApiKey(apiKey)
+  const root = resolveBaseUrl(baseUrl)
+  const targetModel = (model || process.env.MINIMAX_IMAGE_MODEL || DEFAULT_IMAGE_MODEL).trim()
+  const cleanPrompt = String(prompt || '').trim().slice(0, 900)
+  if (!cleanPrompt) {
+    throw Object.assign(new Error('Image prompt is empty'), {
+      code: 'INVALID_INPUT',
+      publicMessage: '画作提示词为空，请稍后重试'
+    })
+  }
+
+  const endpoint = `${root}/v1/image_generation`
+  const body = {
+    model: targetModel,
+    prompt: cleanPrompt,
+    aspect_ratio: aspectRatio,
+    response_format: 'base64',
+    n: 1,
+    prompt_optimizer: true
+  }
+
+  const res = await transport(endpoint, {
+    Authorization: `Bearer ${key}`
+  }, body, timeoutMs)
+
+  const statusCode = res.data?.base_resp?.status_code
+  const base64List = res.data?.data?.image_base64
+  const firstBase64 = Array.isArray(base64List) ? base64List[0] : ''
+  if (res.statusCode < 200 || res.statusCode >= 300 || statusCode !== 0 || !firstBase64) {
+    const errMsg = res.data?.base_resp?.status_msg || res.raw?.slice(0, 200) || `HTTP ${res.statusCode}`
+    throw Object.assign(new Error(`MiniMax image error (${res.statusCode}/${statusCode}): ${errMsg}`), {
+      code: 'AI_IMAGE_UPSTREAM',
+      publicMessage: '插画绘制暂时开小差了，稍后再试一次吧'
+    })
+  }
+
+  const buffer = Buffer.from(firstBase64, 'base64')
+  return {
+    buffer,
+    model: targetModel,
+    mimeType: 'image/jpeg',
+    imageSize: buffer.length
+  }
+}
+
 module.exports = {
   DEFAULT_BASE_URL,
   DEFAULT_TEXT_MODEL,
   DEFAULT_TTS_MODEL,
+  DEFAULT_IMAGE_MODEL,
   VOICE_PRESETS,
   stripThinking,
   extractJson,
   callText,
-  callSpeech
+  callSpeech,
+  callImage
 }

@@ -535,18 +535,47 @@
 .sb-pill-btn.is-brand { background: var(--color-brand); color: var(--color-inverse); }
 .sb-pill-btn.is-done { background: var(--color-success); color: var(--color-inverse); }
 
-.ai-album-sheet { width: 100%; max-width: 640rpx; max-height: 78vh; display: flex; flex-direction: column; padding: 38rpx 34rpx 28rpx; border: 1rpx solid var(--color-border); border-radius: 32rpx; background: var(--color-card); color: var(--color-text); box-shadow: 0 28rpx 80rpx rgba(17,17,17,.18); }
-.ai-card-kicker-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
-.ai-card-kicker { font-size: 20rpx; letter-spacing: 3rpx; color: var(--color-brand); font-weight: 600; }
-.ai-album-sub { display: block; margin: 10rpx 0 22rpx; font-size: 22rpx; color: var(--color-secondary); }
-.ai-album-list { max-height: 56vh; }
-.ai-album-item { padding: 26rpx 24rpx; margin-bottom: 16rpx; border: 1rpx solid var(--color-divider); border-radius: 22rpx; background: var(--color-page); }
-.ai-album-item-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12rpx; }
-.ai-album-code { font-size: 19rpx; letter-spacing: 2rpx; color: var(--color-muted); font-weight: 500; }
-.ai-album-tag { font-size: 20rpx; color: var(--color-brand); }
-.ai-album-title { display: block; font-size: 23rpx; font-weight: 500; color: var(--color-secondary); margin-top: 12rpx; text-align: right; }
-.ai-album-copy { display: block; font-size: 28rpx; line-height: 1.75; color: var(--color-text); letter-spacing: .8rpx; }
-.ai-album-date { display: block; margin-top: 8rpx; font-size: 19rpx; color: var(--color-muted); text-align: right; }
+.ai-card-backdrop.is-gallery { padding: 48rpx 0; background: rgba(17,17,17,.62); }
+.gallery-deck-wrap { display: flex; width: 100%; flex-direction: column; align-items: stretch; animation: aiRiseIn .34s cubic-bezier(.16,1,.3,1); }
+.gallery-deck-head { display: flex; align-items: center; justify-content: space-between; padding: 0 46rpx 24rpx; }
+.gallery-head-left { display: flex; align-items: baseline; gap: 16rpx; }
+.gallery-deck-title { font-size: 32rpx; font-weight: 600; color: var(--color-inverse); letter-spacing: 2rpx; }
+.gallery-deck-count { font-size: 22rpx; color: rgba(255,255,255,.68); letter-spacing: 2rpx; }
+.gallery-deck-close { width: 56rpx; height: 56rpx; border-radius: 50%; background: rgba(255,255,255,.16); color: var(--color-inverse); text-align: center; line-height: 52rpx; font-size: 36rpx; }
+
+.gallery-swiper { width: 100%; height: 830rpx; }
+.gallery-swiper-item { display: flex; align-items: center; justify-content: center; padding: 0 12rpx; box-sizing: border-box; }
+.gallery-dots { display: flex; align-items: center; justify-content: center; gap: 10rpx; margin-top: 22rpx; }
+.gallery-dot { width: 10rpx; height: 10rpx; border-radius: 999rpx; background: rgba(255,255,255,.32); transition: width .24s cubic-bezier(.16,1,.3,1), background .2s ease; }
+.gallery-dot.is-active { width: 28rpx; background: var(--color-inverse); }
+
+/* Collectible Polaroid / Museum Art Ticket Postcard (Strict Theme Vars, Zero Raw Hex) */
+.art-ticket-card { position: relative; width: 100%; max-width: 630rpx; overflow: hidden; border: 1rpx solid var(--color-border); border-radius: 28rpx; background: var(--color-card); color: var(--color-text); box-shadow: 0 28rpx 80rpx rgba(17,17,17,.26); transition: transform .3s cubic-bezier(.16,1,.3,1), opacity .3s ease; }
+.art-ticket-card.is-single { animation: aiRiseIn .36s cubic-bezier(.16,1,.3,1); }
+.art-ticket-card.is-side { transform: scale(.94); opacity: .78; }
+
+.art-ticket-frame { position: relative; width: 100%; height: 420rpx; overflow: hidden; background: var(--color-surface); }
+.art-ticket-img { display: block; width: 100%; height: 100%; animation: aiFadeIn .5s ease; }
+.art-ticket-painting, .art-ticket-empty { display: flex; width: 100%; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 20rpx; background: linear-gradient(140deg, var(--color-brand-subtle) 0%, var(--color-surface) 52%, var(--color-card) 100%); }
+.art-painting-copy { font-size: 23rpx; color: var(--color-secondary); letter-spacing: 2rpx; }
+.art-paint-pill { padding: 14rpx 32rpx; border: 1rpx solid var(--color-brand-soft); border-radius: 999rpx; background: var(--color-card); color: var(--color-brand); font-size: 24rpx; font-weight: 500; letter-spacing: 1rpx; box-shadow: 0 10rpx 28rpx rgba(216,59,104,.12); }
+
+.art-stamp-code { position: absolute; top: 20rpx; left: 22rpx; padding: 6rpx 16rpx; border-radius: 999rpx; background: rgba(17,17,17,.42); color: var(--color-inverse); font-size: 19rpx; font-weight: 500; letter-spacing: 2rpx; }
+.art-stamp-seal { position: absolute; bottom: 20rpx; right: 22rpx; padding: 6rpx 16rpx; border: 1rpx solid rgba(255,255,255,.35); border-radius: 999rpx; background: rgba(17,17,17,.36); color: var(--color-inverse); font-size: 19rpx; letter-spacing: 1rpx; }
+.art-close-btn { position: absolute; top: 18rpx; right: 20rpx; width: 52rpx; height: 52rpx; border-radius: 50%; background: rgba(17,17,17,.38); color: var(--color-inverse); text-align: center; line-height: 48rpx; font-size: 34rpx; }
+
+.art-ticket-seam { position: relative; height: 24rpx; display: flex; align-items: center; padding: 0 26rpx; background: var(--color-card); }
+.art-ticket-seam::before, .art-ticket-seam::after { content: ""; position: absolute; top: 50%; width: 22rpx; height: 22rpx; border-radius: 50%; background: rgba(17,17,17,.48); transform: translateY(-50%); }
+.art-ticket-seam::before { left: -11rpx; }
+.art-ticket-seam::after { right: -11rpx; }
+.art-seam-line { width: 100%; border-top: 2rpx dashed var(--color-divider); }
+
+.art-ticket-body { display: flex; flex-direction: column; align-items: flex-start; padding: 24rpx 38rpx 30rpx; }
+.art-ticket-body .sb-accent-bar { margin-bottom: 20rpx; }
+.art-ticket-body .sb-quote { font-size: 31rpx; line-height: 1.78; }
+.art-ticket-body .sb-sign { margin-top: 22rpx; }
+
+.art-ticket-foot { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 18rpx 38rpx 28rpx; border-top: 1rpx solid var(--color-divider); }
 
 @keyframes aiFadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes aiRiseIn { from { opacity: 0; transform: translate3d(0, 20rpx, 0) scale(.97); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }

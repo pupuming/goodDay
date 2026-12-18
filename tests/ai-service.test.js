@@ -287,6 +287,62 @@ test('utils/ai.js degrades gracefully without wx.cloud and formats durations', a
   assert.equal(res.ok, false)
 })
 
+test('minimax.callImage decodes image_base64 and shiguangAI bottleArt caches artwork across event members', async () => {
+  const sampleB64 = Buffer.from('fake-jpeg-art-bytes').toString('base64')
+  const transport = async (url, headers, body) => {
+    assert.equal(url, 'https://api.minimax.cn/v1/image_generation')
+    assert.equal(body.model, 'image-01')
+    assert.equal(body.response_format, 'base64')
+    return {
+      statusCode: 200,
+      data: { base_resp: { status_code: 0, status_msg: 'success' }, data: { image_base64: [sampleB64] } }
+    }
+  }
+  const img = await minimax.callImage({ prompt: 'watercolor perfume bottle', apiKey: 'sk-test', transport })
+  assert.equal(img.buffer.toString(), 'fake-jpeg-art-bytes')
+
+  const env = createMockEnv()
+  const aliceUid = uidOf('openid-alice')
+  const bobUid = uidOf('openid-bob')
+  env.seed('users', aliceUid, { name: '小美' })
+  env.seed('users', bobUid, { name: '噜妹' })
+  env.seed('events', 'evt-art', { title: '沙面岛散步', memberIds: [aliceUid, bobUid], startAt: Date.now() + 86400000 })
+  let imageCalls = 0
+  const handler = createHandler({
+    cloud: env.cloud,
+    db: env.db,
+    minimax: {
+      extractJson: minimax.extractJson,
+      async callText() { return { text: '{"title":"满瓶风月","text":"琉璃瓶盛满微光，风从两位旅人之间经过","tag":"满瓶心意"}' } },
+      async callImage() {
+        imageCalls += 1
+        return { buffer: Buffer.from('art-jpeg'), model: 'image-01', mimeType: 'image/jpeg', imageSize: 8 }
+      }
+    }
+  })
+
+  const created = await handler({ action: 'bottleCard', params: { eventId: 'evt-art' } })
+  assert.equal(created.ok, true)
+  const cardId = created.data.card.id
+
+  const art1 = await handler({ action: 'bottleArt', params: { eventId: 'evt-art', cardId } })
+  assert.equal(art1.ok, true)
+  assert.equal(art1.data.cached, false)
+  assert.match(art1.data.imageUrl, /^https:\/\/cdn\.example\.com\//)
+  assert.equal(imageCalls, 1)
+
+  // Bob opens album & requests art — reuses cached cloud storage image with 0 extra MiniMax calls!
+  env.setOpenId('openid-bob')
+  const art2 = await handler({ action: 'bottleArt', params: { eventId: 'evt-art', cardId } })
+  assert.equal(art2.ok, true)
+  assert.equal(art2.data.cached, true)
+  assert.equal(imageCalls, 1)
+
+  const album = await handler({ action: 'bottleAlbum', params: { eventId: 'evt-art' } })
+  assert.equal(album.ok, true)
+  assert.match(album.data.album[0].imageUrl, /^https:\/\/cdn\.example\.com\//)
+})
+
 test('new AI styles follow 色彩规范.md (no green hex values introduced)', () => {
   const files = ['pages/home/index.wxss', 'pages/event/index.wxss', 'pages/memories/index.wxss']
   for (const rel of files) {

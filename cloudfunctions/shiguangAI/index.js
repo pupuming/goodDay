@@ -5,6 +5,7 @@ const prompts = require('./prompts')
 const APP_ID = 'wx3010a5fbe5e2a213'
 const DAILY_TEXT_LIMIT = 30
 const DAILY_VOICE_LIMIT = 6
+const DAILY_IMAGE_LIMIT = 8
 
 const hash = value => crypto.createHash('sha256').update(String(value)).digest('hex')
 const cacheId = (...parts) => hash(JSON.stringify(parts)).slice(0, 32)
@@ -167,13 +168,15 @@ function createHandler(deps = {}) {
   }
 
   async function checkAndBumpQuota(uid, day, kind = 'text') {
-    const limit = kind === 'voice' ? DAILY_VOICE_LIMIT : DAILY_TEXT_LIMIT
+    const limit = kind === 'voice' ? DAILY_VOICE_LIMIT : kind === 'image' ? DAILY_IMAGE_LIMIT : DAILY_TEXT_LIMIT
     const docId = cacheId('usage', uid, day, kind)
     const record = await safeRead('ai_usage', docId)
     const count = Number(record?.count) || 0
     check(count < limit, kind === 'voice'
       ? `今天的有声明信片合成次数已达上限（${limit} 次），明天再来试试吧`
-      : `今天的 AI 灵感额度已用完（${limit} 次），明天再来吧`)
+      : kind === 'image'
+        ? `今天的专属插画绘制次数已达上限（${limit} 次），明天再来画吧`
+        : `今天的 AI 灵感额度已用完（${limit} 次），明天再来吧`)
     await safePut('ai_usage', docId, {
       userId: uid,
       day,
@@ -378,6 +381,24 @@ function createHandler(deps = {}) {
     return { echoes, cached: false }
   }
 
+  async function hydrateBottleUrls(cards) {
+    const list = Array.isArray(cards) ? cards : []
+    const fileList = [...new Set(list.map(c => c?.imageFileID).filter(Boolean))]
+    if (!fileList.length) return list
+    const urlMap = new Map()
+    try {
+      const res = await getCloud().getTempFileURL({ fileList })
+      ;(res?.fileList || []).forEach(item => {
+        if (item?.fileID && item?.tempFileURL) urlMap.set(item.fileID, item.tempFileURL)
+      })
+    } catch (_) {}
+    return list.map(card => (
+      card?.imageFileID && urlMap.has(card.imageFileID)
+        ? { ...card, imageUrl: urlMap.get(card.imageFileID) }
+        : card
+    ))
+  }
+
   async function handleBottleCard(uid, params, now, day) {
     const event = await requireMemberEvent(params.eventId, uid)
     const albumId = cacheId('bottleAlbum', event.id)
@@ -387,7 +408,8 @@ function createHandler(deps = {}) {
     if (!params.forceNew && cards.length > 0) {
       const latest = cards[0]
       if (latest.day === day) {
-        return { card: latest, album: cards, cached: true }
+        const hydrated = await hydrateBottleUrls(cards)
+        return { card: hydrated[0], album: hydrated, cached: true }
       }
     }
 
@@ -413,21 +435,80 @@ function createHandler(deps = {}) {
       day,
       eventId: event.id,
       eventTitle: event.title || '',
-      title: (parsed?.title || '满瓶期待型搭子').trim().slice(0, 14),
+      title: (parsed?.title || '满瓶风月').trim().slice(0, 14),
       text: (parsed?.text || res.text || '').replace(/^[“"「『]+|[”"」』]+$/g, '').trim().slice(0, 72),
       tag: (parsed?.tag || '满瓶心意').trim().slice(0, 8),
       createdAt: now
     }
     const nextAlbum = [card, ...cards].slice(0, 30)
     await safePut('ai_cache', albumId, { type: 'bottleAlbum', eventId: event.id, cards: nextAlbum, updatedAt: now })
-    return { card, album: nextAlbum, cached: false }
+    const hydrated = await hydrateBottleUrls(nextAlbum)
+    return { card: hydrated[0], album: hydrated, cached: false }
   }
 
   async function handleBottleAlbum(uid, params) {
     const event = await requireMemberEvent(params.eventId, uid)
     const albumId = cacheId('bottleAlbum', event.id)
     const albumDoc = await safeRead('ai_cache', albumId)
-    return { album: Array.isArray(albumDoc?.cards) ? albumDoc.cards : [] }
+    const hydrated = await hydrateBottleUrls(Array.isArray(albumDoc?.cards) ? albumDoc.cards : [])
+    return { album: hydrated }
+  }
+
+  async function handleBottleArt(uid, params, now, day) {
+    const event = await requireMemberEvent(params.eventId, uid)
+    const albumId = cacheId('bottleAlbum', event.id)
+    const albumDoc = await safeRead('ai_cache', albumId)
+    const cards = Array.isArray(albumDoc?.cards) ? albumDoc.cards : []
+    const index = params.cardId ? cards.findIndex(c => c.id === params.cardId) : 0
+    check(index >= 0 && cards[index], '请先生成一张瓶中纪念签')
+    const target = cards[index]
+
+    if (!params.forceRefresh && target.imageFileID) {
+      const hydrated = await hydrateBottleUrls(cards)
+      return { card: hydrated[index], album: hydrated, imageUrl: hydrated[index].imageUrl || '', cached: true }
+    }
+
+    await checkAndBumpQuota(uid, day, 'image')
+    const artPrompt = prompts.bottleArtPrompt({
+      eventTitle: event.title,
+      placeName: placeSummary(event),
+      text: target.text,
+      title: target.title,
+      day: target.day,
+      bottleNo: target.bottleNo
+    })
+    const art = await ai.callImage({ prompt: artPrompt, aspectRatio: '4:3' })
+    const cloudPath = `ai-bottle-art/${event.id}/${target.id}-${now}.jpg`
+    let imageFileID = ''
+    let imageUrl = ''
+    try {
+      const uploaded = await getCloud().uploadFile({ cloudPath, fileContent: art.buffer })
+      imageFileID = uploaded?.fileID || ''
+      if (imageFileID) {
+        const res = await getCloud().getTempFileURL({ fileList: [imageFileID] })
+        imageUrl = res?.fileList?.[0]?.tempFileURL || ''
+      }
+    } catch (_) {}
+
+    const updatedCard = {
+      ...target,
+      ...(imageFileID ? { imageFileID } : {}),
+      artModel: art.model,
+      artUpdatedAt: now
+    }
+    const nextCards = cards.slice()
+    nextCards[index] = updatedCard
+    if (imageFileID) {
+      await safePut('ai_cache', albumId, { type: 'bottleAlbum', eventId: event.id, cards: nextCards, updatedAt: now })
+    }
+    const hydrated = await hydrateBottleUrls(nextCards)
+    const finalCard = imageUrl ? { ...hydrated[index], imageUrl } : hydrated[index]
+    return {
+      card: finalCard,
+      album: hydrated.map((c, i) => (i === index ? finalCard : c)),
+      imageUrl: imageUrl || (imageFileID ? '' : `data:image/jpeg;base64,${art.buffer.toString('base64')}`),
+      cached: false
+    }
   }
 
   async function handlePrepSuggest(uid, params, now, day) {
@@ -628,6 +709,7 @@ function createHandler(deps = {}) {
         case 'patEchoes': data = await handlePatEchoes(uid, params, now, day); break
         case 'bottleCard': data = await handleBottleCard(uid, params, now, day); break
         case 'bottleAlbum': data = await handleBottleAlbum(uid, params); break
+        case 'bottleArt': data = await handleBottleArt(uid, params, now, day); break
         case 'prepSuggest': data = await handlePrepSuggest(uid, params, now, day); break
         case 'eventRecap': data = await handleEventRecap(uid, params, now, day); break
         case 'captionIdeas': data = await handleCaptionIdeas(uid, params, now, day); break

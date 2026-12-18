@@ -141,6 +141,10 @@ function getBottleAlbum(eventId) {
   })
 }
 
+function getBottleArt({ eventId, cardId = '', forceRefresh = false }) {
+  return callAI('bottleArt', { eventId, cardId, forceRefresh }, { force: true })
+}
+
 function getPrepSuggest({ eventId, forceRefresh = false }) {
   return callAI('prepSuggest', { eventId, forceRefresh }, {
     cacheKey: `prepSuggest:${eventId}`,
@@ -266,6 +270,7 @@ module.exports = {
   pickPatSpeech,
   getBottleCard,
   getBottleAlbum,
+  getBottleArt,
   getPrepSuggest,
   getEventRecap,
   getCaptionIdeas,

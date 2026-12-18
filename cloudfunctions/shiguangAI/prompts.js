@@ -139,12 +139,28 @@ function captionIdeasPrompt({ eventTitle, placeName, mood, seedText, phase }) {
   }
 }
 
+function bottleArtPrompt({ eventTitle, placeName, text, title, day, bottleNo }) {
+  const sceneBits = [
+    placeName ? `inspired by ${placeName}` : 'inspired by a quiet twilight balcony overlooking a warm city',
+    eventTitle ? `theme of "${eventTitle}"` : '',
+    text ? `poetic mood: "${text}"` : ''
+  ].filter(Boolean).join(', ')
+  return [
+    'Minimalist luxury gallery postcard illustration in delicate French watercolor and soft gouache on warm ivory cotton paper,',
+    `${sceneBits},`,
+    'a sculpted translucent crystal perfume flacon catching soft golden-hour sunlight with tiny floating rose-quartz light petals,',
+    'refined editorial Kinfolk and Makoto Shinkai atmosphere, soft blush pink, warm champagne cream, misty twilight periwinkle palette, generous airy negative space,',
+    'no text, no letters, no watermark, no frame border, no cluttered objects, fine art print quality.'
+  ].join(' ')
+}
+
 module.exports = {
   RECAP_TONES,
   moodNotePrompt,
   chemistryNotePrompt,
   patEchoesPrompt,
   bottleCardPrompt,
+  bottleArtPrompt,
   prepSuggestPrompt,
   eventRecapPrompt,
   captionIdeasPrompt
