@@ -27,7 +27,7 @@
 .home-today-mood-arrow { flex: none; color: var(--color-muted); font-size: 20rpx; line-height: 1; }
 .empty-home-mood { align-self: flex-start; margin-top: 0; }
 .wordmark { font-family: "Baskerville", "Didot", Georgia, "Songti SC", serif; font-style: italic; font-size: 42rpx; font-weight: 700; letter-spacing: 1rpx; }.date-label { color: var(--color-secondary); font-size: 20rpx; }
-.home-cloud-perch { position: absolute; top: -64rpx; right: 174rpx; z-index: 6; pointer-events: auto; }
+.home-cloud-perch { position: absolute; top: -92rpx; right: 176rpx; z-index: 6; pointer-events: auto; }
 .meet-countdown { position: relative; z-index: 3; overflow: hidden; padding: 30rpx 28rpx 28rpx; border: 1.5rpx solid rgba(255,255,255,.92); border-radius: 38rpx; background: linear-gradient(155deg, rgba(255,255,255,.97) 0%, rgba(255,250,252,.94) 52%, rgba(246,247,255,.96) 100%); box-shadow: 0 26rpx 64rpx rgba(23,23,23,.075), 0 4rpx 18rpx rgba(216,59,104,.045), inset 0 2rpx 0 rgba(255,255,255,.98); transition: transform .32s cubic-bezier(.22,1,.36,1), box-shadow .24s ease; will-change: transform; }
 .dark-theme .meet-countdown { border-color: var(--color-border); background: var(--color-card); box-shadow: 0 20rpx 50rpx rgba(0,0,0,.35); }
 .meet-countdown.is-dragging { transition: none; box-shadow: 0 28rpx 68rpx rgba(0,0,0,.11); }

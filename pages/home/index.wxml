@@ -17,7 +17,7 @@
     paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || greetingBoxOpen || envelopeOpen}}" />
 
   <view class="group-card-viewport {{deckTotal > 1 ? 'has-stack' : ''}}">
-    <cloud-companion id="home-companion" class="home-cloud-perch" dark="{{isDark}}"
+    <cloud-companion id="home-companion" class="home-cloud-perch" dark="{{isDark}}" skin="{{skin}}"
       paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || greetingBoxOpen || envelopeOpen}}"
       bind:tapcompanion="openAICompanion" />
     <view wx:if="{{deckTotal > 2}}" class="deck-card-back deck-card-back-2" style="{{backCard2Style}}" aria-hidden="true"></view>

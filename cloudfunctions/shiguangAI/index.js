@@ -711,10 +711,8 @@ function createHandler(deps = {}) {
     const matchedTargets = others.filter(p => p.name && t.includes(p.name)).map(p => p.id)
 
     let eggType = ''
-    if (/烟花|烟火|礼花|firework/i.test(t)) eggType = 'fireworks'
-    else if (/噗噗|放屁|放个屁|臭屁|pupu/i.test(t)) eggType = 'pupu'
+    if (/噗噗|放屁|放个屁|臭屁|pupu/i.test(t)) eggType = 'pupu'
     else if (/流星雨|下流星|流星|许愿雨|meteor/i.test(t)) eggType = 'meteor'
-    else if (/贴贴|抱抱|拥抱|hug/i.test(t)) eggType = 'hug'
 
     let skin = ''
     if (/换|切|用|开|变|皮肤|主题|装扮/.test(t)) {
@@ -724,7 +722,7 @@ function createHandler(deps = {}) {
       else if (/默认|经典|原版|恢复|还原/i.test(t)) skin = 'default'
     }
 
-    const drawArt = /画一张|画个|画幅|帮我画|绘一张|生成.*封面|画.*封面|画.*插画|画.*图/.test(t)
+    const drawArt = false
     const groupQuest = /群任务|盲盒任务|今日任务|抽.*盲盒|抽个任务|接力任务|今天干点啥/.test(t)
 
     return { eggType, skin, drawArt, groupQuest, matchedTargets }
@@ -1102,11 +1100,7 @@ function createHandler(deps = {}) {
       const targetCopy = targetNames.length ? targetNames.join('、') : '大家'
       const reply = fallback.eggType === 'pupu'
         ? `哈哈已悄悄把满屏噗噗埋给${targetCopy}啦，下次打开屏幕就中招！`
-        : fallback.eggType === 'meteor'
-          ? `流星雨已经替你寄给${targetCopy}，等大家打开屏幕一起许愿吧 ✦`
-          : fallback.eggType === 'hug'
-            ? `已经把暖暖的抱抱送给${targetCopy}啦，全员贴贴成功 ✦`
-            : `烟花已寄给${targetCopy}，大家下次点开 gooddays 就会撞见满屏星火 ✦`
+        : `流星雨已经替你寄给${targetCopy}，等大家打开屏幕一起许愿吧 ✦`
       return {
         transcript: userText,
         reply,
@@ -1166,35 +1160,6 @@ function createHandler(deps = {}) {
       }
     }
 
-    // Fast-Path 4: Draw art -> route directly to image-01 without wasting 3s on callText first
-    if (fallback.drawArt && event) {
-      try {
-        const artwork = await handleAssistantDrawArt(uid, { prompt: userText }, now, day, event, profiles)
-        return {
-          transcript: userText,
-          reply: '画好啦，可以一键设为这场相聚的共享封面，或者直接发到动态里 ✦',
-          intent: 'drawArt',
-          fastPath: true,
-          voice: null,
-          easterEgg: null,
-          uiAction: null,
-          artwork,
-          quest: null
-        }
-      } catch (err) {
-        return {
-          transcript: userText,
-          reply: err.publicMessage || '画作绘制暂时开小差了，稍后再让我画一次吧。',
-          intent: 'drawArt',
-          voice: null,
-          easterEgg: null,
-          uiAction: null,
-          artwork: null,
-          quest: null
-        }
-      }
-    }
-
     // Free-form chat: load full context from warm cache (or parallel DB query) + quota in parallel
     const [fullCtx] = await Promise.all([
       params.eventId ? loadAssistantContext(uid, params.eventId, now, { includeFeed: true }) : Promise.resolve(baseCtx),
@@ -1219,11 +1184,13 @@ function createHandler(deps = {}) {
     const rawReply = res.text
     const parsed = ai.extractJson(res.text)
 
+    const ACTIVE_ASSISTANT_EGGS = new Set(['pupu', 'meteor'])
     let intent = String(parsed?.intent || 'chat')
-    const eggType = VALID_EGGS.has(parsed?.eggType) ? parsed.eggType : ''
+    const eggType = ACTIVE_ASSISTANT_EGGS.has(parsed?.eggType) ? parsed.eggType : ''
     const skin = VALID_SKINS.has(parsed?.skin) ? parsed.skin : ''
     if (eggType) intent = 'egg'
     else if (skin) intent = 'setSkin'
+    else if (intent === 'drawArt' || intent === 'egg') intent = 'chat'
 
     let reply = String(parsed?.reply || rawReply || '').replace(/^[“"「]+|[”"」]+$/g, '').trim().slice(0, 140)
     let easterEgg = null
@@ -1247,13 +1214,6 @@ function createHandler(deps = {}) {
       easterEgg = { ...delivered, targetNames }
     } else if (intent === 'setSkin' && skin) {
       uiAction = { type: 'setSkin', skin }
-    } else if (intent === 'drawArt' && fullCtx.event) {
-      try {
-        artwork = await handleAssistantDrawArt(uid, { prompt: parsed?.artBrief || userText }, now, day, fullCtx.event, fullCtx.profiles)
-        if (!reply) reply = '画好啦，可以一键设为这场相聚的共享封面，或者直接发到动态里。'
-      } catch (err) {
-        reply = err.publicMessage || '画作绘制暂时开小差了，稍后再让我画一次吧。'
-      }
     } else if (intent === 'groupQuest' && fullCtx.event) {
       try {
         const qRes = await handleDrawGroupQuest(uid, { eventId: fullCtx.event.id, forceRefresh: false }, now, day)

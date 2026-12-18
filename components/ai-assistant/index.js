@@ -2,10 +2,17 @@ const ai = require('../../utils/ai')
 const store = require('../../utils/store')
 const themeManager = require('../../utils/theme-manager')
 
+const PUPPY_SRC_MAP = {
+  default: '/assets/companion/puppy-default.png',
+  christmas: '/assets/companion/puppy-christmas.png',
+  disney: '/assets/companion/puppy-disney.png',
+  birthday: '/assets/companion/puppy-birthday.png'
+}
+
 const WELCOME_MSG = {
   id: 'msg-welcome',
   role: 'ai',
-  text: '你好呀，我是趴在卡片上的云朵小精灵 ✦ 可以随时问我大家的相聚进度与心情、抽今日群任务、画宫崎骏风封面，发「放烟花」「噗噗」「流星雨」「贴贴」还能给搭子埋跨端彩蛋！'
+  text: '汪呜～我是趴在卡片上的奶油小狗 ✦ 可以随时问我大家的相聚进度与心情、抽今日群任务，发「噗噗」「流星雨」还能给搭子埋跨端彩蛋！'
 }
 
 function activeEventContext() {
@@ -30,6 +37,7 @@ Component({
     dragging: false,
     sheetStyle: '',
     backdropStyle: '',
+    puppySrc: PUPPY_SRC_MAP.default,
     textDraft: '',
     keyboardHeight: 0,
     thinking: false,
@@ -64,7 +72,9 @@ Component({
       const eventTitle = event?.title || ''
       const memberCount = Math.max(1, members.length)
       const peerList = peers.map(p => ({ id: p.id, name: p.name }))
-      const sig = `${eventId}|${eventTitle}|${memberCount}|${peerList.map(p => p.id + ':' + p.name).join(',')}`
+      const currentSkin = themeManager.getSkin?.() || 'default'
+      const puppySrc = PUPPY_SRC_MAP[currentSkin] || PUPPY_SRC_MAP.default
+      const sig = `${eventId}|${eventTitle}|${memberCount}|${currentSkin}|${peerList.map(p => p.id + ':' + p.name).join(',')}`
       if (this.lastContextSig === sig) return eventId
       this.lastContextSig = sig
       const keepSelected = peerList.some(p => p.id === this.data.selectedTargetId) ? this.data.selectedTargetId : ''
@@ -73,7 +83,8 @@ Component({
         eventTitle,
         memberCount,
         peers: peerList,
-        selectedTargetId: keepSelected
+        selectedTargetId: keepSelected,
+        puppySrc
       })
       return eventId
     },
@@ -82,7 +93,6 @@ Component({
       clearTimeout(this.openTimer)
       this.suspendedForEffect = false
       const eventId = this.refreshContext()
-      // Silently pre-warm cloud container, DB context cache & MiniMax TLS while user reads/types
       ai.warmupAssistant(eventId)
       if (this.data.drawerVisible && this.data.drawerPhase === 'open') return
       this.setData({
@@ -200,13 +210,12 @@ Component({
     async dispatchTurn(text) {
       if (this.data.thinking || !text) return
       this.refreshContext()
-      const isDrawing = /画一张|画个|画幅|帮我画|封面|插画/.test(text)
       const userMsgId = `u-${Date.now()}`
       const nextMsgs = [...this.data.messages.slice(-16), { id: userMsgId, role: 'user', text }]
       this.setData({
         messages: nextMsgs,
         thinking: true,
-        thinkingLabel: isDrawing ? '正在落笔绘制专属插画…' : '正在思考中…',
+        thinkingLabel: '小狗正在思考中…',
         scrollAnchor: 'ai-thinking-anchor'
       })
 
@@ -242,18 +251,18 @@ Component({
           id: aiMsgId,
           role: 'ai',
           text: data.reply || '收到啦 ✦',
-          artwork: data.artwork || null,
           quest: data.quest || null
         }
       ]
       this.setData({ messages: msgs.slice(-24), scrollAnchor: 'ai-bottom-anchor' })
 
       if (data.uiAction?.type === 'setSkin' && data.uiAction.skin) {
+        const nextSrc = PUPPY_SRC_MAP[data.uiAction.skin] || PUPPY_SRC_MAP.default
+        this.setData({ puppySrc: nextSrc })
         this.triggerEvent('skinchange', { skin: data.uiAction.skin })
       }
-      if (data.easterEgg) {
+      if (data.easterEgg && (data.easterEgg.eggType === 'pupu' || data.easterEgg.eggType === 'meteor')) {
         const eggPayload = { ...data.easterEgg, isRemote: false }
-        // Let the user glimpse the AI reply, then smoothly slide the drawer down before launching the fullscreen show
         clearTimeout(this.effectLaunchTimer)
         this.suspendForEffect()
         this.effectLaunchTimer = setTimeout(() => {
@@ -263,71 +272,6 @@ Component({
       }
       if (data.quest) {
         this.triggerEvent('questupdate', { quest: data.quest })
-      }
-    },
-    previewArt(event) {
-      const src = event.currentTarget.dataset.src
-      if (src) wx.previewImage({ current: src, urls: [src] })
-    },
-    async applyArtAsCover(event) {
-      const msg = this.data.messages.find(m => m.id === event.currentTarget.dataset.id)
-      const art = msg?.artwork
-      const { event: currentEvent } = activeEventContext()
-      if (!art?.imageUrl || !currentEvent?.id) return
-      wx.showLoading({ title: '正在设为封面…', mask: true })
-      try {
-        const dl = await new Promise((resolve, reject) => {
-          wx.downloadFile({
-            url: art.imageUrl,
-            success: r => (r.statusCode === 200 && r.tempFilePath ? resolve(r.tempFilePath) : reject(new Error('下载插画失败'))),
-            fail: reject
-          })
-        })
-        const existing = Array.isArray(currentEvent.covers) ? currentEvent.covers.map(c => ({ id: c.id, fileID: c.fileID, crop: c.crop })) : []
-        const items = [{ path: dl, src: dl, id: `ai-art-${Date.now()}`, crop: { zoom: 1, x: 50, y: 50 } }, ...existing].slice(0, 6)
-        const saved = await store.saveEventCovers(currentEvent.id, items, currentEvent.coverVersion || 0)
-        wx.hideLoading()
-        if (saved) {
-          wx.showToast({ title: '已设为全员共享封面 ✦', icon: 'none' })
-          this.triggerEvent('datarefresh')
-        } else {
-          wx.showToast({ title: '封面保存失败，请重试', icon: 'none' })
-        }
-      } catch (_) {
-        wx.hideLoading()
-        wx.showToast({ title: '封面设置失败，请稍后重试', icon: 'none' })
-      }
-    },
-    async publishArtMoment(event) {
-      const msg = this.data.messages.find(m => m.id === event.currentTarget.dataset.id)
-      const art = msg?.artwork
-      const { event: currentEvent, userId } = activeEventContext()
-      if (!art?.imageUrl || !currentEvent?.id || !userId) return
-      wx.showLoading({ title: '正在发布动态…', mask: true })
-      try {
-        const dl = await new Promise((resolve, reject) => {
-          wx.downloadFile({
-            url: art.imageUrl,
-            success: r => (r.statusCode === 200 && r.tempFilePath ? resolve(r.tempFilePath) : reject(new Error('下载插画失败'))),
-            fail: reject
-          })
-        })
-        const saved = await store.addMoment(currentEvent.id, {
-          authorId: userId,
-          text: art.brief ? `✦ AI 绘制：${art.brief}` : '✦ 和大家一起的专属插画',
-          images: [dl],
-          mood: '开心'
-        })
-        wx.hideLoading()
-        if (saved) {
-          wx.showToast({ title: '已发布到群动态 ✦', icon: 'none' })
-          this.triggerEvent('datarefresh')
-        } else {
-          wx.showToast({ title: '发布失败，请重试', icon: 'none' })
-        }
-      } catch (_) {
-        wx.hideLoading()
-        wx.showToast({ title: '发布动态失败，请重试', icon: 'none' })
       }
     },
     async completeQuestFromDrawer(event) {

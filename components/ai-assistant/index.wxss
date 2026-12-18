@@ -85,17 +85,21 @@
 .ai-drawer-handle { width: 72rpx; height: 8rpx; margin: 0 auto 12rpx; border-radius: 999rpx; background: var(--color-border, #E8E8E8); }
 .ai-drawer-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12rpx; border-bottom: 1rpx solid var(--color-divider, #EFEFEF); }
 .ai-drawer-title-wrap { display: flex; align-items: center; gap: 14rpx; }
-.ai-mini-cloud {
-  width: 58rpx;
-  height: 58rpx;
+.ai-mini-puppy-wrap {
+  display: flex;
+  width: 64rpx;
+  height: 64rpx;
   flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
   border: 1.5rpx solid var(--color-brand-soft);
   border-radius: 50%;
-  background-color: var(--color-brand-subtle);
-  background-repeat: no-repeat;
-  background-position: center 54%;
-  background-size: 46rpx 32rpx;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 148 92'%3E%3Cpath d='M22 84 C15 74 18 57 31 52 C30 37 44 26 58 30 C64 18 84 18 90 30 C104 26 118 37 117 52 C130 57 133 74 126 84 Z' fill='%23FFFBF8' stroke='%232B2628' stroke-width='4' stroke-linejoin='round'/%3E%3Cellipse cx='50' cy='66' rx='8' ry='4.5' fill='%23F7B7C8' fill-opacity='.78'/%3E%3Cellipse cx='98' cy='66' rx='8' ry='4.5' fill='%23F7B7C8' fill-opacity='.78'/%3E%3Cpath d='M53 58 Q59 51 65 58' fill='none' stroke='%232B2628' stroke-width='3.6' stroke-linecap='round'/%3E%3Cpath d='M83 58 Q89 51 95 58' fill='none' stroke='%232B2628' stroke-width='3.6' stroke-linecap='round'/%3E%3Cpath d='M68 64 Q74 71 80 64' fill='none' stroke='%232B2628' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  background: var(--color-brand-subtle);
+}
+.ai-mini-puppy {
+  width: 56rpx;
+  height: 56rpx;
 }
 .ai-drawer-title { display: block; font-size: 28rpx; font-weight: 700; color: var(--color-text, #171717); }
 .ai-drawer-sub { display: block; margin-top: 2rpx; font-size: 20rpx; color: var(--color-secondary, #737373); }

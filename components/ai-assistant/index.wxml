@@ -1,15 +1,17 @@
 <view class="ai-assist-root {{themeClass}}">
-  <!-- Half-Screen Silky AI Companion Drawer (No floating orb; summoned via peeking Cloud Companion) -->
+  <!-- Half-Screen Silky AI Companion Drawer (Summoned via perched Maltese Puppy) -->
   <view wx:if="{{drawerVisible}}" class="ai-drawer-backdrop is-{{drawerPhase}}" style="{{backdropStyle}}" bindtap="closeDrawer">
     <view class="ai-drawer-sheet is-{{drawerPhase}} {{dragging ? 'is-dragging' : ''}}" style="{{sheetStyle}}" catchtap="noop">
       <view class="ai-drawer-drag-zone" catchtouchstart="onSheetTouchStart" catchtouchmove="onSheetTouchMove" catchtouchend="onSheetTouchEnd" catchtouchcancel="onSheetTouchEnd">
         <view class="ai-drawer-handle"></view>
         <view class="ai-drawer-head">
           <view class="ai-drawer-title-wrap">
-            <view class="ai-mini-cloud" aria-hidden="true"></view>
+            <view class="ai-mini-puppy-wrap" aria-hidden="true">
+              <image class="ai-mini-puppy" src="{{puppySrc}}" mode="aspectFit" />
+            </view>
             <view>
-              <text class="ai-drawer-title">gooddays 云朵小精灵</text>
-              <text class="ai-drawer-sub">{{eventTitle ? eventTitle + ' · ' + memberCount + '人相聚' : '问相聚进度 · 跨端彩蛋 · 抽群任务 · 画封面'}}</text>
+              <text class="ai-drawer-title">gooddays 奶油小狗</text>
+              <text class="ai-drawer-sub">{{eventTitle ? eventTitle + ' · ' + memberCount + '人相聚' : '问相聚进度 · 满屏噗噗 · 流星雨 · 抽群任务'}}</text>
             </view>
           </view>
           <text class="ai-drawer-close" aria-role="button" catchtap="closeDrawer">×</text>
@@ -31,13 +33,6 @@
           <view wx:for="{{messages}}" wx:key="id" id="{{item.id}}" class="ai-msg-row {{item.role === 'user' ? 'is-user' : 'is-ai'}}">
             <view class="ai-msg-bubble">
               <text class="ai-msg-text">{{item.text}}</text>
-              <view wx:if="{{item.artwork && item.artwork.imageUrl}}" class="ai-art-card">
-                <image class="ai-art-img" src="{{item.artwork.imageUrl}}" mode="aspectFill" data-src="{{item.artwork.imageUrl}}" bindtap="previewArt" />
-                <view class="ai-art-actions">
-                  <text class="ai-art-btn is-primary" data-id="{{item.id}}" bindtap="applyArtAsCover">设为相聚封面</text>
-                  <text class="ai-art-btn" data-id="{{item.id}}" bindtap="publishArtMoment">发到动态</text>
-                </view>
-              </view>
               <view wx:if="{{item.quest}}" class="ai-quest-card">
                 <text class="ai-quest-kicker">🎲 今日群组接力盲盒</text>
                 <text class="ai-quest-title">{{item.quest.title}}</text>
@@ -59,21 +54,18 @@
         </view>
       </scroll-view>
 
-      <!-- Quick Easter Egg & AI Chips (Skins tucked cleanly inside Settings) -->
+      <!-- Quick Easter Egg & AI Chips -->
       <scroll-view class="ai-chips-scroll" scroll-x show-scrollbar="{{false}}">
         <view class="ai-chips-row">
-          <text class="ai-quick-chip" data-text="放烟花" bindtap="tapQuickChip">🎆 放烟花</text>
           <text class="ai-quick-chip" data-text="噗噗" bindtap="tapQuickChip">💨 满屏噗噗</text>
           <text class="ai-quick-chip" data-text="下流星雨" bindtap="tapQuickChip">🌠 流星雨</text>
-          <text class="ai-quick-chip" data-text="全员贴贴抱抱" bindtap="tapQuickChip">🫂 全员贴贴</text>
           <text class="ai-quick-chip" data-text="抽个今日群任务" bindtap="tapQuickChip">🎲 抽群任务</text>
-          <text class="ai-quick-chip" data-text="帮我画一张我们一起看烟花的宫崎骏风格相聚封面" bindtap="tapQuickChip">🎨 画张封面</text>
         </view>
       </scroll-view>
 
       <!-- Clean Text Input Bar -->
       <view class="ai-input-bar">
-        <input class="ai-text-input" value="{{textDraft}}" maxlength="200" placeholder="问相聚进度，或发「放烟花 / 噗噗 / 抽群任务」…" placeholder-class="input-placeholder"
+        <input class="ai-text-input" value="{{textDraft}}" maxlength="200" placeholder="问相聚进度，或发「噗噗 / 流星雨 / 抽群任务」…" placeholder-class="input-placeholder"
           adjust-position="{{false}}" bindkeyboardheightchange="onKeyboardChange" bindblur="onInputBlur" bindinput="onTextDraft" confirm-type="send" bindconfirm="sendTextMessage" />
         <view class="ai-send-btn {{!textDraft || thinking ? 'is-disabled' : ''}}" aria-role="button" bindtap="sendTextMessage">发送</view>
       </view>

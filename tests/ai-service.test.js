@@ -378,25 +378,25 @@ test('minimax.callAsr builds multipart payload and shiguangAI handles multiplaye
     db: env.db,
     minimax: {
       extractJson: minimax.extractJson,
-      async callAsr() { return { text: '放烟花', durationSec: 1.5 } },
+      async callAsr() { return { text: '下流星雨', durationSec: 1.5 } },
       async callText({ user }) {
         if (/群组盲盒/.test(user)) {
           return { text: '{"title":"拍下此刻天空","detail":"每人拍一张天空发动态","rewardText":"全员打卡成功！"}' }
         }
-        return { text: '{"reply":"已给全员放烟花啦！","intent":"egg","eggType":"fireworks","targetNames":[]}' }
+        return { text: '{"reply":"流星雨已经寄给全员啦！","intent":"egg","eggType":"meteor","targetNames":[]}' }
       },
       async callSpeech() { return { buffer: Buffer.from('mp3'), voiceKey: 'warm_female', voiceLabel: '温柔女声', audioLengthMs: 2500, audioSize: 3 } },
       async callImage() { return { buffer: Buffer.from('jpg'), model: 'image-01', mimeType: 'image/jpeg', imageSize: 3 } }
     }
   })
 
-  // Alice triggers voice fireworks -> delivered to BOTH Bob AND Charlie independently!
+  // Alice triggers meteor shower -> delivered to BOTH Bob AND Charlie independently!
   const turn = await handler({
     action: 'assistantTurn',
     params: { eventId: 'evt-multi', audioBase64: Buffer.from('0123456789abcdef-mp3').toString('base64') }
   })
   assert.equal(turn.ok, true)
-  assert.equal(turn.data.easterEgg.eggType, 'fireworks')
+  assert.equal(turn.data.easterEgg.eggType, 'meteor')
   assert.equal(turn.data.easterEgg.deliveredCount, 2)
   assert.deepEqual(turn.data.easterEgg.targetNames.sort(), ['噜妹', '阿杰'].sort())
 
@@ -404,14 +404,14 @@ test('minimax.callAsr builds multipart payload and shiguangAI handles multiplaye
   env.setOpenId('openid-bob')
   const bobEgg = await handler({ action: 'consumeEasterEggs', params: { eventId: 'evt-multi' } })
   assert.equal(bobEgg.ok, true)
-  assert.equal(bobEgg.data.egg.eggType, 'fireworks')
+  assert.equal(bobEgg.data.egg.eggType, 'meteor')
   const bobEgg2 = await handler({ action: 'consumeEasterEggs', params: { eventId: 'evt-multi' } })
   assert.equal(bobEgg2.data.egg, null)
 
   env.setOpenId('openid-charlie')
   const charlieEgg = await handler({ action: 'consumeEasterEggs', params: { eventId: 'evt-multi' } })
   assert.equal(charlieEgg.ok, true)
-  assert.equal(charlieEgg.data.egg.eggType, 'fireworks')
+  assert.equal(charlieEgg.data.egg.eggType, 'meteor')
 
   // Alice specifically targets '噜妹' with pupu -> ONLY Bob receives it!
   env.setOpenId('openid-alice')
@@ -532,18 +532,24 @@ test('shiguangAI warmup preheats context with zero quota cost and Fast-Path skip
   assert.equal(preconnectCalls, 1)
   assert.equal(textCalls, 0)
 
-  // 2) Deterministic egg command skips LLM completely (textCalls stays 0!)
-  const egg = await handler({ action: 'assistantTurn', params: { eventId: 'evt-fast', text: '放烟花' } })
+  // 2) Deterministic pupu/meteor egg command skips LLM completely (textCalls stays 0!)
+  const egg = await handler({ action: 'assistantTurn', params: { eventId: 'evt-fast', text: '噗噗' } })
   assert.equal(egg.ok, true)
   assert.equal(egg.data.fastPath, true)
-  assert.equal(egg.data.easterEgg.eggType, 'fireworks')
+  assert.equal(egg.data.easterEgg.eggType, 'pupu')
   assert.deepEqual(egg.data.easterEgg.targetNames, ['噜妹'])
   assert.equal(textCalls, 0)
+
+  // 2b) Removed fireworks/hug/drawArt commands never trigger removed effects
+  const noFireworks = await handler({ action: 'assistantTurn', params: { eventId: 'evt-fast', text: '放烟花' } })
+  assert.equal(noFireworks.ok, true)
+  assert.equal(noFireworks.data.easterEgg, null)
+  assert.equal(noFireworks.data.artwork, null)
 
   // 3) Free-form chat still invokes LLM cleanly using warmed context
   const chat = await handler({ action: 'assistantTurn', params: { eventId: 'evt-fast', text: '大家今天状态怎么样？' } })
   assert.equal(chat.ok, true)
-  assert.equal(textCalls, 1)
+  assert.equal(textCalls, 2)
   assert.match(chat.data.reply, /海边周末/)
 })
 

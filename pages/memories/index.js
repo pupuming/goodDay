@@ -134,7 +134,12 @@ Page({
   },
 
   selectCard(event) {
-    this.selectEvent(event.currentTarget.dataset.id, false)
+    const id = event.currentTarget.dataset.id
+    if (id && id === this.data.selectedEventId) {
+      this.openEvent()
+      return
+    }
+    this.selectEvent(id, false)
   },
 
   selectMapEvent(event) {

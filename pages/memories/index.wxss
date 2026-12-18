@@ -6,7 +6,7 @@
 }
 .memory-eyebrow, .memory-heading, .map-heading { display: block; }
 .memory-eyebrow { color: var(--color-secondary); font-size: 19rpx; font-weight: 500; letter-spacing: 4rpx; }
-.memory-heading { margin: 10rpx 0 26rpx; font-size: 55rpx; font-weight: 750; line-height: 1.2; }
+.memory-heading { display: block; margin: 12rpx 0 22rpx; font-size: 46rpx; font-weight: 750; line-height: 1.2; letter-spacing: -.5rpx; }
 .map-heading { color: var(--color-secondary); font-size: 26rpx; font-weight: 650; }
 .map-legend {
   display: flex;
@@ -38,7 +38,7 @@
 }
 .memory-cloud-perch {
   position: absolute;
-  top: -54rpx;
+  top: -74rpx;
   right: 22rpx;
   z-index: 6;
 }
@@ -118,6 +118,9 @@
 .status-pending { background: var(--color-surface); color: var(--color-secondary); }
 .event-card-date, .event-card-hint { color: var(--color-secondary); font-size: 21rpx; line-height: 1.4; }
 .event-card-route { color: var(--color-text); font-size: 24rpx; line-height: 1.55; overflow-wrap: anywhere; }
+.event-card-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 16rpx; }
+.event-card-meta { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 6rpx; }
+.event-card-detail-link { flex: none; padding: 6rpx 16rpx; border-radius: 999rpx; background: var(--color-card); color: var(--color-brand); font-size: 21rpx; font-weight: 600; }
 .event-card-route.route-empty { color: var(--color-secondary); }
 
 .reflection-card, .memory-empty {

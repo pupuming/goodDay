@@ -7,126 +7,91 @@
 
 .cc-host {
   position: relative;
-  width: 148rpx;
-  height: 92rpx;
+  width: 112rpx;
+  height: 112rpx;
   pointer-events: auto;
   -webkit-tap-highlight-color: transparent;
 }
 .cc-host.is-compact {
-  width: 120rpx;
-  height: 76rpx;
+  width: 90rpx;
+  height: 90rpx;
 }
 
-/* Back layer: tucked behind the card's top rim */
-.cc-back-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  overflow: visible;
-  pointer-events: none;
-}
-
-/* Soft watercolor rose-to-periwinkle aura behind the cloud sprite on tap */
+/* Soft rose-to-periwinkle aura glow behind the Maltese puppy on tap */
 .cc-aura {
   position: absolute;
-  top: -12rpx;
+  top: 6rpx;
   left: 50%;
-  width: 152rpx;
-  height: 112rpx;
+  width: 124rpx;
+  height: 100rpx;
   border-radius: 50%;
-  background: radial-gradient(circle at 38% 52%, rgba(216,59,104,.22) 0%, rgba(91,108,255,.16) 56%, rgba(255,255,255,0) 78%);
-  transform: translate3d(-50%, 10rpx, 0) scale(.76);
+  background: radial-gradient(circle at 46% 52%, rgba(216,59,104,.22) 0%, rgba(91,108,255,.15) 56%, rgba(255,255,255,0) 78%);
+  transform: translate3d(-50%, 6rpx, 0) scale(.76);
   opacity: 0;
+  pointer-events: none;
   transition: transform .42s cubic-bezier(.22,1,.36,1), opacity .36s ease;
 }
 .cc-host.is-happy .cc-aura {
-  transform: translate3d(-50%, -8rpx, 0) scale(1.06);
+  transform: translate3d(-50%, -6rpx, 0) scale(1.1);
   opacity: 1;
 }
 
-.cc-head-rig {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 92rpx;
-  transform: translate3d(0, 26rpx, 0);
-  transition: transform .48s cubic-bezier(.22,1,.36,1);
-  will-change: transform;
-}
-.cc-host.is-compact .cc-head-rig {
-  height: 76rpx;
-  transform: translate3d(0, 22rpx, 0);
-}
-
-/* 01 · Resting: gentle slow sigh */
-.cc-host.is-resting .cc-head-rig {
-  animation: cc-rest-breathe 3.8s ease-in-out infinite;
-}
-/* 02 · Peeking: rises above card edge to take a gentle look */
-.cc-host.is-peeking .cc-head-rig {
-  transform: translate3d(0, -6rpx, 0) rotate(-1.5deg);
-}
-/* 03 · Happy: joyful bounce on tap */
-.cc-host.is-happy .cc-head-rig {
-  transform: translate3d(0, -14rpx, 0) rotate(2.5deg) scale(1.04);
-}
-
-/* Head SVG illustrations — strict 色彩规范.md (cream, charcoal ink, rose blush, zero green) */
-.cc-head-svg {
+.cc-puppy-rig {
+  position: relative;
   width: 100%;
   height: 100%;
-  background-repeat: no-repeat;
-  background-position: center bottom;
-  background-size: contain;
-  /* Default resting crown (no face exposed while tucked down) */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 148 92'%3E%3Cdefs%3E%3ClinearGradient id='cbg' x1='0%25' y1='0%25' x2='0%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FFFFFF'/%3E%3Cstop offset='78%25' stop-color='%23FFF7F4'/%3E%3Cstop offset='100%25' stop-color='%23FBECE8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M22 86 C15 76 18 59 31 54 C30 39 44 28 58 32 C64 20 84 20 90 32 C104 28 118 39 117 54 C130 59 133 76 126 86 Z' fill='url(%23cbg)' stroke='%232B2628' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  transform-origin: center bottom;
+  transition: transform .44s cubic-bezier(.22,1,.36,1);
+  will-change: transform;
 }
 
-/* Peeking face: dreamy gentle eyes + soft rose blush + tiny sweet smile */
-.cc-host.is-peeking .cc-head-svg {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 148 92'%3E%3Cdefs%3E%3ClinearGradient id='cbg2' x1='0%25' y1='0%25' x2='0%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FFFFFF'/%3E%3Cstop offset='78%25' stop-color='%23FFF7F4'/%3E%3Cstop offset='100%25' stop-color='%23FBECE8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M22 86 C15 76 18 59 31 54 C30 39 44 28 58 32 C64 20 84 20 90 32 C104 28 118 39 117 54 C130 59 133 76 126 86 Z' fill='url(%23cbg2)' stroke='%232B2628' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cellipse cx='50' cy='68' rx='7.5' ry='4.2' fill='%23F7B7C8' fill-opacity='.68'/%3E%3Cellipse cx='98' cy='68' rx='7.5' ry='4.2' fill='%23F7B7C8' fill-opacity='.68'/%3E%3Ccircle cx='59' cy='58' r='3.1' fill='%232B2628'/%3E%3Ccircle cx='89' cy='58' r='3.1' fill='%232B2628'/%3E%3Ccircle cx='57.8' cy='56.8' r='1.1' fill='%23FFFFFF'/%3E%3Ccircle cx='87.8' cy='56.8' r='1.1' fill='%23FFFFFF'/%3E%3Cpath d='M69 65 Q74 70 79 65' fill='none' stroke='%232B2628' stroke-width='2.3' stroke-linecap='round'/%3E%3C/svg%3E");
+/* 01 · Resting: gentle soft breathing on top of the card rim */
+.cc-host.is-resting .cc-puppy-rig {
+  animation: cc-puppy-breathe 3.6s ease-in-out infinite;
+}
+/* 02 · Peeking: playful slight head tilt + gentle pop */
+.cc-host.is-peeking .cc-puppy-rig {
+  transform: translate3d(0, -6rpx, 0) rotate(-3.2deg) scale(1.03);
+}
+/* 03 · Happy: joyful bouncy hop on tap */
+.cc-host.is-happy .cc-puppy-rig {
+  transform: translate3d(0, -14rpx, 0) rotate(3.5deg) scale(1.08);
 }
 
-/* Blink frame during peeking */
-.cc-host.is-peeking .cc-head-svg.is-blinking {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 148 92'%3E%3Cdefs%3E%3ClinearGradient id='cbgb' x1='0%25' y1='0%25' x2='0%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FFFFFF'/%3E%3Cstop offset='78%25' stop-color='%23FFF7F4'/%3E%3Cstop offset='100%25' stop-color='%23FBECE8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M22 86 C15 76 18 59 31 54 C30 39 44 28 58 32 C64 20 84 20 90 32 C104 28 118 39 117 54 C130 59 133 76 126 86 Z' fill='url(%23cbgb)' stroke='%232B2628' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cellipse cx='50' cy='68' rx='7.5' ry='4.2' fill='%23F7B7C8' fill-opacity='.72'/%3E%3Cellipse cx='98' cy='68' rx='7.5' ry='4.2' fill='%23F7B7C8' fill-opacity='.72'/%3E%3Cpath d='M54 59 Q59 63 64 59' fill='none' stroke='%232B2628' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M84 59 Q89 63 94 59' fill='none' stroke='%232B2628' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M69 65 Q74 70 79 65' fill='none' stroke='%232B2628' stroke-width='2.3' stroke-linecap='round'/%3E%3C/svg%3E");
+.cc-puppy-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 8rpx 16rpx rgba(23,23,23,.11));
+}
+.cc-host.is-dark .cc-puppy-img {
+  filter: drop-shadow(0 8rpx 18rpx rgba(0,0,0,.42));
 }
 
-/* Happy tap face: joyful crescent eyes + glowing blush */
-.cc-host.is-happy .cc-head-svg {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 148 92'%3E%3Cdefs%3E%3ClinearGradient id='cbg3' x1='0%25' y1='0%25' x2='0%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FFFFFF'/%3E%3Cstop offset='78%25' stop-color='%23FFF6F9'/%3E%3Cstop offset='100%25' stop-color='%23F9E6EC'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M22 86 C15 76 18 59 31 54 C30 39 44 28 58 32 C64 20 84 20 90 32 C104 28 118 39 117 54 C130 59 133 76 126 86 Z' fill='url(%23cbg3)' stroke='%232B2628' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cellipse cx='49' cy='67' rx='8.2' ry='4.5' fill='%23F7B7C8' fill-opacity='.82'/%3E%3Cellipse cx='99' cy='67' rx='8.2' ry='4.5' fill='%23F7B7C8' fill-opacity='.82'/%3E%3Cpath d='M54 60 Q59 53 64 60' fill='none' stroke='%232B2628' stroke-width='2.5' stroke-linecap='round'/%3E%3Cpath d='M84 60 Q89 53 94 60' fill='none' stroke='%232B2628' stroke-width='2.5' stroke-linecap='round'/%3E%3Cpath d='M68 65 Q74 72 80 65' fill='none' stroke='%232B2628' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
-}
-
-/* Dark theme silhouette adaptation */
-.cc-host.is-dark .cc-head-svg {
-  filter: drop-shadow(0 4rpx 12rpx rgba(0,0,0,.35));
-}
-
-/* Tiny rose sparkle resting near crown */
+/* Tiny rose sparkle resting near ear */
 .cc-spark {
   position: absolute;
-  top: 6rpx;
-  right: 2rpx;
+  top: 2rpx;
+  right: -2rpx;
   color: var(--color-brand, #D83B68);
-  font-size: 20rpx;
+  font-size: 19rpx;
   line-height: 1;
   animation: cc-spark-twinkle 2.8s ease-in-out infinite;
 }
 .cc-host.is-compact .cc-spark {
-  top: 4rpx;
-  right: -2rpx;
-  font-size: 17rpx;
+  top: 0;
+  right: -4rpx;
+  font-size: 16rpx;
 }
 
 /* Minimal whisper speech pill with rose sparkle when peeking */
 .cc-whisper-bubble {
   position: absolute;
-  top: -12rpx;
-  right: -34rpx;
+  top: -10rpx;
+  right: -30rpx;
   display: flex;
-  width: 48rpx;
-  height: 36rpx;
+  width: 44rpx;
+  height: 34rpx;
   align-items: center;
   justify-content: center;
   border: 1.5rpx solid var(--color-border, #E8E8E8);
@@ -149,44 +114,13 @@
 }
 .cc-whisper-star {
   color: var(--color-brand, #D83B68);
-  font-size: 18rpx;
+  font-size: 17rpx;
   line-height: 1;
 }
 
-/* Front layer: two soft little paws gripping the top border of the card */
-.cc-front-layer {
-  position: absolute;
-  right: 0;
-  bottom: -14rpx;
-  left: 0;
-  z-index: 5;
-  height: 30rpx;
-  pointer-events: none;
-  transition: transform .36s cubic-bezier(.22,1,.36,1);
-}
-.cc-host.is-compact .cc-front-layer {
-  bottom: -11rpx;
-  height: 24rpx;
-}
-.cc-host.is-peeking .cc-front-layer {
-  transform: translate3d(0, -2rpx, 0);
-}
-.cc-host.is-happy .cc-front-layer {
-  transform: translate3d(0, -5rpx, 0) scale(1.05);
-}
-
-.cc-paws-svg {
-  width: 100%;
-  height: 100%;
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: contain;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 148 30'%3E%3Crect x='34' y='5' width='22' height='16' rx='8' transform='rotate(-12 45 13)' fill='%23FFFBF8' stroke='%232B2628' stroke-width='2.5'/%3E%3Crect x='92' y='5' width='22' height='16' rx='8' transform='rotate(12 103 13)' fill='%23FFFBF8' stroke='%232B2628' stroke-width='2.5'/%3E%3C/svg%3E");
-}
-
-@keyframes cc-rest-breathe {
-  0%, 100% { transform: translate3d(0, 26rpx, 0); }
-  50% { transform: translate3d(0, 21rpx, 0); }
+@keyframes cc-puppy-breathe {
+  0%, 100% { transform: translate3d(0, 0, 0) scaleY(1); }
+  50% { transform: translate3d(0, -4rpx, 0) scaleY(1.018); }
 }
 @keyframes cc-spark-twinkle {
   0%, 100% { opacity: .45; transform: scale(.86) rotate(0deg); }

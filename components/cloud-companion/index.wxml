@@ -1,18 +1,11 @@
 <view class="cc-host {{compact ? 'is-compact' : ''}} {{dark ? 'is-dark' : ''}} is-{{mood}}"
-  aria-role="button" aria-label="轻点唤起 gooddays AI 云朵小精灵" catchtap="onTapCompanion">
-  <!-- Back layer (z-index: 2): tucked behind card top border, peeks upward organically -->
-  <view class="cc-back-layer">
-    <view class="cc-aura" aria-hidden="true"></view>
-    <view class="cc-head-rig">
-      <view class="cc-head-svg {{blinking ? 'is-blinking' : ''}}"></view>
-      <view wx:if="{{mood === 'resting'}}" class="cc-spark" aria-hidden="true">✦</view>
-      <view wx:if="{{mood === 'peeking' && showWhisper}}" class="cc-whisper-bubble" aria-hidden="true">
-        <text class="cc-whisper-star">✦</text>
-      </view>
+  aria-role="button" aria-label="轻点唤起 gooddays 奶油小狗" catchtap="onTapCompanion">
+  <view class="cc-aura" aria-hidden="true"></view>
+  <view class="cc-puppy-rig">
+    <image class="cc-puppy-img" src="{{puppySrc}}" mode="aspectFit" />
+    <view wx:if="{{mood === 'resting'}}" class="cc-spark" aria-hidden="true">✦</view>
+    <view wx:if="{{mood === 'peeking' && showWhisper}}" class="cc-whisper-bubble" aria-hidden="true">
+      <text class="cc-whisper-star">✦</text>
     </view>
-  </view>
-  <!-- Front layer (z-index: 5): soft cloud paws resting right ON TOP of card border -->
-  <view class="cc-front-layer" aria-hidden="true">
-    <view class="cc-paws-svg"></view>
   </view>
 </view>
