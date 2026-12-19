@@ -59,6 +59,10 @@
       {
         "value": "assets/map",
         "type": "folder"
+      },
+      {
+        "value": "assets/companion",
+        "type": "folder"
       }
     ]
   },

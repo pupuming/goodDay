@@ -204,6 +204,12 @@ test('V4 趣味交互与小红书1:1评论：拍一拍AI头顶气泡、弹性连
   assert.match(homeWxml, /<cloud-companion/, '首页主卡片顶部应挂载云朵小精灵')
   assert.match(dynamicWxml, /<cloud-companion/, '动态页应挂载云朵小精灵')
   assert.match(memoriesWxml, /<cloud-companion/, '记忆页应挂载云朵小精灵')
+  const projectConfig = JSON.parse(read('../project.config.json'))
+  const includePaths = (projectConfig.packOptions?.include || []).map(item => item.value)
+  assert.ok(includePaths.includes('assets/companion'), 'project.config.json 必须白名单 assets/companion 防止体验版打包丢弃小狗 PNG')
+  for (const skin of ['default', 'christmas', 'disney', 'birthday']) {
+    assert.ok(fs.existsSync(require.resolve(`../assets/companion/puppy-${skin}.png`)), `缺少 puppy-${skin}.png`)
+  }
   assert.match(homeWxml, /远方来信/, '送贺卡入口应更名为远方来信')
   assert.match(dynamicWxml, /hydrated && !moments\.length/, '动态页空态需由 hydrated 守卫防首帧闪空')
 })
