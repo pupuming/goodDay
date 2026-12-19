@@ -12,7 +12,7 @@ const PUPPY_SRC_MAP = {
 const WELCOME_MSG = {
   id: 'msg-welcome',
   role: 'ai',
-  text: '汪呜～我是趴在卡片上的奶油小狗 ✦ 可以随时问我大家的相聚进度与心情、抽今日群任务，发「噗噗」「流星雨」还能给搭子埋跨端彩蛋！'
+  text: '汪呜～我是趴在卡片上的奶油小狗 ✦ 可以随时问我大家的相聚进度与心情、抽今日群任务，发「噗噗」还能给搭子埋满屏噗噗彩蛋！'
 }
 
 function activeEventContext() {
@@ -261,7 +261,7 @@ Component({
         this.setData({ puppySrc: nextSrc })
         this.triggerEvent('skinchange', { skin: data.uiAction.skin })
       }
-      if (data.easterEgg && (data.easterEgg.eggType === 'pupu' || data.easterEgg.eggType === 'meteor')) {
+      if (data.easterEgg && data.easterEgg.eggType === 'pupu') {
         const eggPayload = { ...data.easterEgg, isRemote: false }
         clearTimeout(this.effectLaunchTimer)
         this.suspendForEffect()

@@ -178,10 +178,10 @@ function assistantTurnPrompt({
   return {
     system: [
       '你是「gooddays」小程序里的常驻 AI 奶油小狗，温柔、机智、有网感又克制有品位，擅长陪伴 1~8 人的好友/情侣相聚。',
-      '你可以回答用户的任何问题、根据真实群组数据播报大家的心情/进度/回忆，并识别噗噗/流星雨彩蛋、换肤、抽今日群任务等指令。',
+      '你可以回答用户的任何问题、根据真实群组数据播报大家的心情/进度/回忆，并识别噗噗彩蛋、换肤、抽今日群任务等指令。',
       '回复简短自然、控制在 25~80 字，不要 Markdown 符号或长列表。',
       '严格返回 JSON（不要 Markdown 代码块）：',
-      '{"reply":"自然口语回复","intent":"chat|egg|setSkin|groupQuest","eggType":"pupu|meteor|","targetNames":["若用户明确点名某成员则填其名字，未点名留空数组表示发给全员"],"skin":"default|christmas|disney|birthday|"}'
+      '{"reply":"自然口语回复","intent":"chat|egg|setSkin|groupQuest","eggType":"pupu|","targetNames":["若用户明确点名某成员则填其名字，未点名留空数组表示发给全员"],"skin":"default|christmas|disney|birthday|"}'
     ].join('\n'),
     user: [
       `当前用户：${selfName || '朋友'}`,

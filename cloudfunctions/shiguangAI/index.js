@@ -712,7 +712,6 @@ function createHandler(deps = {}) {
 
     let eggType = ''
     if (/噗噗|放屁|放个屁|臭屁|pupu/i.test(t)) eggType = 'pupu'
-    else if (/流星雨|下流星|流星|许愿雨|meteor/i.test(t)) eggType = 'meteor'
 
     let skin = ''
     if (/换|切|用|开|变|皮肤|主题|装扮/.test(t)) {
@@ -1098,9 +1097,7 @@ function createHandler(deps = {}) {
       })
       const targetNames = profiles.filter(p => ids.includes(p.id)).map(p => p.name)
       const targetCopy = targetNames.length ? targetNames.join('、') : '大家'
-      const reply = fallback.eggType === 'pupu'
-        ? `哈哈已悄悄把满屏噗噗埋给${targetCopy}啦，下次打开屏幕就中招！`
-        : `流星雨已经替你寄给${targetCopy}，等大家打开屏幕一起许愿吧 ✦`
+      const reply = `哈哈已悄悄把满屏噗噗埋给${targetCopy}啦，下次打开屏幕就中招！`
       return {
         transcript: userText,
         reply,
@@ -1184,7 +1181,7 @@ function createHandler(deps = {}) {
     const rawReply = res.text
     const parsed = ai.extractJson(res.text)
 
-    const ACTIVE_ASSISTANT_EGGS = new Set(['pupu', 'meteor'])
+    const ACTIVE_ASSISTANT_EGGS = new Set(['pupu'])
     let intent = String(parsed?.intent || 'chat')
     const eggType = ACTIVE_ASSISTANT_EGGS.has(parsed?.eggType) ? parsed.eggType : ''
     const skin = VALID_SKINS.has(parsed?.skin) ? parsed.skin : ''

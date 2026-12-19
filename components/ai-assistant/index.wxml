@@ -11,7 +11,7 @@
             </view>
             <view>
               <text class="ai-drawer-title">gooddays 奶油小狗</text>
-              <text class="ai-drawer-sub">{{eventTitle ? eventTitle + ' · ' + memberCount + '人相聚' : '问相聚进度 · 满屏噗噗 · 流星雨 · 抽群任务'}}</text>
+              <text class="ai-drawer-sub">{{eventTitle ? eventTitle + ' · ' + memberCount + '人相聚' : '问相聚进度 · 满屏噗噗 · 抽群任务'}}</text>
             </view>
           </view>
           <text class="ai-drawer-close" aria-role="button" catchtap="closeDrawer">×</text>
@@ -58,14 +58,13 @@
       <scroll-view class="ai-chips-scroll" scroll-x show-scrollbar="{{false}}">
         <view class="ai-chips-row">
           <text class="ai-quick-chip" data-text="噗噗" bindtap="tapQuickChip">💨 满屏噗噗</text>
-          <text class="ai-quick-chip" data-text="下流星雨" bindtap="tapQuickChip">🌠 流星雨</text>
           <text class="ai-quick-chip" data-text="抽个今日群任务" bindtap="tapQuickChip">🎲 抽群任务</text>
         </view>
       </scroll-view>
 
       <!-- Clean Text Input Bar -->
       <view class="ai-input-bar">
-        <input class="ai-text-input" value="{{textDraft}}" maxlength="200" placeholder="问相聚进度，或发「噗噗 / 流星雨 / 抽群任务」…" placeholder-class="input-placeholder"
+        <input class="ai-text-input" value="{{textDraft}}" maxlength="200" placeholder="问相聚进度，或发「噗噗 / 抽群任务」…" placeholder-class="input-placeholder"
           adjust-position="{{false}}" bindkeyboardheightchange="onKeyboardChange" bindblur="onInputBlur" bindinput="onTextDraft" confirm-type="send" bindconfirm="sendTextMessage" />
         <view class="ai-send-btn {{!textDraft || thinking ? 'is-disabled' : ''}}" aria-role="button" bindtap="sendTextMessage">发送</view>
       </view>
