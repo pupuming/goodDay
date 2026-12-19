@@ -6,7 +6,7 @@
 }
 .memory-eyebrow, .memory-heading, .map-heading { display: block; }
 .memory-eyebrow { color: var(--color-secondary); font-size: 19rpx; font-weight: 500; letter-spacing: 4rpx; }
-.memory-heading { display: block; margin: 12rpx 0 22rpx; font-size: 46rpx; font-weight: 750; line-height: 1.2; letter-spacing: -.5rpx; }
+.memory-heading { display: block; margin: 12rpx 0 0; font-size: 46rpx; font-weight: 750; line-height: 1.2; letter-spacing: -.5rpx; }
 .map-heading { color: var(--color-secondary); font-size: 26rpx; font-weight: 650; }
 .map-legend {
   display: flex;
@@ -34,12 +34,12 @@
 }
 .memory-map-stage {
   position: relative;
-  margin-top: 26rpx;
+  margin-top: 72rpx;
 }
 .memory-cloud-perch {
   position: absolute;
-  top: -74rpx;
-  right: 22rpx;
+  top: -92rpx;
+  right: 26rpx;
   z-index: 6;
 }
 .memory-map-frame {

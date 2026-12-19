@@ -7,88 +7,89 @@
 
 .cc-host {
   position: relative;
-  width: 112rpx;
-  height: 112rpx;
+  width: 136rpx;
+  height: 136rpx;
   pointer-events: auto;
   -webkit-tap-highlight-color: transparent;
 }
 .cc-host.is-compact {
-  width: 90rpx;
-  height: 90rpx;
+  width: 108rpx;
+  height: 108rpx;
 }
 
-/* Soft rose-to-periwinkle aura glow behind the Maltese puppy on tap */
+/* Soft rose-to-periwinkle aura glow behind the perched Maltese puppy on tap */
 .cc-aura {
   position: absolute;
-  top: 6rpx;
+  top: 10rpx;
   left: 50%;
-  width: 124rpx;
-  height: 100rpx;
+  width: 136rpx;
+  height: 102rpx;
   border-radius: 50%;
-  background: radial-gradient(circle at 46% 52%, rgba(216,59,104,.22) 0%, rgba(91,108,255,.15) 56%, rgba(255,255,255,0) 78%);
+  background: radial-gradient(circle at 50% 56%, rgba(216,59,104,.22) 0%, rgba(91,108,255,.14) 56%, rgba(255,255,255,0) 78%);
   transform: translate3d(-50%, 6rpx, 0) scale(.76);
   opacity: 0;
   pointer-events: none;
   transition: transform .42s cubic-bezier(.22,1,.36,1), opacity .36s ease;
 }
 .cc-host.is-happy .cc-aura {
-  transform: translate3d(-50%, -6rpx, 0) scale(1.1);
+  transform: translate3d(-50%, -2rpx, 0) scale(1.08);
   opacity: 1;
 }
 
+/* Anchor pivot strictly at the resting paws (86% down) so the chest edge stays locked flush onto the card rim */
 .cc-puppy-rig {
   position: relative;
   width: 100%;
   height: 100%;
-  transform-origin: center bottom;
+  transform-origin: center 86%;
   transition: transform .44s cubic-bezier(.22,1,.36,1);
   will-change: transform;
 }
 
-/* 01 · Resting: gentle soft breathing on top of the card rim */
+/* 01 · Resting: gentle soft breathing anchored on the card rim (zero vertical gap) */
 .cc-host.is-resting .cc-puppy-rig {
-  animation: cc-puppy-breathe 3.6s ease-in-out infinite;
+  animation: cc-puppy-breathe 3.8s ease-in-out infinite;
 }
-/* 02 · Peeking: playful slight head tilt + gentle pop */
+/* 02 · Peeking: playful curious tilt while paws remain firmly perched on card edge */
 .cc-host.is-peeking .cc-puppy-rig {
-  transform: translate3d(0, -6rpx, 0) rotate(-3.2deg) scale(1.03);
+  transform: rotate(-2.8deg) scale(1.025, 1.04);
 }
-/* 03 · Happy: joyful bouncy hop on tap */
+/* 03 · Happy: joyful bouncy stretch on tap while clinging to card edge */
 .cc-host.is-happy .cc-puppy-rig {
-  transform: translate3d(0, -14rpx, 0) rotate(3.5deg) scale(1.08);
+  transform: rotate(2.6deg) scale(1.06, 1.09);
 }
 
 .cc-puppy-img {
   display: block;
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 8rpx 16rpx rgba(23,23,23,.11));
+  filter: drop-shadow(0 6rpx 10rpx rgba(23,23,23,.13));
 }
 .cc-host.is-dark .cc-puppy-img {
-  filter: drop-shadow(0 8rpx 18rpx rgba(0,0,0,.42));
+  filter: drop-shadow(0 6rpx 14rpx rgba(0,0,0,.46));
 }
 
 /* Tiny rose sparkle resting near ear */
 .cc-spark {
   position: absolute;
-  top: 2rpx;
-  right: -2rpx;
+  top: 8rpx;
+  right: 0;
   color: var(--color-brand, #D83B68);
   font-size: 19rpx;
   line-height: 1;
   animation: cc-spark-twinkle 2.8s ease-in-out infinite;
 }
 .cc-host.is-compact .cc-spark {
-  top: 0;
-  right: -4rpx;
+  top: 4rpx;
+  right: -2rpx;
   font-size: 16rpx;
 }
 
 /* Minimal whisper speech pill with rose sparkle when peeking */
 .cc-whisper-bubble {
   position: absolute;
-  top: -10rpx;
-  right: -30rpx;
+  top: 0;
+  right: -26rpx;
   display: flex;
   width: 44rpx;
   height: 34rpx;
@@ -119,8 +120,8 @@
 }
 
 @keyframes cc-puppy-breathe {
-  0%, 100% { transform: translate3d(0, 0, 0) scaleY(1); }
-  50% { transform: translate3d(0, -4rpx, 0) scaleY(1.018); }
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.028); }
 }
 @keyframes cc-spark-twinkle {
   0%, 100% { opacity: .45; transform: scale(.86) rotate(0deg); }

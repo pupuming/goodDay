@@ -23,9 +23,9 @@
   width: 0;
   white-space: nowrap;
 }
-.dynamic-empty-wrap { position: relative; margin-top: 42rpx; }
-.dynamic-feed { position: relative; margin-top: 32rpx; }
-.dynamic-cloud-perch { position: absolute; top: -74rpx; right: 24rpx; z-index: 6; }
+.dynamic-empty-wrap { position: relative; margin-top: 84rpx; }
+.dynamic-feed { position: relative; }
+.dynamic-cloud-perch { position: absolute; top: -92rpx; right: 28rpx; z-index: 6; }
 .group-chip {
   display: inline-block;
   margin-right: 14rpx;
@@ -41,7 +41,7 @@
 .group-chip:active { transform: scale(.95); }
 .group-chip.selected { border-color: var(--color-text); background: var(--color-text); color: var(--color-card); font-weight: 600; }
 
-.dynamic-feed { display: flex; flex-direction: column; gap: 22rpx; margin-top: 8rpx; }
+.dynamic-feed { display: flex; flex-direction: column; gap: 22rpx; margin-top: 84rpx; }
 .dynamic-post { overflow: hidden; padding-bottom: 24rpx; border: 1rpx solid var(--color-divider); border-radius: 28rpx; background: var(--color-card); box-shadow: 0 6rpx 24rpx rgba(0,0,0,.035); animation: sg-card-in .26s cubic-bezier(.22,1,.36,1); }
 .post-header { display: flex; align-items: center; gap: 18rpx; padding: 24rpx 28rpx 20rpx; }
 .post-avatar {
