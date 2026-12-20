@@ -248,8 +248,8 @@ function warmupAssistant(eventId = '') {
   return callAI('warmup', { eventId }, { force: true }).catch(() => ({ ok: false }))
 }
 
-function sendGreetingCard({ eventId, toUserId, title, text, tag, imageFileID = '', artStyle = 'twilight', artSource = 'curated', day = '' }) {
-  return callAI('sendGreetingCard', { eventId, toUserId, title, text, tag, imageFileID, artStyle, artSource, day }, { force: true })
+function sendGreetingCard({ eventId, toUserId, title, text, tag, artSource = 'text', day = '' }) {
+  return callAI('sendGreetingCard', { eventId, toUserId, title, text, tag, artSource, day }, { force: true })
 }
 
 function getGreetingBox({ eventId = '' } = {}) {
@@ -258,6 +258,22 @@ function getGreetingBox({ eventId = '' } = {}) {
 
 function openGreetingCard(cardId) {
   return callAI('openGreetingCard', { cardId }, { force: true })
+}
+
+function getHeartState({ eventId = '' } = {}) {
+  return callAI('getHeartState', { eventId }, { force: true })
+}
+
+function claimHeartTask({ eventId = '', taskType = '' } = {}) {
+  return callAI('claimHeartTask', { eventId, taskType }, { force: true })
+}
+
+function startSkinTrial({ eventId = '', skin = '' } = {}) {
+  return callAI('startSkinTrial', { eventId, skin }, { force: true })
+}
+
+function claimSkin({ eventId = '', skin = '' } = {}) {
+  return callAI('claimSkin', { eventId, skin }, { force: true })
 }
 
 async function resolvePlayableAudioSrc(voiceData) {
@@ -378,6 +394,10 @@ module.exports = {
   sendGreetingCard,
   getGreetingBox,
   openGreetingCard,
+  getHeartState,
+  claimHeartTask,
+  startSkinTrial,
+  claimSkin,
   resolvePlayableAudioSrc,
   getSavedChallenges,
   saveChallenges,

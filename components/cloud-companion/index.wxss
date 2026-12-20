@@ -17,7 +17,7 @@
   height: 108rpx;
 }
 
-/* Soft rose-to-periwinkle aura glow behind the perched Maltese puppy on tap */
+/* Soft rose-to-periwinkle aura glow behind the perched Maltese puppy */
 .cc-aura {
   position: absolute;
   top: 10rpx;
@@ -31,8 +31,9 @@
   pointer-events: none;
   transition: transform .42s cubic-bezier(.22,1,.36,1), opacity .36s ease;
 }
-.cc-host.is-happy .cc-aura {
-  transform: translate3d(-50%, -2rpx, 0) scale(1.08);
+.cc-host.is-happy .cc-aura,
+.cc-host.is-celebrate .cc-aura {
+  transform: translate3d(-50%, -4rpx, 0) scale(1.16);
   opacity: 1;
 }
 
@@ -42,21 +43,15 @@
   width: 100%;
   height: 100%;
   transform-origin: center 86%;
-  transition: transform .44s cubic-bezier(.22,1,.36,1);
+  transition: transform .36s cubic-bezier(.22,1,.36,1);
   will-change: transform;
 }
 
-/* 01 · Resting: gentle soft breathing anchored on the card rim (zero vertical gap) */
 .cc-host.is-resting .cc-puppy-rig {
   animation: cc-puppy-breathe 3.8s ease-in-out infinite;
 }
-/* 02 · Peeking: playful curious tilt while paws remain firmly perched on card edge */
-.cc-host.is-peeking .cc-puppy-rig {
-  transform: rotate(-2.8deg) scale(1.025, 1.04);
-}
-/* 03 · Happy: joyful bouncy stretch on tap while clinging to card edge */
 .cc-host.is-happy .cc-puppy-rig {
-  transform: rotate(2.6deg) scale(1.06, 1.09);
+  animation: cc-tap-happy 1.2s cubic-bezier(.22,1,.36,1) both;
 }
 
 .cc-puppy-img {
@@ -69,12 +64,183 @@
   filter: drop-shadow(0 6rpx 14rpx rgba(0,0,0,.46));
 }
 
+/* ============================================================================
+ * PIXEL-ALIGNED EYELIDS FOR BLINKING, SLEEPY EYES & HEART-EARNED WINK
+ * Coordinates measured directly from the 240x240 sprites of all 4 skins.
+ * ============================================================================ */
+.cc-eyes-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cc-eye {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  overflow: visible;
+}
+/* Default & Christmas skin eye coordinates */
+.skin-default .cc-eye.left,
+.skin-christmas .cc-eye.left {
+  left: 35.6%;
+  top: 34.6%;
+  width: 11.4%;
+  height: 10.6%;
+}
+.skin-default .cc-eye.right,
+.skin-christmas .cc-eye.right {
+  left: 64.1%;
+  top: 34.7%;
+  width: 11.8%;
+  height: 11.0%;
+}
+/* Birthday skin (shifted down for golden crown) */
+.skin-birthday .cc-eye.left {
+  left: 36.0%;
+  top: 41.9%;
+  width: 11.2%;
+  height: 10.4%;
+}
+.skin-birthday .cc-eye.right {
+  left: 62.9%;
+  top: 41.9%;
+  width: 11.6%;
+  height: 10.8%;
+}
+/* Disney skin (shifted down for starry wizard hat) */
+.skin-disney .cc-eye.left {
+  left: 37.5%;
+  top: 51.9%;
+  width: 10.0%;
+  height: 9.4%;
+}
+.skin-disney .cc-eye.right {
+  left: 62.1%;
+  top: 52.3%;
+  width: 10.6%;
+  height: 9.8%;
+}
+
+/* Soft cream-fur eyelid patch blended seamlessly into surrounding Maltese fur */
+.cc-lid {
+  position: absolute;
+  inset: -10% -14%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 48% 36%, #F6EFE6 0%, #EADFD2 64%, rgba(226,210,194,0) 100%);
+  opacity: 0;
+  transform-origin: center top;
+  transform: scaleY(0);
+  transition: transform .085s cubic-bezier(.4,0,.2,1), opacity .06s ease;
+}
+.cc-eye.right .cc-lid {
+  background: radial-gradient(circle at 52% 36%, #EFE6DC 0%, #DFD0C1 64%, rgba(212,194,178,0) 100%);
+}
+/* Curved lash line (downward gentle curve for blink/sleep, upward smiling arc for wink/happy!) */
+.cc-lash {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 38%;
+  height: 44%;
+  border-bottom: 2.6rpx solid #3D2B24;
+  border-radius: 0 0 50% 50% / 0 0 90% 90%;
+  opacity: 0;
+  transform: scaleY(.35);
+  transition: opacity .08s ease, transform .10s ease;
+}
+.cc-host.is-compact .cc-lash {
+  border-bottom-width: 2rpx;
+}
+
+/* Natural Blink: both lids sweep down swiftly */
+.cc-eyes-layer.eye-blink .cc-lid {
+  opacity: 1;
+  transform: scaleY(1);
+}
+.cc-eyes-layer.eye-blink .cc-lash {
+  opacity: .92;
+  transform: scaleY(.85);
+}
+
+/* Sleepy / Cozy closed eyes: gentle resting lids */
+.cc-eyes-layer.eye-closed .cc-lid {
+  opacity: 1;
+  transform: scaleY(1);
+  transition: transform .22s ease, opacity .18s ease;
+}
+.cc-eyes-layer.eye-closed .cc-lash {
+  opacity: .88;
+  transform: scaleY(.95);
+}
+
+/* Heart-earned WINK (right eye winks into a cute smiling arc ◠, left eye stays wide & glossy!) */
+.cc-eyes-layer.eye-wink-right .cc-eye.right .cc-lid,
+.cc-eyes-layer.eye-wink-left .cc-eye.left .cc-lid {
+  opacity: 1;
+  transform: scaleY(1);
+  transition: transform .14s cubic-bezier(.22,1,.36,1), opacity .10s ease;
+}
+.cc-eyes-layer.eye-wink-right .cc-eye.right .cc-lash,
+.cc-eyes-layer.eye-wink-left .cc-eye.left .cc-lash {
+  top: 26%;
+  height: 52%;
+  border-bottom: 0;
+  border-top: 2.8rpx solid #3D2B24;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  opacity: 1;
+  transform: scaleY(1);
+}
+.cc-host.is-compact .cc-eyes-layer.eye-wink-right .cc-eye.right .cc-lash,
+.cc-host.is-compact .cc-eyes-layer.eye-wink-left .cc-eye.left .cc-lash {
+  border-top-width: 2.2rpx;
+}
+
+/* Happy Squint (both smiling arcs ◠ ◠ during full-screen heart rain!) */
+.cc-eyes-layer.eye-happy-squint .cc-lid {
+  opacity: 1;
+  transform: scaleY(1);
+}
+.cc-eyes-layer.eye-happy-squint .cc-lash {
+  top: 26%;
+  height: 52%;
+  border-bottom: 0;
+  border-top: 2.8rpx solid #3D2B24;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+/* Soft rose cheek blush overlay aligned per skin */
+.cc-blush-pair {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  width: 68rpx;
+  height: 16rpx;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  animation: cc-blush-in .35s ease both;
+}
+.skin-birthday .cc-blush-pair { top: 50%; }
+.skin-disney .cc-blush-pair { top: 59%; }
+.cc-host.is-compact .cc-blush-pair {
+  width: 54rpx;
+  height: 12rpx;
+}
+.cc-blush {
+  width: 18rpx;
+  height: 11rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(216,59,104,.38) 0%, rgba(216,59,104,0) 75%);
+}
+
 /* Tiny rose sparkle resting near ear */
 .cc-spark {
   position: absolute;
   top: 8rpx;
   right: 0;
-  color: var(--color-brand, #D83B68);
+  color: var(--color-brand);
   font-size: 19rpx;
   line-height: 1;
   animation: cc-spark-twinkle 2.8s ease-in-out infinite;
@@ -85,49 +251,381 @@
   font-size: 16rpx;
 }
 
-/* Minimal whisper speech pill with rose sparkle when peeking */
-.cc-whisper-bubble {
+/* Minimal editorial micro-prop bubble shown during random actions */
+.cc-prop-bubble {
   position: absolute;
-  top: 0;
-  right: -26rpx;
+  top: -4rpx;
+  right: -24rpx;
   display: flex;
-  width: 44rpx;
-  height: 34rpx;
+  min-width: 40rpx;
+  height: 32rpx;
+  padding: 0 10rpx;
   align-items: center;
   justify-content: center;
-  border: 1.5rpx solid var(--color-border, #E8E8E8);
+  border: 1.5rpx solid var(--color-border);
   border-radius: 999rpx;
-  background: var(--color-card, #FFFFFF);
+  background: var(--color-card);
   box-shadow: 0 6rpx 16rpx rgba(23,23,23,.08);
-  animation: cc-bubble-pop .38s cubic-bezier(.22,1,.36,1) both;
+  box-sizing: border-box;
+  pointer-events: none;
+  animation: cc-bubble-pop .36s cubic-bezier(.22,1,.36,1) both;
 }
-.cc-whisper-bubble::after {
+.cc-prop-bubble::after {
   content: "";
   position: absolute;
   bottom: -4rpx;
   left: 10rpx;
   width: 8rpx;
   height: 8rpx;
-  border-right: 1.5rpx solid var(--color-border, #E8E8E8);
-  border-bottom: 1.5rpx solid var(--color-border, #E8E8E8);
-  background: var(--color-card, #FFFFFF);
+  border-right: 1.5rpx solid var(--color-border);
+  border-bottom: 1.5rpx solid var(--color-border);
+  background: var(--color-card);
   transform: rotate(52deg);
 }
-.cc-whisper-star {
-  color: var(--color-brand, #D83B68);
+.cc-prop-glyph {
   font-size: 17rpx;
+  font-weight: 700;
   line-height: 1;
+  color: var(--color-brand);
+}
+.cc-prop-bubble.tone-ink .cc-prop-glyph { color: var(--color-text); }
+.cc-prop-bubble.tone-muted .cc-prop-glyph { color: var(--color-secondary); }
+.cc-prop-bubble.tone-accent .cc-prop-glyph { color: var(--color-success); }
+
+/* Heart-earned celebration layer: floating sparkles + "+1 ♡" joyful pill */
+.cc-celebrate-layer {
+  position: absolute;
+  inset: -24rpx -32rpx 0;
+  pointer-events: none;
+}
+.cc-burst {
+  position: absolute;
+  font-size: 22rpx;
+  line-height: 1;
+  color: var(--color-brand);
+  opacity: 0;
+}
+.cc-burst.b1 { left: 20rpx; top: 34rpx; animation: cc-burst-left 1.45s cubic-bezier(.16,1,.3,1) both; }
+.cc-burst.b2 { left: 50%; top: 8rpx; color: var(--color-success); animation: cc-burst-top 1.5s cubic-bezier(.16,1,.3,1) .08s both; }
+.cc-burst.b3 { right: 18rpx; top: 30rpx; animation: cc-burst-right 1.45s cubic-bezier(.16,1,.3,1) .14s both; }
+
+.cc-celebrate-pill {
+  position: absolute;
+  top: -18rpx;
+  right: -34rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6rpx 14rpx;
+  border: 1.5rpx solid var(--color-border);
+  border-radius: 999rpx;
+  background: var(--color-card);
+  box-shadow: 0 8rpx 20rpx rgba(23,23,23,.12);
+  white-space: nowrap;
+  animation: cc-celebrate-pill-pop 1.75s cubic-bezier(.16,1,.3,1) both;
+}
+.cc-celebrate-text {
+  font-size: 19rpx;
+  font-weight: 800;
+  color: var(--color-brand);
+  line-height: 1.1;
 }
 
+/* ============================================================================
+ * 30 DISTINCT RANDOM PUPPY ACTIONS (Paw-Anchored, 60fps GPU Transforms)
+ * ============================================================================ */
+
+/* Group 1: Curious (6) */
+.act-tilt-left { animation: cc-act-tilt-left 2.2s cubic-bezier(.22,1,.36,1) both; }
+.act-tilt-right { animation: cc-act-tilt-right 2.2s cubic-bezier(.22,1,.36,1) both; }
+.act-double-tilt { animation: cc-act-double-tilt 2.6s ease-in-out both; }
+.act-peek-up { animation: cc-act-peek-up 2.4s cubic-bezier(.22,1,.36,1) both; }
+.act-duck-shy { animation: cc-act-duck-shy 2.5s cubic-bezier(.22,1,.36,1) both; }
+.act-scan-around { animation: cc-act-scan-around 2.7s ease-in-out both; }
+
+/* Group 2: Affection (6) */
+.act-wiggle-happy { animation: cc-act-wiggle-happy 2.1s ease-in-out both; }
+.act-snuggle-rub { animation: cc-act-snuggle-rub 2.4s ease-in-out both; }
+.act-nod-yes { animation: cc-act-nod-yes 1.9s ease-in-out both; }
+.act-double-nod { animation: cc-act-double-nod 2.2s ease-in-out both; }
+.act-paw-bounce { animation: cc-act-paw-bounce 2.3s ease-in-out both; }
+.act-blush-shy { animation: cc-act-blush-shy 2.5s ease-in-out both; }
+
+/* Group 3: Playful (6) */
+.act-mini-hop { animation: cc-act-mini-hop 1.7s cubic-bezier(.22,1,.36,1) both; }
+.act-double-hop { animation: cc-act-double-hop 2.1s cubic-bezier(.22,1,.36,1) both; }
+.act-shake-fur { animation: cc-act-shake-fur 1.8s ease-in-out both; }
+.act-sneeze-achoo { animation: cc-act-sneeze-achoo 2.2s cubic-bezier(.22,1,.36,1) both; }
+.act-boing-stretch { animation: cc-act-boing-stretch 2.2s cubic-bezier(.22,1,.36,1) both; }
+.act-pop-surprise { animation: cc-act-pop-surprise 1.9s cubic-bezier(.22,1,.36,1) both; }
+
+/* Group 4: Cozy (6) */
+.act-deep-breath { animation: cc-act-deep-breath 2.8s ease-in-out both; }
+.act-sleepy-sway { animation: cc-act-sleepy-sway 2.9s ease-in-out both; }
+.act-yawn-stretch { animation: cc-act-yawn-stretch 2.6s ease-in-out both; }
+.act-nap-zzz { animation: cc-act-nap-zzz 3.0s ease-in-out both; }
+.act-sunbathe-lean { animation: cc-act-sunbathe-lean 2.7s ease-in-out both; }
+.act-hum-music { animation: cc-act-hum-music 2.6s ease-in-out both; }
+
+/* Group 5: Social (6) */
+.act-heart-wink { animation: cc-act-heart-wink 2.2s cubic-bezier(.22,1,.36,1) both; }
+.act-star-sparkle { animation: cc-act-star-sparkle 2.3s cubic-bezier(.22,1,.36,1) both; }
+.act-sniff-curious { animation: cc-act-sniff-curious 2.1s ease-in-out both; }
+.act-cheer-sway { animation: cc-act-cheer-sway 2.2s ease-in-out both; }
+.act-pout-puff { animation: cc-act-pout-puff 2.2s cubic-bezier(.22,1,.36,1) both; }
+.act-spin-wobble { animation: cc-act-spin-wobble 2.1s ease-in-out both; }
+
+/* Celebrate variants on heart earned (3) */
+.act-celebrate-hop { animation: cc-act-celebrate-hop 1.85s cubic-bezier(.22,1,.36,1) both; }
+.act-celebrate-wiggle { animation: cc-act-celebrate-wiggle 1.85s cubic-bezier(.22,1,.36,1) both; }
+.act-celebrate-spin { animation: cc-act-celebrate-spin 1.85s cubic-bezier(.22,1,.36,1) both; }
+
+/* Base keyframes */
 @keyframes cc-puppy-breathe {
   0%, 100% { transform: scaleY(1); }
   50% { transform: scaleY(1.028); }
+}
+@keyframes cc-tap-happy {
+  0% { transform: scale(1); }
+  25% { transform: translateY(-10rpx) rotate(4deg) scale(1.06, 1.09); }
+  55% { transform: translateY(-2rpx) rotate(-3deg) scale(1.04, .97); }
+  80% { transform: translateY(-5rpx) rotate(2deg) scale(1.03, 1.04); }
+  100% { transform: scale(1); }
 }
 @keyframes cc-spark-twinkle {
   0%, 100% { opacity: .45; transform: scale(.86) rotate(0deg); }
   50% { opacity: 1; transform: scale(1.12) rotate(12deg); }
 }
 @keyframes cc-bubble-pop {
-  0% { opacity: 0; transform: translate3d(-8rpx, 8rpx, 0) scale(.72); }
+  0% { opacity: 0; transform: translate3d(-8rpx, 8rpx, 0) scale(.68); }
   100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes cc-blush-in {
+  from { opacity: 0; transform: translateX(-50%) scale(.75); }
+  to { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+@keyframes cc-burst-left {
+  0% { opacity: 0; transform: translate3d(18rpx, 16rpx, 0) scale(.4); }
+  25% { opacity: 1; transform: translate3d(-6rpx, -12rpx, 0) scale(1.1); }
+  100% { opacity: 0; transform: translate3d(-24rpx, -34rpx, 0) scale(.75); }
+}
+@keyframes cc-burst-top {
+  0% { opacity: 0; transform: translate3d(-50%, 18rpx, 0) scale(.4); }
+  28% { opacity: 1; transform: translate3d(-50%, -14rpx, 0) scale(1.18); }
+  100% { opacity: 0; transform: translate3d(-50%, -40rpx, 0) scale(.72); }
+}
+@keyframes cc-burst-right {
+  0% { opacity: 0; transform: translate3d(-16rpx, 16rpx, 0) scale(.4); }
+  25% { opacity: 1; transform: translate3d(8rpx, -14rpx, 0) scale(1.1); }
+  100% { opacity: 0; transform: translate3d(24rpx, -34rpx, 0) scale(.75); }
+}
+@keyframes cc-celebrate-pill-pop {
+  0% { opacity: 0; transform: translate3d(-8rpx, 14rpx, 0) scale(.65); }
+  18% { opacity: 1; transform: translate3d(0, -4rpx, 0) scale(1.06); }
+  78% { opacity: 1; transform: translate3d(0, -10rpx, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(0, -20rpx, 0) scale(.92); }
+}
+
+/* 01-06 Curious keyframes */
+@keyframes cc-act-tilt-left {
+  0%, 100% { transform: rotate(0deg); }
+  25%, 70% { transform: rotate(-9deg) scale(1.02, 1.03); }
+}
+@keyframes cc-act-tilt-right {
+  0%, 100% { transform: rotate(0deg); }
+  25%, 70% { transform: rotate(9deg) scale(1.02, 1.03); }
+}
+@keyframes cc-act-double-tilt {
+  0%, 100% { transform: rotate(0deg); }
+  22% { transform: rotate(-8.5deg) scaleY(1.03); }
+  54% { transform: rotate(8.5deg) scaleY(1.03); }
+  78% { transform: rotate(-4deg); }
+}
+@keyframes cc-act-peek-up {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  30%, 68% { transform: translateY(-10rpx) scale(.98, 1.09); }
+}
+@keyframes cc-act-duck-shy {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  30%, 70% { transform: translateY(10rpx) scale(1.05, .90) rotate(-3deg); }
+}
+@keyframes cc-act-scan-around {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  25% { transform: translateX(-8rpx) rotate(-6deg); }
+  62% { transform: translateX(8rpx) rotate(6deg); }
+}
+
+/* 07-12 Affection keyframes */
+@keyframes cc-act-wiggle-happy {
+  0%, 100% { transform: rotate(0deg); }
+  16% { transform: rotate(-7deg) scaleY(1.04); }
+  34% { transform: rotate(7deg) scaleY(1.04); }
+  52% { transform: rotate(-6deg) scaleY(1.03); }
+  70% { transform: rotate(6deg) scaleY(1.03); }
+  86% { transform: rotate(-2deg); }
+}
+@keyframes cc-act-snuggle-rub {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  28% { transform: translate(-6rpx, 5rpx) rotate(-7deg) scale(1.04, .95); }
+  62% { transform: translate(6rpx, 5rpx) rotate(7deg) scale(1.04, .95); }
+}
+@keyframes cc-act-nod-yes {
+  0%, 100% { transform: scaleY(1); }
+  32% { transform: translateY(6rpx) scale(1.04, .92); }
+  62% { transform: translateY(-4rpx) scale(.99, 1.05); }
+}
+@keyframes cc-act-double-nod {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  20% { transform: translateY(6rpx) scale(1.04, .92); }
+  38% { transform: translateY(-2rpx) scaleY(1.03); }
+  56% { transform: translateY(6rpx) scale(1.04, .92); }
+  76% { transform: translateY(-3rpx) scaleY(1.04); }
+}
+@keyframes cc-act-paw-bounce {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  18% { transform: translateY(4rpx) rotate(-4deg) scale(1.03, .95); }
+  36% { transform: translateY(-5rpx) rotate(4deg) scale(.99, 1.05); }
+  54% { transform: translateY(4rpx) rotate(-4deg) scale(1.03, .95); }
+  72% { transform: translateY(-5rpx) rotate(4deg) scale(.99, 1.05); }
+}
+@keyframes cc-act-blush-shy {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  35%, 68% { transform: translateY(4rpx) rotate(-5deg) scale(1.04, .95); }
+}
+
+/* 13-18 Playful keyframes */
+@keyframes cc-act-mini-hop {
+  0%, 100% { transform: translateY(0) scale(1); }
+  20% { transform: translateY(5rpx) scale(1.08, .90); }
+  48% { transform: translateY(-18rpx) scale(.94, 1.09); }
+  74% { transform: translateY(3rpx) scale(1.05, .95); }
+}
+@keyframes cc-act-double-hop {
+  0%, 100% { transform: translateY(0) scale(1); }
+  14% { transform: translateY(5rpx) scale(1.07, .91); }
+  32% { transform: translateY(-15rpx) rotate(-4deg) scale(.95, 1.08); }
+  48% { transform: translateY(4rpx) scale(1.06, .93); }
+  66% { transform: translateY(-16rpx) rotate(4deg) scale(.95, 1.08); }
+  84% { transform: translateY(2rpx) scale(1.04, .96); }
+}
+@keyframes cc-act-shake-fur {
+  0%, 100% { transform: rotate(0deg) translateX(0); }
+  14% { transform: rotate(-6deg) translateX(-4rpx); }
+  26% { transform: rotate(6deg) translateX(4rpx); }
+  38% { transform: rotate(-7deg) translateX(-4rpx); }
+  50% { transform: rotate(7deg) translateX(4rpx); }
+  62% { transform: rotate(-5deg) translateX(-3rpx); }
+  74% { transform: rotate(5deg) translateX(3rpx); }
+  86% { transform: rotate(-2deg); }
+}
+@keyframes cc-act-sneeze-achoo {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+  32% { transform: translateY(-6rpx) rotate(-7deg) scale(.96, 1.07); }
+  48% { transform: translateY(-8rpx) rotate(-9deg) scale(.95, 1.09); }
+  60% { transform: translateY(8rpx) rotate(8deg) scale(1.09, .88); }
+  78% { transform: translateY(-2rpx) rotate(-2deg) scale(1.01, 1.02); }
+}
+@keyframes cc-act-boing-stretch {
+  0%, 100% { transform: scale(1); }
+  25% { transform: translateY(6rpx) scale(1.10, .86); }
+  54% { transform: translateY(-10rpx) scale(.92, 1.14); }
+  76% { transform: translateY(2rpx) scale(1.04, .96); }
+}
+@keyframes cc-act-pop-surprise {
+  0%, 100% { transform: translateY(0) scale(1); }
+  24% { transform: translateY(14rpx) scale(.96, .84); }
+  50% { transform: translateY(-14rpx) scale(1.07, 1.10); }
+  74% { transform: translateY(2rpx) scale(1.02, .98); }
+}
+
+/* 19-24 Cozy keyframes */
+@keyframes cc-act-deep-breath {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.05, 1.07); }
+  75% { transform: scale(1.02, .96); }
+}
+@keyframes cc-act-sleepy-sway {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: translateY(3rpx) rotate(-5deg) scaleY(.97); }
+  70% { transform: translateY(4rpx) rotate(5deg) scaleY(.96); }
+}
+@keyframes cc-act-yawn-stretch {
+  0%, 100% { transform: scale(1); }
+  35%, 58% { transform: translateY(-8rpx) scale(.95, 1.11) rotate(-3deg); }
+  80% { transform: translateY(3rpx) scale(1.04, .96); }
+}
+@keyframes cc-act-nap-zzz {
+  0%, 100% { transform: translateY(0) scale(1); }
+  30%, 72% { transform: translateY(7rpx) rotate(4deg) scale(1.04, .93); }
+}
+@keyframes cc-act-sunbathe-lean {
+  0%, 100% { transform: rotate(0deg); }
+  30%, 70% { transform: translateX(4rpx) rotate(10deg) scale(1.03, .98); }
+}
+@keyframes cc-act-hum-music {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  20% { transform: rotate(-6deg) translateY(-4rpx); }
+  45% { transform: rotate(6deg) translateY(-5rpx); }
+  70% { transform: rotate(-5deg) translateY(-3rpx); }
+  88% { transform: rotate(3deg); }
+}
+
+/* 25-30 Social keyframes */
+@keyframes cc-act-heart-wink {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  30% { transform: translateY(-6rpx) rotate(-5deg) scale(1.06, 1.07); }
+  62% { transform: translateY(-4rpx) rotate(4deg) scale(1.05, 1.05); }
+}
+@keyframes cc-act-star-sparkle {
+  0%, 100% { transform: scale(1); }
+  28% { transform: translateY(-8rpx) scale(1.06, 1.08); }
+  54% { transform: translateY(-4rpx) scale(1.03, 1.04); }
+  76% { transform: translateY(-9rpx) scale(1.07, 1.09); }
+}
+@keyframes cc-act-sniff-curious {
+  0%, 100% { transform: scale(1) translateY(0); }
+  25% { transform: translateY(2rpx) scale(1.07, 1.04); }
+  45% { transform: translateY(0) scale(1.02, 1.01); }
+  65% { transform: translateY(3rpx) scale(1.09, 1.05); }
+}
+@keyframes cc-act-cheer-sway {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  22% { transform: translateY(-9rpx) rotate(-8deg) scale(1.04, 1.06); }
+  50% { transform: translateY(-10rpx) rotate(8deg) scale(1.04, 1.06); }
+  76% { transform: translateY(-7rpx) rotate(-5deg) scale(1.02, 1.04); }
+}
+@keyframes cc-act-pout-puff {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  32%, 66% { transform: scale(1.10, .95) rotate(-4deg); }
+}
+@keyframes cc-act-spin-wobble {
+  0%, 100% { transform: rotate(0deg) scaleX(1); }
+  25% { transform: translateY(-6rpx) rotate(-7deg) scaleX(.92); }
+  50% { transform: translateY(-8rpx) rotate(7deg) scaleX(1.04); }
+  75% { transform: translateY(-4rpx) rotate(-4deg) scaleX(.96); }
+}
+
+/* Celebrate keyframes on heart earned */
+@keyframes cc-act-celebrate-hop {
+  0%, 100% { transform: translateY(0) scale(1) rotate(0deg); }
+  12% { transform: translateY(6rpx) scale(1.09, .89); }
+  30% { transform: translateY(-22rpx) rotate(-6deg) scale(.96, 1.11); }
+  46% { transform: translateY(4rpx) scale(1.07, .93); }
+  64% { transform: translateY(-20rpx) rotate(6deg) scale(.97, 1.10); }
+  82% { transform: translateY(3rpx) scale(1.04, .96); }
+}
+@keyframes cc-act-celebrate-wiggle {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+  16% { transform: translateY(-12rpx) rotate(-10deg) scale(1.06, 1.08); }
+  34% { transform: translateY(-14rpx) rotate(10deg) scale(1.07, 1.09); }
+  52% { transform: translateY(-12rpx) rotate(-9deg) scale(1.06, 1.08); }
+  70% { transform: translateY(-10rpx) rotate(8deg) scale(1.05, 1.06); }
+  86% { transform: translateY(2rpx) rotate(-2deg) scale(1.02, .98); }
+}
+@keyframes cc-act-celebrate-spin {
+  0%, 100% { transform: translateY(0) scale(1) rotate(0deg); }
+  15% { transform: translateY(5rpx) scale(1.08, .90); }
+  38% { transform: translateY(-18rpx) rotate(-8deg) scale(-1.02, 1.09); }
+  64% { transform: translateY(-14rpx) rotate(7deg) scale(1.05, 1.07); }
+  84% { transform: translateY(2rpx) scale(1.03, .97); }
 }

@@ -72,7 +72,7 @@ function bottleCardPrompt({ eventTitle, placeName, bottleNo, memberNames, moodsS
   return {
     system: BASE_STYLE_SYSTEM,
     user: [
-      `琉璃心愿瓶刚刚攒满 100% 触发了心心雨！这是第 ${bottleNo} 瓶限定纪念签。`,
+      `漂流瓶刚刚装满 100% 触发了心心雨！这是第 ${bottleNo} 瓶限定纪念签。`,
       `相聚主题：「${eventTitle || '这次相聚'}」${placeName ? `，地点：${placeName}` : ''}`,
       `同行成员：${(memberNames || []).join('、') || '我们'}`,
       moodsSummary ? `近期心情：${moodsSummary}` : '',
@@ -228,10 +228,10 @@ function greetingCardPrompt({ selfName, eventTitle, placeName, skin = 'default',
   return {
     system: BASE_STYLE_SYSTEM,
     user: [
-      `日期：${day || '今天'}；写卡人：${selfName || '朋友'}；相聚：「${eventTitle || '美好日常'}」${placeName ? `（${placeName}）` : ''}；氛围：${skinHint}`,
+      `日期：${day || '今天'}；寄卡人：${selfName || '朋友'}；相聚：「${eventTitle || '美好日常'}」${placeName ? `（${placeName}）` : ''}；氛围：${skinHint}`,
       memberNames.length ? `同行搭子：${memberNames.slice(0, 5).join('、')}` : '',
-      '请创作一张今天可以送给搭子的「gooddays 每日温暖贺卡」，严格返回 JSON（不要 Markdown 代码块）：',
-      '{"title":"3-6字极简卡名，如：冬夜来信","text":"一句 16-32 字温柔有画面感的贺卡寄语，不要外层引号","tag":"2-4字印章词，如：今日份温柔","artStyle":"从 twilight|sakura|castle|christmas|birthday|seaside 中选一个最契合的画面风格","artScene":"1句简洁英文水彩画面描述，用于生图，无绿色霓虹、无文字"}'
+      '请创作一张今天可以寄给搭子的「gooddays 纯文字明信片」，无需配图，全凭文字传达画面感，严格返回 JSON（不要 Markdown 代码块）：',
+      '{"title":"3-6字极简明信片标题，如：冬夜明信片","text":"一句 16-36 字温柔有画面感的明信片正文，不要外层引号","tag":"2-4字邮戳词，如：今日份温柔"}'
     ].filter(Boolean).join('\n')
   }
 }

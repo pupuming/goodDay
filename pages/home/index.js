@@ -28,6 +28,57 @@ function buildHeartShower(members, count = 24) {
 }
 
 const PENDING_INVITE_KEY = 'shiguang-pending-invite-event'
+const SEEN_POSTCARDS_PREFIX = 'gooddays-seen-postcards:'
+function readSeenPostcardIds(userId) {
+  if (!userId || typeof wx === 'undefined' || typeof wx.getStorageSync !== 'function') return new Set()
+  try {
+    const raw = wx.getStorageSync(`${SEEN_POSTCARDS_PREFIX}${userId}`)
+    return new Set(Array.isArray(raw) ? raw : [])
+  } catch (_) {
+    return new Set()
+  }
+}
+function persistSeenPostcardId(userId, cardId) {
+  if (!userId || !cardId || typeof wx === 'undefined' || typeof wx.setStorageSync !== 'function') return
+  try {
+    const key = `${SEEN_POSTCARDS_PREFIX}${userId}`
+    const existing = typeof wx.getStorageSync === 'function' ? wx.getStorageSync(key) : []
+    const list = Array.isArray(existing) ? existing.filter(id => id !== cardId) : []
+    list.unshift(cardId)
+    wx.setStorageSync(key, list.slice(0, 120))
+  } catch (_) {}
+}
+const JAR_GUIDE_SEEN_PREFIX = 'gooddays-jar-guide-seen:'
+const JAR_RULES_VIEWED_PREFIX = 'gooddays-jar-rules-viewed:'
+function readUserFlag(prefix, userId) {
+  if (!userId || typeof wx === 'undefined' || typeof wx.getStorageSync !== 'function') return false
+  try {
+    return Boolean(wx.getStorageSync(`${prefix}${userId}`))
+  } catch (_) {
+    return false
+  }
+}
+function persistUserFlag(prefix, userId) {
+  if (!userId || typeof wx === 'undefined' || typeof wx.setStorageSync !== 'function') return
+  try {
+    wx.setStorageSync(`${prefix}${userId}`, 1)
+  } catch (_) {}
+}
+const DEFAULT_HEART_TASKS = [
+  { id: 'mood', title: '记录今日心情', desc: '点顶部「今日心情」选此刻状态', reward: 1, actionLabel: '去记录', done: false },
+  { id: 'pat', title: '拍一拍搭子', desc: '轻点搭子头像或拨动弹性连线', reward: 1, actionLabel: '去拍一拍', done: false },
+  { id: 'postcard', title: '寄出一张明信片', desc: '写一张纯文字明信片寄给搭子', reward: 1, actionLabel: '去寄出', done: false },
+  { id: 'status', title: '更新此刻状态', desc: '点击自己头像上方状态胶囊', reward: 1, actionLabel: '去更新', done: false },
+  { id: 'social', title: '留下互动足迹', desc: '发动态、点赞评论或完成盲盒打卡', reward: 1, actionLabel: '去互动', done: false }
+]
+function buildStreakSlots(cycleDay = 0) {
+  return [1, 2, 3, 4, 5, 6, 7].map(day => ({
+    day,
+    lit: day <= cycleDay,
+    bonus: day === 3 ? 2 : day === 7 ? 5 : 0
+  }))
+}
+
 const ENTRY_MOODS = [
   { label: '开心', emoji: '😊', whisper: '心里亮着小灯' },
   { label: '期待', emoji: '🤩', whisper: '好事正在路上' },
@@ -103,7 +154,23 @@ Page({
     greetingBoxOpen: false, greetingBoxTab: 'today',
     receivedCards: [], receivedIndex: 0, unopenedCards: [],
     cardTargetId: '', selectedCardTargetName: '搭子', cardSending: false,
-    envelopeOpen: false
+    envelopeOpen: false,
+    jarModalOpen: false, jarModalTab: 'tasks',
+    jarTotalHearts: 0, jarEntries: [], jarMembers: [], jarColorSegments: [], jarNextSkinGoal: null,
+    cardJarCaption: '0 颗心 · 玩法 ›',
+    jarResonance: { activeCount: 0, targetCount: 2, memberTotal: 2, done: false, mineContributed: false },
+    heartStreak: { days: 0, cycleDay: 0, nextMilestone: 3, daysToNext: 3, nextReward: 2, doneToday: false },
+    streakSlots: buildStreakSlots(0),
+    heartTasks: DEFAULT_HEART_TASKS,
+    skinCatalog: themeManager.buildSkinCatalog({}),
+    pendingTaskCount: DEFAULT_HEART_TASKS.length,
+    claimableSkinCount: 0,
+    ownMemberColor: '#D83B68',
+    miniJarFillPercent: 12,
+    jarPillBounce: false,
+    jarFloatGain: 0,
+    jarGuideVisible: false,
+    jarRulesViewed: false
   },
   onLoad() { this.updateHeaderMetrics() },
   onResize() { this.updateHeaderMetrics() },
@@ -155,6 +222,7 @@ Page({
     const sameAccount = this.data.currentUserId === store.getState()?.user?.id
     const externalSelection = sameAccount && active !== this.lastHomeActiveId ? active : ''
     this.load(externalSelection)
+    if (this.data.event?.id) this.loadHeartState(this.data.event.id)
     if (this.data.inviteModalOpen) {
       if (this.data.inviteEvent.id !== this.data.event.id) this.hideInviteOverlay()
       else this.refreshInviteOverlay()
@@ -208,7 +276,7 @@ Page({
   syncTabBarCover() {
     this.getTabBar()?.setCovered(this.data.coverEditorOpen || this.data.createModalOpen ||
       this.data.inviteModalOpen || this.data.entryVisible || this.data.statusEditorOpen ||
-      this.data.skinSheetOpen || this.data.greetingBoxOpen || this.data.envelopeOpen)
+      this.data.skinSheetOpen || this.data.greetingBoxOpen || this.data.envelopeOpen || this.data.jarModalOpen)
   },
   onHide() { this.coverHidden = true;
     this.homeRefresh = null
@@ -218,6 +286,12 @@ Page({
     this.stopAnticipationMotion()
     this.stopAvatarRituals()
     clearTimeout(this.bottleRevealTimer)
+    clearTimeout(this.jarBounceTimer)
+    clearTimeout(this.aiWarmupTimer)
+    clearTimeout(this.moodEnvelopeTimer)
+    clearTimeout(this.envelopeDelayTimer)
+    clearTimeout(this.jarGuideTimer)
+    clearTimeout(this.easterEggTimer)
     this.rainPlaying = false
   },
   onUnload() { this.onHide() },
@@ -229,6 +303,10 @@ Page({
       skinMeta: applied.meta,
       isDark: applied.dark
     })
+    if (applied.expiredTrialSkin && !this.expiredTrialNotified) {
+      this.expiredTrialNotified = true
+      wx.showToast({ title: `「${applied.expiredTrialSkin.name}」24h 试穿已结束，漂流瓶满对应心数可永久解锁`, icon: 'none', duration: 2800 })
+    }
   },
   openSkinSheet() {
     this.setData({ skinSheetOpen: true })
@@ -271,6 +349,7 @@ Page({
         todayMood: ownMoodToday, todayMoodDisplay: ownMoodToday || '未记录', hasOwnDailyMood: Boolean(ownMoodToday),
         hasPreviousGroup: false, hasNextGroup: false, canInvite: false, shareCode: '',
         statusEditorOpen: false, statusKeyboardHeight: 0, coverEditorOpen: false, coverSaving: false,
+        jarModalOpen: false, greetingBoxOpen: false, jarGuideVisible: false,
         monthLabel: date.businessDateLabel().split('月')[0] + '月'
       })
       store.showAvatars?.(this, [])
@@ -316,11 +395,11 @@ Page({
     const companionLayout = memberAvatars.length <= 1 ? 'one' : memberAvatars.length === 2 ? 'two' : memberAvatars.length === 3 ? 'three' : memberAvatars.length === 4 ? 'four' : 'many'
     const displayAnticipation = Math.max(0, Math.min(100, Number(current.anticipationCount) || 0))
     const jarColors = memberAvatars.map(m => m.memberColor).filter(Boolean).concat(SHOWER_COLORS)
-    const defaultPatNotice = displayAnticipation >= 100
-      ? '心愿瓶满啦 · 轻点瓶身降下心心雨'
+    const defaultPatNotice = (Number(this.data.jarTotalHearts) || 0) >= 20
+      ? '漂流瓶装满心意啦 · 晃一晃降下心心雨'
       : memberAvatars.length > 1
-        ? '轻点头像拍一拍 · 为心愿瓶攒满心意'
-        : '邀请搭子一起拍一拍 · 攒满心愿瓶'
+        ? '轻点头像拍一拍 · 往漂流瓶落一颗心意'
+        : '邀请搭子一起拍一拍 · 装满漂流瓶'
     const memberNames = memberAvatars.map(item => item.name).join('、')
     const memberPeers = memberAvatars.filter(item => !item.isSelf)
     const activeTargetId = memberPeers.some(item => item.id === this.data.cardTargetId)
@@ -338,9 +417,12 @@ Page({
     const inviteChanged = this.homeInviteKey !== inviteKey
     if (inviteChanged) this.invitationRequest = null
     const renderedRoute = (current.stops || []).map(stop => renderEmoji(stop.name)).join(' · ')
+    const ownMemberColor = memberAvatars.find(m => m.isSelf)?.memberColor || '#D83B68'
+    const cachedHeart = this.heartStateByEvent?.[current.id] || null
+    const jarMembersFallback = memberAvatars.map(m => ({ id: m.id, name: m.name, color: m.memberColor || '#D83B68', count: 0, isSelf: m.isSelf }))
     this.setData({
       ...(inviteChanged ? { canInvite: false, shareCode: '', shareFailed: false } : {}),
-      ...(!sameEvent ? { coverEditorOpen: false, coverSaving: false, statusEditorOpen: false, statusKeyboardHeight: 0 } : {}),
+      ...(!sameEvent ? { coverEditorOpen: false, coverSaving: false, statusEditorOpen: false, statusKeyboardHeight: 0, jarModalOpen: false } : {}),
       groupMotion: motion, hasPreviousGroup: groupIndex > 0, hasNextGroup: groupIndex < groups.length - 1,
       deckTotal: events.length, deckIndex: groupIndex, deckDots: events.map((_, idx) => idx === groupIndex),
       cardDragging: false, cardDragStyle: '', backCard1Style: '', backCard2Style: '',
@@ -353,13 +435,16 @@ Page({
       prepCompleted, prepTotal: prepItems.length, countdownProgress, dateStamp: date.businessTime(Date.now()),
       todayMood: ownMood, todayMoodDisplay: ownMood || '未记录',
       hasOwnDailyMood: Boolean(ownMood), ownStatus, buddyStatus, currentUserId: state.user.id,
-      companionLayout, displayAnticipation, jarColors,
+      companionLayout, displayAnticipation, jarColors, ownMemberColor,
+      ...(!sameEvent && !cachedHeart ? { jarTotalHearts: 0, jarEntries: [], jarMembers: jarMembersFallback, jarColorSegments: [], cardJarCaption: '0 颗心 · 玩法 ›', miniJarFillPercent: 12 } : {}),
       ...(!sameEvent || !this.data.patActive ? { patNotice: defaultPatNotice } : {}),
       anticipationHearts: anticipationHearts(current.anticipationCount, memberAvatars), heartOffset: this.data.heartOffset || 0,
       entryTimeKicker: poeticTimeKicker(now),
       canEditCover: current.memberIds.includes(state.user.id),
-      customCoverVersion: current.customCoverVersion || ''
+      customCoverVersion: current.customCoverVersion || '',
+      jarRulesViewed: readUserFlag(JAR_RULES_VIEWED_PREFIX, state.user.id)
     })
+    if (cachedHeart) this.applyHeartStateData(current.id, cachedHeart)
     loadGallery(this, current)
     this.showMemberAvatars()
     if (inviteChanged) {
@@ -368,6 +453,7 @@ Page({
     }
     this.syncHomeAI(current.id, today)
     this.syncTabBarCover()
+    this.maybeShowJarGuide()
     const nextBoundary = events.reduce((next, event) => {
       const boundary = event.startAt > now ? event.startAt : event.endAt
       return boundary > now ? Math.min(next, boundary) : next
@@ -402,7 +488,13 @@ Page({
     this.moodEntry = null
     this.setData({ entryVisible: false, entrySaving: false, entryError: '', selectedEntryMood: '', entryMoodShared: true })
     this.syncTabBarCover()
-    setTimeout(() => this.maybeShowPendingEnvelope(), 260)
+    clearTimeout(this.moodEnvelopeTimer)
+    this.moodEnvelopeTimer = setTimeout(() => {
+      if (!this.coverHidden) {
+        this.maybeShowPendingEnvelope()
+        this.maybeShowJarGuide()
+      }
+    }, 260)
   },
   removeEntryMood() { return this.submitEntryMood('remove') },
   selectEntryMood(event) { return this.submitEntryMood('save', event.currentTarget.dataset.mood) },
@@ -445,6 +537,8 @@ Page({
       this.setData({ todayMood: mood, todayMoodDisplay: mood, hasOwnDailyMood: true })
       if (getCurrentPages().slice(-1)[0] === this) {
         this.load()
+        this.reactPuppy('mood')
+        this.triggerHeartTask('mood', true)
       }
     } else if (action === 'remove' && getCurrentPages().slice(-1)[0] === this) this.load()
   },
@@ -462,11 +556,12 @@ Page({
     if (this.homeAISyncedKey === token) return
     this.homeAISyncedKey = token
     ai.preloadPatEchoes(eventId)
+    this.loadHeartState(eventId)
     this.loadDailyGreetingCard(eventId, day, false)
     this.refreshGreetingBox(eventId, true)
     clearTimeout(this.aiWarmupTimer)
     this.aiWarmupTimer = setTimeout(() => {
-      if (getCurrentPages().slice(-1)[0] === this && this.data.event?.id === eventId) {
+      if (typeof getCurrentPages === 'function' && getCurrentPages().slice(-1)[0] === this && this.data.event?.id === eventId) {
         ai.warmupAssistant(eventId)
       }
     }, 900)
@@ -478,8 +573,9 @@ Page({
       if (!res.ok || !res.data?.egg || this.data.event?.id !== eventId) return
       const egg = res.data.egg
       const fromName = this.resolveMemberDisplayName(egg.fromUserId, egg.fromName)
-      setTimeout(() => {
-        if (getCurrentPages().slice(-1)[0] !== this || this.data.entryVisible || this.data.envelopeOpen) return
+      clearTimeout(this.easterEggTimer)
+      this.easterEggTimer = setTimeout(() => {
+        if (this.coverHidden || typeof getCurrentPages !== 'function' || getCurrentPages().slice(-1)[0] !== this || this.data.entryVisible || this.data.envelopeOpen) return
         this.playHomeEasterEgg({ ...egg, fromName, isRemote: true })
       }, 420)
     })
@@ -500,11 +596,10 @@ Page({
   },
   onGroupQuestUpdated(detail = {}) {
     if (detail.quest) this.setData({ groupQuest: detail.quest })
-    if (detail.rewardUnlocked && this.data.event?.id) {
-      const nextPercent = Math.min(100, (Number(this.data.displayAnticipation) || 0) + 15)
-      this.getJarComponent()?.dropHeart('#D83B68')
-      this.setData({ displayAnticipation: nextPercent })
-      store.increaseAnticipation(this.data.event.id, 10).catch(() => {})
+    if (detail.heartAward) {
+      this.applyHeartAward(detail.heartAward)
+    } else if (this.data.event?.id) {
+      this.loadHeartState(this.data.event.id)
     }
   },
   async completeHomeGroupQuest() {
@@ -523,6 +618,7 @@ Page({
         return
       }
       this.onGroupQuestUpdated({ quest: res.data.quest, rewardUnlocked: res.data.rewardUnlocked })
+      if (res.data.heartAward) this.applyHeartAward(res.data.heartAward)
       wx.showToast({ title: res.data.rewardUnlocked ? res.data.quest.rewardText : '打卡成功，快叫其他搭子一起接力！', icon: 'none' })
     } finally {
       this.setData({ groupQuestBusy: false })
@@ -541,17 +637,10 @@ Page({
   openAICompanion() {
     this.getTabBar()?.openAssistant?.()
   },
-  ghibliAssetFor(style = '') {
-    if (style === 'sakura') return '/assets/greeting-cards/ghibli-town.jpg'
-    if (style === 'castle' || style === 'christmas' || style === 'birthday') return '/assets/greeting-cards/ghibli-starlight.jpg'
-    return '/assets/greeting-cards/ghibli-twilight.jpg'
-  },
   decorateSingleCard(card) {
     if (!card) return null
-    const displayImage = card.imageUrl || card.imageFileID || this.ghibliAssetFor(card.artStyle)
     return {
       ...card,
-      displayImage,
       fromName: card.fromUserId ? this.resolveMemberDisplayName(card.fromUserId, card.fromName || '搭子') : (card.fromName || ''),
       toName: card.toUserId ? (card.toUserId === this.data.currentUserId ? '我' : this.resolveMemberDisplayName(card.toUserId, card.toName || '我')) : (card.toName || '')
     }
@@ -574,44 +663,52 @@ Page({
       if (res.ok && res.data?.card) {
         const card = this.decorateSingleCard(res.data.card)
         this.setData({ dailyCard: card, dailyCardLoading: false })
-        if (!card.imageFileID && !card.imageUrl) {
-          this.asyncPaintDailyGreetingCard(eventId, card.id)
-        }
       } else {
         this.setData({ dailyCardLoading: false })
-        if (forceNew) wx.showToast({ title: res.error || '远方来信生成失败，请稍后重试', icon: 'none' })
+        if (forceNew) wx.showToast({ title: res.error || '明信片生成失败，请稍后重试', icon: 'none' })
       }
     } finally {
       if (this.dailyCardReqId === reqId) this.dailyCardReqBusy = false
     }
   },
-  async asyncPaintDailyGreetingCard(eventId, cardId) {
-    if (!eventId || !cardId || this.dailyCardArtBusy) return
-    this.dailyCardArtAttempted = this.dailyCardArtAttempted || new Set()
-    const key = `${eventId}:${cardId}`
-    if (this.dailyCardArtAttempted.has(key)) return
-    this.dailyCardArtAttempted.add(key)
-    this.dailyCardArtBusy = true
-    this.setData({ dailyCardArtPainting: true })
-    try {
-      const res = await ai.generateGreetingCardArt({ eventId, cardId, skin: this.data.skin || 'default' })
-      if (res.ok && res.data?.card && this.data.dailyCard?.id === cardId) {
-        this.setData({ dailyCard: this.decorateSingleCard(res.data.card) })
-      }
-    } finally {
-      this.dailyCardArtBusy = false
-      this.setData({ dailyCardArtPainting: false })
-    }
-  },
   decorateGreetingCards(cards = []) {
     return (Array.isArray(cards) ? cards : []).map(item => this.decorateSingleCard(item))
+  },
+  currentPostcardUserId() {
+    return store.getState()?.user?.id || this.data.currentUserId || ''
+  },
+  markPostcardReceived(card) {
+    if (!card?.id) return
+    const userId = this.currentPostcardUserId()
+    this.shownEnvelopeIds = this.shownEnvelopeIds || new Set()
+    this.shownEnvelopeIds.add(card.id)
+    persistSeenPostcardId(userId, card.id)
+    if (!card.openedAt) {
+      ai.openGreetingCard(card.id).catch(() => {})
+    }
+    const now = Date.now()
+    const receivedCards = (this.data.receivedCards || []).map(item =>
+      item.id === card.id ? { ...item, openedAt: item.openedAt || now } : item
+    )
+    const unopenedCards = (this.data.unopenedCards || []).filter(item => item.id !== card.id)
+    this.setData({ receivedCards, unopenedCards })
   },
   async refreshGreetingBox(eventId = this.data.event?.id, autoOpen = false) {
     if (typeof wx === 'undefined' || !wx.cloud?.callFunction) return
     const res = await ai.getGreetingBox({ eventId: eventId || '' })
     if (!res.ok || !res.data) return
-    const received = this.decorateGreetingCards(res.data.received)
-    const unopened = this.decorateGreetingCards(res.data.unopened)
+    const userId = this.currentPostcardUserId()
+    const seenIds = readSeenPostcardIds(userId)
+    const now = Date.now()
+    const rawReceived = this.decorateGreetingCards(res.data.received)
+    const received = rawReceived.map(card => {
+      if (!card.openedAt && seenIds.has(card.id)) {
+        ai.openGreetingCard(card.id).catch(() => {})
+        return { ...card, openedAt: now }
+      }
+      return card
+    })
+    const unopened = this.decorateGreetingCards(res.data.unopened).filter(card => !seenIds.has(card.id))
     this.setData({
       receivedCards: received,
       unopenedCards: unopened
@@ -621,17 +718,27 @@ Page({
     }
   },
   maybeShowPendingEnvelope() {
-    if (getCurrentPages().slice(-1)[0] !== this) return
+    if (this.coverHidden || typeof getCurrentPages !== 'function' || getCurrentPages().slice(-1)[0] !== this) return
     if (this.data.entryVisible || this.data.greetingBoxOpen || this.data.envelopeOpen ||
       this.data.createModalOpen || this.data.inviteModalOpen || this.data.coverEditorOpen ||
-      this.data.statusEditorOpen || this.data.skinSheetOpen) return
-    const nextCard = (this.data.unopenedCards || [])[0]
-    if (!nextCard?.id) return
+      this.data.statusEditorOpen || this.data.skinSheetOpen || this.data.jarModalOpen) return
+    const userId = this.currentPostcardUserId()
+    const seenIds = readSeenPostcardIds(userId)
     this.shownEnvelopeIds = this.shownEnvelopeIds || new Set()
-    if (this.shownEnvelopeIds.has(nextCard.id)) return
+    const nextCard = (this.data.unopenedCards || []).find(
+      item => item?.id && !this.shownEnvelopeIds.has(item.id) && !seenIds.has(item.id)
+    )
+    if (!nextCard?.id) return
     this.shownEnvelopeIds.add(nextCard.id)
-    setTimeout(() => {
-      if (getCurrentPages().slice(-1)[0] !== this || this.data.entryVisible || this.data.envelopeOpen) return
+    clearTimeout(this.envelopeDelayTimer)
+    this.envelopeDelayTimer = setTimeout(() => {
+      if (this.coverHidden || typeof getCurrentPages !== 'function' || getCurrentPages().slice(-1)[0] !== this ||
+        this.data.entryVisible || this.data.envelopeOpen || this.data.greetingBoxOpen ||
+        this.data.createModalOpen || this.data.inviteModalOpen || this.data.coverEditorOpen ||
+        this.data.statusEditorOpen || this.data.skinSheetOpen || this.data.jarModalOpen) {
+        this.shownEnvelopeIds.delete(nextCard.id)
+        return
+      }
       this.openEnvelopeForCard(nextCard)
     }, 340)
   },
@@ -639,6 +746,11 @@ Page({
     if (!card) return
     const envelope = this.selectComponent?.('#greeting-envelope')
     if (!envelope?.show) return
+    if (card.id) {
+      this.shownEnvelopeIds = this.shownEnvelopeIds || new Set()
+      this.shownEnvelopeIds.add(card.id)
+      persistSeenPostcardId(this.currentPostcardUserId(), card.id)
+    }
     this.setData({ envelopeOpen: true })
     this.syncTabBarCover()
     envelope.show(card)
@@ -647,6 +759,7 @@ Page({
     const openedCard = event.detail?.card
     if (!openedCard?.id) return
     const now = Date.now()
+    persistSeenPostcardId(this.currentPostcardUserId(), openedCard.id)
     const receivedCards = (this.data.receivedCards || []).map(item =>
       item.id === openedCard.id ? { ...item, openedAt: item.openedAt || now } : item
     )
@@ -656,6 +769,7 @@ Page({
   onEnvelopeClose() {
     this.setData({ envelopeOpen: false })
     this.syncTabBarCover()
+    this.maybeShowJarGuide()
   },
   onEnvelopeReply(event) {
     const fromUserId = event.detail?.fromUserId || ''
@@ -682,6 +796,9 @@ Page({
       selectedCardTargetName
     })
     this.syncTabBarCover()
+    if (tab === 'received' && this.data.receivedCards?.[0] && !this.data.receivedCards[0].openedAt) {
+      this.markPostcardReceived(this.data.receivedCards[0])
+    }
     if (!this.data.dailyCard && !this.data.dailyCardLoading && this.data.event?.id) {
       this.loadDailyGreetingCard(this.data.event.id, date.localDay(), false)
     }
@@ -695,6 +812,10 @@ Page({
     const tab = event.currentTarget.dataset.tab
     if (tab !== 'today' && tab !== 'received') return
     this.setData({ greetingBoxTab: tab })
+    if (tab === 'received') {
+      const active = (this.data.receivedCards || [])[this.data.receivedIndex || 0]
+      if (active && !active.openedAt) this.markPostcardReceived(active)
+    }
   },
   selectCardTarget(event) {
     const id = event.currentTarget.dataset.id
@@ -719,9 +840,7 @@ Page({
         title: card.title,
         text: card.text,
         tag: card.tag,
-        artStyle: card.artStyle,
-        artSource: card.artSource || (card.imageFileID ? 'minimax' : 'curated'),
-        imageFileID: card.imageFileID || '',
+        artSource: 'text',
         day: card.day || date.localDay()
       })
       if (!res.ok) {
@@ -731,7 +850,9 @@ Page({
       const partnerName = this.resolveMemberDisplayName(toUserId, this.data.selectedCardTargetName)
       this.closeGreetingBox()
       this.playCardSentRitual(toUserId, partnerName)
-      wx.showToast({ title: `已封进信封寄给 ${partnerName}`, icon: 'none' })
+      this.reactPuppy('postcard')
+      if (res.data?.heartAward) this.applyHeartAward(res.data.heartAward)
+      wx.showToast({ title: res.data?.heartAward?.awarded ? `已寄出明信片给 ${partnerName} · 漂流瓶 +${res.data.heartAward.addedHearts}` : `已寄出一张明信片给 ${partnerName}`, icon: 'none' })
     } finally {
       this.setData({ cardSending: false })
     }
@@ -744,7 +865,7 @@ Page({
     const selfMember = members.find(item => item.isSelf) || members[0]
     const partner = members.find(item => item.id === partnerId) || members.find(item => !item.isSelf)
     this.setData({
-      selfSpeechText: `寄给 ${partnerName || '搭子'} 一封远方来信 ✉`,
+      selfSpeechText: `寄给 ${partnerName || '搭子'} 一张明信片 ✦`,
       selfSpeechMode: 'send',
       pattedMemberId: selfMember?.id || '',
       noteFlying: Boolean(partner),
@@ -757,7 +878,7 @@ Page({
         noteFlying: false,
         pattedMemberId: partner?.id || '',
         patSpeechMemberId: partner?.id || '',
-        patSpeechText: partner ? '信封已飞到 TA 的屏幕 ✦' : ''
+        patSpeechText: partner ? '明信片已寄到 TA 的屏幕 ✦' : ''
       })
       this.patResetTimer = setTimeout(() => {
         if (this.ritualSeq === seq) this.setData({ pattedMemberId: '' })
@@ -776,7 +897,10 @@ Page({
     }, 3400)
   },
   onReceivedCardChange(event) {
-    this.setData({ receivedIndex: Number(event.detail.current) || 0 })
+    const idx = Number(event.detail.current) || 0
+    this.setData({ receivedIndex: idx })
+    const active = (this.data.receivedCards || [])[idx]
+    if (active && !active.openedAt) this.markPostcardReceived(active)
   },
   reopenReceivedEnvelope(event) {
     const idx = Number(event.currentTarget.dataset.index) || 0
@@ -795,13 +919,6 @@ Page({
       cardTargetId: nextTargetId,
       selectedCardTargetName
     })
-  },
-  previewGreetingArt(event) {
-    const src = event.currentTarget.dataset.src
-    if (!src) return
-    const urls = [this.data.dailyCard?.imageUrl, ...(this.data.receivedCards || []).map(item => item.imageUrl)].filter(Boolean)
-    if (!urls.includes(src)) urls.unshift(src)
-    wx.previewImage({ current: src, urls })
   },
   handleAddAction(action) {
     if (action.type !== 'event') return
@@ -948,7 +1065,11 @@ Page({
     } finally { this.preparationBusy = false }
   },
   getJarComponent() {
-    return typeof this.selectComponent === 'function' ? this.selectComponent('#wishing-jar') : null
+    if (typeof this.selectComponent !== 'function') return null
+    if (this.data.jarModalOpen) {
+      return this.selectComponent('#wishing-jar-modal') || this.selectComponent('#wishing-jar')
+    }
+    return this.selectComponent('#wishing-jar')
   },
   getStringComponent() {
     return typeof this.selectComponent === 'function' ? this.selectComponent('#elastic-string') : null
@@ -958,6 +1079,55 @@ Page({
   },
   getParticlesComponent() {
     return typeof this.selectComponent === 'function' ? this.selectComponent('#theme-particles') : null
+  },
+  getCompanionComponent() {
+    return typeof this.selectComponent === 'function' ? this.selectComponent('#home-companion') : null
+  },
+  celebratePuppyHeart(addedHearts = 1, opts = {}) {
+    const count = Math.max(1, Number(addedHearts) || 1)
+    const companion = this.getCompanionComponent()
+    if (!companion || typeof companion.celebrate !== 'function') return
+    const text = opts.text || (opts.resonance ? `同频 +${count} ♡` : opts.streakBonus ? `连访 +${count} ♡` : `+${count} ♡`)
+    companion.celebrate({
+      hearts: count,
+      color: opts.color || this.data.ownMemberColor || '',
+      text
+    })
+  },
+  reactPuppy(type, opts = {}) {
+    const companion = this.getCompanionComponent()
+    if (!companion || typeof companion.react !== 'function') return
+    companion.react(type, opts)
+  },
+  maybeShowJarGuide() {
+    if (this.coverHidden || !this.data.hasEvent || !this.data.event?.id) return
+    if (this.data.entryVisible || this.data.envelopeOpen || this.data.greetingBoxOpen || this.data.jarModalOpen ||
+        this.data.createModalOpen || this.data.inviteModalOpen || this.data.statusEditorOpen || this.data.coverEditorOpen) {
+      return
+    }
+    const userId = this.currentPostcardUserId()
+    if (!userId || readUserFlag(JAR_GUIDE_SEEN_PREFIX, userId)) return
+    clearTimeout(this.jarGuideTimer)
+    this.jarGuideTimer = setTimeout(() => {
+      if (this.coverHidden || !this.data.hasEvent || this.data.entryVisible || this.data.envelopeOpen || this.data.jarModalOpen) return
+      if (readUserFlag(JAR_GUIDE_SEEN_PREFIX, userId)) return
+      this.setData({ jarGuideVisible: true })
+    }, 650)
+  },
+  dismissJarGuide() {
+    clearTimeout(this.jarGuideTimer)
+    const userId = this.currentPostcardUserId()
+    if (userId) persistUserFlag(JAR_GUIDE_SEEN_PREFIX, userId)
+    if (this.data.jarGuideVisible) this.setData({ jarGuideVisible: false })
+  },
+  openJarGuideFromTip() {
+    const userId = this.currentPostcardUserId()
+    if (userId) {
+      persistUserFlag(JAR_GUIDE_SEEN_PREFIX, userId)
+      persistUserFlag(JAR_RULES_VIEWED_PREFIX, userId)
+    }
+    this.setData({ jarGuideVisible: false, jarRulesViewed: true })
+    this.openJarModal('rules')
   },
   enableAnticipationMotion() {
     this.startAnticipationMotion()
@@ -972,6 +1142,233 @@ Page({
     }
     this.patMember(member)
   },
+  async loadHeartState(eventId = this.data.event?.id) {
+    if (!eventId || typeof wx === 'undefined' || !wx.cloud?.callFunction) return
+    try {
+      this.lastKnownHeartsByEvent = this.lastKnownHeartsByEvent || {}
+      const prevKnown = this.lastKnownHeartsByEvent[eventId]
+      const res = await ai.getHeartState({ eventId })
+      if (!res.ok || !res.data || this.data.event?.id !== eventId) return
+      const nextTotal = Math.max(0, Number(res.data?.jar?.totalHearts) || 0)
+      this.applyHeartStateData(eventId, res.data)
+      this.lastKnownHeartsByEvent[eventId] = nextTotal
+      if (res.data.autoAwardedMood) {
+        this.flashHeaderJarGain(1)
+        this.celebratePuppyHeart(1, { color: res.data?.jar?.ownColor })
+      } else if (typeof prevKnown === 'number' && nextTotal > prevKnown) {
+        const delta = nextTotal - prevKnown
+        this.flashHeaderJarGain(delta)
+        this.celebratePuppyHeart(delta, { color: res.data?.jar?.ownColor })
+      }
+    } catch (_) {}
+  },
+  applyHeartStateData(eventId, stateData) {
+    if (!stateData) return
+    this.heartStateByEvent = this.heartStateByEvent || {}
+    this.heartStateByEvent[eventId] = stateData
+    const userId = this.currentPostcardUserId()
+    if (stateData.wallet && userId) {
+      themeManager.syncSkinWallet(userId, stateData.wallet)
+    }
+    const jar = stateData.jar || {}
+    const totalHearts = Math.max(0, Number(jar.totalHearts) || 0)
+    const nextGoalCost = Number(jar.nextSkinGoal?.cost) || 20
+    const miniJarFillPercent = totalHearts <= 0 ? 12 : Math.max(18, Math.min(100, Math.round((totalHearts / nextGoalCost) * 100)))
+    const streak = stateData.streak || this.data.heartStreak
+    const skinCatalog = themeManager.buildSkinCatalog({
+      userId,
+      activeSkin: this.data.skin || 'default',
+      eventHearts: totalHearts,
+      ownContribution: jar.ownContribution || 0,
+      serverSkins: stateData.skins || null
+    })
+    const jarMembers = (jar.members || []).map(m => ({
+      ...m,
+      name: this.resolveMemberDisplayName(m.id, m.name)
+    }))
+    const totalCountForBar = jarMembers.reduce((sum, m) => sum + Math.max(0, Number(m.count) || 0), 0)
+    const jarColorSegments = totalCountForBar > 0
+      ? jarMembers.filter(m => m.count > 0).map(m => ({
+          id: m.id,
+          color: m.color,
+          percent: Math.max(6, Number(((m.count / totalCountForBar) * 100).toFixed(1)))
+        }))
+      : []
+    const claimableSkinCount = Number(stateData.claimableSkinCount) || 0
+    const pendingTaskCount = Number(stateData.pendingTaskCount) || 0
+    const cardJarCaption = claimableSkinCount > 0
+      ? `${totalHearts} 颗心 · 可换肤 ✦`
+      : totalHearts >= 20
+        ? `${totalHearts} 颗心 · 满瓶 ›`
+        : totalHearts === 0
+          ? '0 颗心 · 玩法 ›'
+          : `${totalHearts} 颗心 ›`
+    this.setData({
+      jarTotalHearts: totalHearts,
+      jarEntries: Array.isArray(jar.entries) ? jar.entries : [],
+      jarMembers: jarMembers.length ? jarMembers : this.data.jarMembers,
+      jarColorSegments,
+      jarNextSkinGoal: jar.nextSkinGoal || null,
+      cardJarCaption,
+      jarResonance: jar.resonance || { activeCount: 0, targetCount: 2, memberTotal: jarMembers.length || 2, done: false, mineContributed: false },
+      ownMemberColor: jar.ownColor || this.data.ownMemberColor || '#D83B68',
+      miniJarFillPercent,
+      heartStreak: streak,
+      streakSlots: buildStreakSlots(streak.cycleDay || 0),
+      heartTasks: Array.isArray(stateData.tasks) && stateData.tasks.length ? stateData.tasks : DEFAULT_HEART_TASKS,
+      skinCatalog,
+      pendingTaskCount,
+      claimableSkinCount
+    })
+  },
+  flashHeaderJarGain(delta = 1) {
+    if (!delta) return
+    clearTimeout(this.jarBounceTimer)
+    this.setData({ jarPillBounce: true, jarFloatGain: delta })
+    this.jarBounceTimer = setTimeout(() => {
+      this.setData({ jarPillBounce: false, jarFloatGain: 0 })
+    }, 1350)
+  },
+  applyHeartAward(award, silentToast = false) {
+    if (!award) return
+    const eventId = this.data.event?.id || ''
+    if (award.state && eventId) {
+      this.applyHeartStateData(eventId, award.state)
+      this.lastKnownHeartsByEvent = this.lastKnownHeartsByEvent || {}
+      this.lastKnownHeartsByEvent[eventId] = Math.max(0, Number(award.state?.jar?.totalHearts) || 0)
+    }
+    if (award.awarded && award.addedHearts > 0) {
+      this.flashHeaderJarGain(award.addedHearts)
+      this.celebratePuppyHeart(award.addedHearts, {
+        color: award.state?.jar?.ownColor || this.data.ownMemberColor,
+        resonance: Boolean(award.resonanceAwarded),
+        streakBonus: Number(award.streakBonus) || 0
+      })
+      if (!silentToast) {
+        const parts = [`漂流瓶 +${award.addedHearts}`]
+        if (award.resonanceAwarded) parts.push('今日搭子同频达成 ✦')
+        if (award.streakBonus) parts.push(`连签奖励 +${award.streakBonus}`)
+        wx.showToast({ title: parts.join(' · '), icon: 'none' })
+      }
+    }
+  },
+  async triggerHeartTask(taskType, silentToast = false) {
+    const eventId = this.data.event?.id || ''
+    if (!eventId || !taskType || typeof wx === 'undefined' || !wx.cloud?.callFunction) return
+    try {
+      const res = await ai.claimHeartTask({ eventId, taskType })
+      if (res.ok && res.data) {
+        this.applyHeartAward(res.data, silentToast)
+      }
+    } catch (_) {}
+  },
+  openJarModal(tabOrEvent = 'tasks') {
+    if (!this.data.event?.id) return
+    const tab = typeof tabOrEvent === 'string'
+      ? tabOrEvent
+      : (this.data.claimableSkinCount > 0 ? 'skins' : 'tasks')
+    clearTimeout(this.jarGuideTimer)
+    const userId = this.currentPostcardUserId()
+    if (userId) {
+      persistUserFlag(JAR_GUIDE_SEEN_PREFIX, userId)
+      if (tab === 'rules') persistUserFlag(JAR_RULES_VIEWED_PREFIX, userId)
+    }
+    this.setData({
+      jarModalOpen: true,
+      jarModalTab: tab,
+      jarGuideVisible: false,
+      ...(tab === 'rules' ? { jarRulesViewed: true } : {})
+    })
+    this.syncTabBarCover()
+    this.loadHeartState(this.data.event.id)
+  },
+  closeJarModal() {
+    this.setData({ jarModalOpen: false })
+    this.syncTabBarCover()
+  },
+  switchJarTab(event) {
+    const tab = event.currentTarget.dataset.tab
+    if (tab !== 'tasks' && tab !== 'skins' && tab !== 'rules') return
+    if (tab === 'rules') {
+      const userId = this.currentPostcardUserId()
+      if (userId) persistUserFlag(JAR_RULES_VIEWED_PREFIX, userId)
+      this.setData({ jarModalTab: tab, jarRulesViewed: true })
+      return
+    }
+    this.setData({ jarModalTab: tab })
+  },
+  handleHeartTaskAction(event) {
+    const taskId = event.currentTarget.dataset.task
+    if (!taskId) return
+    this.closeJarModal()
+    if (taskId === 'mood') {
+      this.openTodayMood(false)
+    } else if (taskId === 'pat') {
+      const buddy = (this.data.memberAvatars || []).find(item => !item.isSelf)
+      if (buddy) this.patMember(buddy)
+      else wx.showToast({ title: '邀请一位搭子加入后，点 TA 头像即可拍一拍哦', icon: 'none' })
+    } else if (taskId === 'postcard') {
+      this.openGreetingBox('today')
+    } else if (taskId === 'status') {
+      this.openStatusEditor()
+    } else if (taskId === 'social') {
+      if (this.data.groupQuest && !this.data.groupQuest.mineCompleted) {
+        this.completeHomeGroupQuest()
+      } else {
+        wx.switchTab({ url: '/pages/dynamic/index' })
+      }
+    }
+  },
+  async trySkinFromJar(event) {
+    const skinId = event.currentTarget.dataset.skin
+    const eventId = this.data.event?.id || ''
+    if (!skinId || !eventId || this.skinActionBusy) return
+    this.skinActionBusy = true
+    try {
+      const res = await ai.startSkinTrial({ eventId, skin: skinId })
+      if (!res.ok) {
+        wx.showToast({ title: res.error || '试穿开启失败，请稍后重试', icon: 'none' })
+        return
+      }
+      if (res.data?.state) this.applyHeartStateData(eventId, res.data.state)
+      themeManager.setSkin(skinId)
+      this.applyTheme()
+      if (res.data?.state) this.applyHeartStateData(eventId, res.data.state)
+      wx.showToast({ title: `已开启「${themeManager.getSkinMeta(skinId).name}」24h 试穿 ✦`, icon: 'none' })
+    } finally {
+      this.skinActionBusy = false
+    }
+  },
+  async claimSkinFromJar(event) {
+    const skinId = event.currentTarget.dataset.skin
+    const eventId = this.data.event?.id || ''
+    if (!skinId || !eventId || this.skinActionBusy) return
+    this.skinActionBusy = true
+    try {
+      const res = await ai.claimSkin({ eventId, skin: skinId })
+      if (!res.ok) {
+        wx.showToast({ title: res.error || '领取失败，请稍后重试', icon: 'none' })
+        return
+      }
+      if (res.data?.state) this.applyHeartStateData(eventId, res.data.state)
+      themeManager.setSkin(skinId)
+      this.applyTheme()
+      if (res.data?.state) this.applyHeartStateData(eventId, res.data.state)
+      wx.showToast({ title: `已永久解锁并换上「${themeManager.getSkinMeta(skinId).name}」✦`, icon: 'none' })
+    } finally {
+      this.skinActionBusy = false
+    }
+  },
+  equipSkinFromJar(event) {
+    const skinId = event.currentTarget.dataset.skin
+    if (!skinId) return
+    themeManager.setSkin(skinId)
+    this.applyTheme()
+    const eventId = this.data.event?.id || ''
+    const cached = this.heartStateByEvent?.[eventId]
+    if (cached) this.applyHeartStateData(eventId, cached)
+    wx.showToast({ title: `已切换「${themeManager.getSkinMeta(skinId).name}」`, icon: 'none' })
+  },
   async patMember(member) {
     if (!this.data.event?.id || !member) return
     const now = Date.now()
@@ -980,18 +1377,14 @@ Page({
     clearTimeout(this.patResetTimer)
     clearTimeout(this.patSpeechTimer)
     clearTimeout(this.flyHeartTimer)
-    const color = member.memberColor || '#D83B68'
-    const nextPercent = Math.min(100, (Number(this.data.displayAnticipation) || 0) + 5)
     this.patEchoCursor = (this.patEchoCursor || 0) + 1
     const speech = ai.pickPatSpeech(this.data.event.id, member.name, this.patEchoCursor)
-    this.getJarComponent()?.dropHeart(color)
     this.setData({
       pattedMemberId: member.id,
       patSpeechMemberId: member.id,
       patSpeechText: speech,
       patActive: false,
-      patNotice: '',
-      displayAnticipation: nextPercent
+      patNotice: ''
     })
     this.patResetTimer = setTimeout(() => {
       this.setData({ pattedMemberId: '' })
@@ -999,19 +1392,15 @@ Page({
     this.patSpeechTimer = setTimeout(() => {
       this.setData({ patSpeechMemberId: '', patSpeechText: '' })
     }, 2400)
-    try {
-      const saved = await store.increaseAnticipation(this.data.event.id, 5)
-      if (saved && getCurrentPages().slice(-1)[0] === this) {
-        const latest = store.getMemberEvent(this.data.event.id)
-        if (latest) this.setData({ displayAnticipation: Math.max(nextPercent, Math.min(100, Number(latest.anticipationCount) || 0)) })
-      }
-    } catch (_) {}
+    this.reactPuppy('pat')
+    this.triggerHeartTask('pat', false)
   },
   async onStringPluck() {
     if (!this.data.event?.id) return
     const now = Date.now()
     if (this.lastPluckAt && now - this.lastPluckAt < 450) return
     this.lastPluckAt = now
+    this.reactPuppy('pluck')
     clearTimeout(this.pluckTimer)
     this.setData({ stringPlucked: true })
     this.pluckTimer = setTimeout(() => {
@@ -1021,18 +1410,15 @@ Page({
     if (buddy) {
       await this.patMember(buddy)
     } else {
-      const nextPercent = Math.min(100, (Number(this.data.displayAnticipation) || 0) + 5)
-      this.getJarComponent()?.dropHeart('#D83B68')
-      this.setData({ displayAnticipation: nextPercent })
-      try { await store.increaseAnticipation(this.data.event.id, 5) } catch (_) {}
+      this.triggerHeartTask('pat', false)
     }
   },
   onJarTap() {
     this.startAnticipationMotion()
-    const current = Number(this.data.displayAnticipation) || 0
+    const currentHearts = Number(this.data.jarTotalHearts) || 0
     const eventId = this.data.event?.id || ''
     this.pouredEventIds = this.pouredEventIds || new Set()
-    if (current >= 100 && !this.rainPlaying && !this.pouredEventIds.has(eventId)) {
+    if (currentHearts >= 20 && !this.rainPlaying && !this.pouredEventIds.has(eventId)) {
       this.pourHearts()
     } else {
       this.getJarComponent()?.shake(5.2)
@@ -1048,6 +1434,7 @@ Page({
     clearTimeout(this.showerTimer)
     clearTimeout(this.bottleRevealTimer)
     this.getJarComponent()?.shake(7.2)
+    this.reactPuppy('rain')
     const rainComp = this.getRainComponent()
     if (rainComp) {
       rainComp.start({ originX: 565, originY: 255, durationMs: 10000 })
@@ -1100,7 +1487,7 @@ Page({
           const delta = Math.abs(x - this.accelLast.x) + Math.abs(y - this.accelLast.y) + Math.abs(z - this.accelLast.z)
           if (delta > 1.45) {
             this.getJarComponent()?.shake(11)
-            if ((Number(this.data.displayAnticipation) || 0) >= 100) this.pourHearts()
+            if ((Number(this.data.jarTotalHearts) || 0) >= 20) this.pourHearts()
           }
         }
         this.accelLast = { x, y, z }
@@ -1145,7 +1532,7 @@ Page({
     if (!this.data.jarDragging) {
       this.setData({ heartOffset: offsetX, heartX: offsetX, heartY: offsetY })
     }
-    if ((beta < -22 || Math.abs(gamma) > 64) && (Number(this.data.displayAnticipation) || 0) >= 100) this.pourHearts()
+    if ((beta < -22 || Math.abs(gamma) > 64) && (Number(this.data.jarTotalHearts) || 0) >= 20) this.pourHearts()
   },
   onJarTouchStart(event) {
     this.startAnticipationMotion()
@@ -1235,6 +1622,8 @@ Page({
     this.setData({ statusSaving: false, statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusKeyboardHeight: 0, statusError: '', ownStatus: status })
     this.syncTabBarCover()
     this.load()
+    this.reactPuppy('status')
+    this.triggerHeartTask('status', false)
   },
   async saveOwnStatus() {
     if (this.data.statusSaving || !this.data.statusEditorOpen) return
@@ -1251,6 +1640,8 @@ Page({
     this.setData({ statusSaving: false, statusEditorOpen: false, statusEditMode: false, statusDraft: '', statusLength: 0, statusKeyboardHeight: 0, statusError: '', ownStatus: status })
     this.syncTabBarCover()
     this.load()
+    this.reactPuppy('status')
+    this.triggerHeartTask('status', false)
   },
   async clearOwnStatus() {
     if (this.data.statusSaving || !this.data.statusEditorOpen) return
@@ -1469,7 +1860,7 @@ Page({
     const data = this.data
     return data.loadState === 'ready' && !data.groupChanging && !data.groupRefreshing &&
       !data.entryVisible && !data.statusEditorOpen && !data.coverEditorOpen && !data.inviteModalOpen &&
-      !data.createModalOpen && !data.greetingBoxOpen && !data.envelopeOpen
+      !data.createModalOpen && !data.greetingBoxOpen && !data.envelopeOpen && !data.jarModalOpen
   },
   changeGroup(direction) {
     if (!this.canChangeGroup() || (direction !== -1 && direction !== 1)) return
@@ -1490,6 +1881,7 @@ Page({
         return
       }
       this.load(nextId, direction > 0 ? 'in-right' : 'in-left')
+      this.reactPuppy('switch')
       this.groupTimer = setTimeout(() => this.cancelGroupChange(), PAGE_ENTER_MS)
     }, PAGE_EXIT_MS)
   },

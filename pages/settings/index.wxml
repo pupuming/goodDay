@@ -18,9 +18,9 @@
         <text class="settings-title">主题皮肤</text>
         <text class="settings-skin-current">{{skinMeta.name}}</text>
       </view>
-      <text class="settings-detail">切换全站配色、首页定制装扮与专属氛围粒子</text>
+      <text class="settings-detail">和搭子一起把心意收进漂流瓶，解锁全站配色、装扮与氛围粒子</text>
       <view class="skin-grid">
-        <view wx:for="{{skins}}" wx:key="id" class="skin-card {{skin === item.id ? 'is-active' : ''}}" data-skin="{{item.id}}" aria-role="button" bindtap="selectSkin">
+        <view wx:for="{{skins}}" wx:key="id" class="skin-card {{skin === item.id ? 'is-active' : ''}} {{!item.owned && !item.trialActive ? 'is-locked' : ''}}" data-skin="{{item.id}}" aria-role="button" bindtap="selectSkin">
           <view class="skin-swatch" style="background: {{item.previewBg}};">
             <view class="skin-swatch-dot" style="background: {{item.previewAccent}};"></view>
             <view class="skin-swatch-dot is-sub" style="background: {{item.previewAccent2}};"></view>
@@ -28,6 +28,7 @@
           </view>
           <text class="skin-card-name">{{item.name}}</text>
           <text class="skin-card-tag">{{item.tag}}</text>
+          <text class="skin-card-status {{item.owned ? 'is-owned' : item.trialActive ? 'is-trial' : ''}}">{{item.statusBadge}}</text>
         </view>
       </view>
     </view>

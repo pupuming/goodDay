@@ -28,14 +28,22 @@ test('动态、相聚和现场足迹都打开对应的动态详情，旧评论�
     navigateTo: ({ url }) => urls.push(url),
     redirectTo: ({ url }) => { urls.push(url) }
   }
-  const dynamic = built.dynamic
+  const dynamic = {
+    ...built.dynamic,
+    data: structuredClone(built.dynamic.data),
+    setData(patch) { Object.assign(this.data, patch) },
+    refreshCommentSheet() {},
+    syncTabBarCover() {}
+  }
   dynamic.openMomentDetail({ currentTarget: { dataset: { eventId: 'one & two', id: 'post #1' } } })
   dynamic.addComment({ currentTarget: { dataset: { eventId: 'one & two', id: 'post #1' } } })
+  assert.equal(dynamic.data.commentSheetOpen, true)
+  assert.equal(dynamic.data.commentSheetEventId, 'one & two')
+  assert.equal(dynamic.data.commentSheetMomentId, 'post #1')
   built.event.openMomentDetail.call({ ...built.event, eventId: 'group' }, { currentTarget: { dataset: { id: 'event-post' } } })
   built.during.openMomentDetail.call({ ...built.during, eventId: 'group' }, { currentTarget: { dataset: { id: 'during-post' } } })
   assert.deepEqual(urls, [
     '/pages/moment-detail/index?eventId=one%20%26%20two&momentId=post%20%231',
-    '/pages/moment-detail/index?eventId=one%20%26%20two&momentId=post%20%231&focusComments=1',
     '/pages/moment-detail/index?eventId=group&momentId=event-post',
     '/pages/moment-detail/index?eventId=group&momentId=during-post'
   ])

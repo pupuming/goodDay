@@ -2,6 +2,7 @@ const store = require('../../utils/store')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
 const themeManager = require('../../utils/theme-manager')
+const ai = require('../../utils/ai')
 
 const { nickname } = require('../../utils/nickname')
 const { renderEmoji } = require('../../utils/emoji')
@@ -26,16 +27,19 @@ Page({
     const settings = store.getSettings()
     const { themeClass, skin, dark, meta } = themeManager.applyPageTheme(this)
     const user = store.getState()?.user || {}
+    const skins = themeManager.buildSkinCatalog({ userId: user.id, activeSkin: skin })
     this.setData({
       themeClass,
       skin,
       skinMeta: meta,
+      skins,
       darkMode: dark,
       notificationEnabled: !!settings.notificationEnabled,
       user,
       userNameDisplay: renderEmoji(user.name || ''),
       bookmarkCount: countBookmarks(user.id)
     })
+    this.syncSkinsFromCloud()
   },
   async refreshAccount(event) {
     if (this.refreshing || this.data.saving) return
@@ -163,15 +167,97 @@ Page({
     this.setData({ darkMode: applied.dark, themeClass: applied.themeClass })
     wx.showToast({ title: darkMode ? '已切换深色模式' : '已切换浅色模式', icon: 'none' })
   },
-  selectSkin(event) {
+  async syncSkinsFromCloud() {
+    const eventId = store.getActiveEventId?.() || store.getMemberEvents?.()?.[0]?.id || ''
+    const userId = store.getState()?.user?.id || ''
+    if (!eventId || !userId || typeof wx === 'undefined' || !wx.cloud?.callFunction) return
+    try {
+      const res = await ai.getHeartState({ eventId })
+      if (!res.ok || !res.data) return
+      if (res.data.wallet) themeManager.syncSkinWallet(userId, res.data.wallet)
+      const applied = themeManager.applyPageTheme(this)
+      const skins = themeManager.buildSkinCatalog({
+        userId,
+        activeSkin: applied.skin,
+        eventHearts: res.data.jar?.totalHearts || 0,
+        ownContribution: res.data.jar?.ownContribution || 0,
+        serverSkins: res.data.skins
+      })
+      this.setData({ skin: applied.skin, skinMeta: applied.meta, themeClass: applied.themeClass, skins })
+    } catch (_) {}
+  },
+  async selectSkin(event) {
     const nextSkin = event.currentTarget.dataset.skin
+    const userId = this.data.user?.id || store.getState()?.user?.id || ''
+    const item = (this.data.skins || []).find(s => s.id === nextSkin)
+    const hasWallet = Boolean(themeManager.getSkinWallet(userId))
+    if (item && nextSkin !== 'default' && hasWallet && !item.owned && !item.trialActive) {
+      if (item.canClaim) {
+        const eventId = store.getActiveEventId?.() || store.getMemberEvents?.()?.[0]?.id || ''
+        if (eventId) {
+          const claimed = await ai.claimSkin({ eventId, skin: nextSkin })
+          if (claimed.ok && claimed.data?.state?.wallet) {
+            themeManager.syncSkinWallet(userId, claimed.data.state.wallet)
+            themeManager.setSkin(nextSkin)
+            const applied = themeManager.applyPageTheme(this)
+            const skins = themeManager.buildSkinCatalog({
+              userId,
+              activeSkin: applied.skin,
+              eventHearts: claimed.data.state.jar?.totalHearts || 0,
+              ownContribution: claimed.data.state.jar?.ownContribution || 0,
+              serverSkins: claimed.data.state.skins
+            })
+            this.setData({ skin: applied.skin, skinMeta: applied.meta, themeClass: applied.themeClass, skins })
+            wx.showToast({ title: `已永久解锁「${applied.meta.name}」`, icon: 'none' })
+            return
+          }
+        }
+      }
+      if (!item.trialUsed) {
+        wx.showModal({
+          title: `解锁「${item.name}」`,
+          content: `漂流瓶满 ${item.cost} 颗心即可永久免费领取。现在可以先体验 24 小时免费试穿！`,
+          confirmText: '试穿 24h',
+          cancelText: '去漂流瓶',
+          success: async result => {
+            if (!result.confirm) {
+              if (result.cancel) wx.switchTab({ url: '/pages/home/index' })
+              return
+            }
+            const eventId = store.getActiveEventId?.() || store.getMemberEvents?.()?.[0]?.id || ''
+            const trial = await ai.startSkinTrial({ eventId, skin: nextSkin })
+            if (!trial.ok) {
+              wx.showToast({ title: trial.error || '试穿开启失败，请稍后重试', icon: 'none' })
+              return
+            }
+            const wallet = trial.data?.state?.wallet || trial.data?.wallet
+            if (wallet) themeManager.syncSkinWallet(userId, wallet)
+            themeManager.setSkin(nextSkin)
+            const applied = themeManager.applyPageTheme(this)
+            const skins = themeManager.buildSkinCatalog({
+              userId,
+              activeSkin: applied.skin,
+              eventHearts: trial.data?.state?.jar?.totalHearts || 0,
+              ownContribution: trial.data?.state?.jar?.ownContribution || 0,
+              serverSkins: trial.data?.state?.skins || null
+            })
+            this.setData({ skin: applied.skin, skinMeta: applied.meta, themeClass: applied.themeClass, skins })
+            wx.showToast({ title: `已开启「${applied.meta.name}」24h 试穿`, icon: 'none' })
+          }
+        })
+        return
+      }
+      wx.showToast({ title: `回首页漂流瓶满 ${item.cost} 颗心即可永久解锁`, icon: 'none' })
+      return
+    }
     const res = themeManager.setSkin(nextSkin)
     if (!res.ok) {
       wx.showToast({ title: '皮肤未能保存', icon: 'none' })
       return
     }
     const applied = themeManager.applyPageTheme(this)
-    this.setData({ skin: applied.skin, skinMeta: applied.meta, themeClass: applied.themeClass })
+    const skins = themeManager.buildSkinCatalog({ userId, activeSkin: applied.skin })
+    this.setData({ skin: applied.skin, skinMeta: applied.meta, themeClass: applied.themeClass, skins })
     wx.showToast({ title: `已切换「${applied.meta.name}」`, icon: 'none' })
   },
   toggleNotifications(event) {

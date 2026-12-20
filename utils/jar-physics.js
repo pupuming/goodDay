@@ -2,45 +2,53 @@
 const W = 156
 const H = 210
 const CX = 78
-const TOP_Y = 74
+const TOP_Y = 58
 const BOT_Y = 172
-const BODY_RX = 46
-const NECK_RX = 13
+const BODY_RX = 47
+const NECK_RX = 23
 const WALL_PAD = 4
-// Curated translucent Rose Quartz / Champagne / Soft Iris jewel palette (zero green per 色彩规范.md)
-const DEFAULT_COLORS = ['#D83B68', '#E5648A', '#F29CB7', '#F4B896', '#8E97FA']
+// Exact 1:1 zero-green 8-color member jewel palette aligned with utils/store.js MEMBER_COLORS
+const MEMBER_PALETTE = ['#D83B68', '#833AB4', '#F77737', '#FCAF45', '#5B6CFF', '#3A8DDE', '#A05A7A', '#6F6F9B']
+const DEFAULT_COLORS = MEMBER_PALETTE
+const MAX_VISIBLE_HEARTS = 20
+
+function toneForColor(color, fallbackIndex = 0) {
+  const norm = String(color || '').trim().toUpperCase()
+  const idx = MEMBER_PALETTE.findIndex(c => c.toUpperCase() === norm)
+  if (idx >= 0) return idx
+  return Math.abs(Number(fallbackIndex) || 0) % MEMBER_PALETTE.length
+}
 
 function maxHalfWidthAt(y) {
-  if (y < 82) return NECK_RX
-  if (y < 114) {
-    const t = (y - 82) / 32
+  if (y < 66) return NECK_RX
+  if (y < 102) {
+    const t = (y - 66) / 36
     return NECK_RX + (BODY_RX - NECK_RX) * (t * t * (3 - 2 * t))
   }
-  if (y > BOT_Y - 24) {
-    const dy = y - (BOT_Y - 24)
-    const r = 24
+  if (y > BOT_Y - 26) {
+    const dy = y - (BOT_Y - 26)
+    const r = 26
     const inset = r - Math.sqrt(Math.max(0, r * r - dy * dy))
-    return Math.max(18, BODY_RX - inset * 0.72)
+    return Math.max(16, BODY_RX - inset * 0.65)
   }
-  // Subtle graceful downward taper like a luxury perfume flacon
-  const taper = ((y - 114) / Math.max(1, BOT_Y - 114)) * 3.5
+  const taper = ((y - 102) / Math.max(1, BOT_Y - 102)) * 3.0
   return BODY_RX - taper
 }
 
 function targetHeartCount(percent) {
   const p = Math.max(0, Math.min(100, Number(percent) || 0))
   if (p <= 0) return 0
-  return Math.max(1, Math.min(16, Math.round(p / 6.2)))
+  return Math.max(1, Math.min(MAX_VISIBLE_HEARTS, Math.round(p / 5)))
 }
 
-function createHeart(index, color, fromNeck = false, seed = 0) {
+function createHeart(index, color, fromNeck = false, seed = 0, explicitId = '') {
   const pseudo = Math.sin((index + 1) * 12.9898 + seed * 78.233) * 43758.5453
   const frac = pseudo - Math.floor(pseudo)
   const frac2 = Math.abs(Math.sin((index + 3) * 4.17 + seed))
-  const r = 8.8 + frac * 1.9
-  const tone = (index + seed) % DEFAULT_COLORS.length
+  const r = 7.8 + frac * 1.4
+  const tone = color ? toneForColor(color, index + seed) : ((index + seed) % MEMBER_PALETTE.length)
   return {
-    id: `h-${seed}-${index}`,
+    id: explicitId || `h-${seed}-${index}`,
     x: CX + (frac - 0.5) * (fromNeck ? 8 : 44),
     y: fromNeck ? TOP_Y + r + 2 : (BOT_Y - r - 6 - frac2 * 38),
     vx: (frac - 0.5) * (fromNeck ? 1.0 : 0.65),
@@ -49,11 +57,11 @@ function createHeart(index, color, fromNeck = false, seed = 0) {
     angle: (frac - 0.5) * 0.5,
     va: (frac2 - 0.5) * 0.045,
     tone,
-    color: color || DEFAULT_COLORS[tone]
+    color: color || MEMBER_PALETTE[tone]
   }
 }
 
-function createWorld(percent = 0, colors = DEFAULT_COLORS) {
+function createWorld(percent = 0, colors = DEFAULT_COLORS, entries = null) {
   const world = {
     width: W,
     height: H,
@@ -65,9 +73,34 @@ function createWorld(percent = 0, colors = DEFAULT_COLORS) {
     hearts: [],
     seed: 1
   }
-  syncCount(world, percent, colors, false)
+  if (Array.isArray(entries)) {
+    syncEntries(world, entries, false)
+  } else {
+    syncCount(world, percent, colors, false)
+  }
   for (let i = 0; i < 24; i += 1) step(world)
   return world
+}
+
+function syncEntries(world, entries = [], fromNeck = false) {
+  const list = (Array.isArray(entries) ? entries : []).slice(-MAX_VISIBLE_HEARTS)
+  const existingMap = new Map(world.hearts.map(h => [h.id, h]))
+  const nextHearts = []
+  list.forEach((entry, idx) => {
+    const id = entry?.id || `e-${idx}`
+    const color = entry?.color || MEMBER_PALETTE[idx % MEMBER_PALETTE.length]
+    const prev = existingMap.get(id)
+    if (prev) {
+      prev.tone = toneForColor(color, idx)
+      prev.color = color
+      nextHearts.push(prev)
+    } else {
+      world.seed += 1
+      nextHearts.push(createHeart(idx, color, fromNeck, world.seed, id))
+    }
+  })
+  world.hearts = nextHearts
+  return world.hearts.length
 }
 
 function syncCount(world, percent, colors = DEFAULT_COLORS, fromNeck = false) {
@@ -84,13 +117,13 @@ function syncCount(world, percent, colors = DEFAULT_COLORS, fromNeck = false) {
   return world.hearts.length
 }
 
-function dropHeart(world, color) {
+function dropHeart(world, color, explicitId = '') {
   world.seed += 1
-  if (world.hearts.length >= 16) {
+  if (world.hearts.length >= MAX_VISIBLE_HEARTS) {
     world.hearts.shift()
   }
-  const tone = world.seed % DEFAULT_COLORS.length
-  world.hearts.push(createHeart(world.hearts.length, color || DEFAULT_COLORS[tone], true, world.seed))
+  const chosenColor = color || MEMBER_PALETTE[world.seed % MEMBER_PALETTE.length]
+  world.hearts.push(createHeart(world.hearts.length, chosenColor, true, world.seed, explicitId))
 }
 
 function setGravityFromTilt(world, gammaDeg = 0, betaDeg = 0) {
@@ -98,8 +131,8 @@ function setGravityFromTilt(world, gammaDeg = 0, betaDeg = 0) {
   const clampedY = Math.max(-60, Math.min(75, Number(betaDeg) || 0))
   const radX = (clampedX * Math.PI) / 180
   const radY = (clampedY * Math.PI) / 180
-  world.gx = Math.sin(radX) * 0.50
-  world.gy = Math.cos(radX) * Math.cos(radY) * 0.50 - Math.sin(radY) * 0.40
+  world.gx = Math.sin(radX) * 0.58
+  world.gy = Math.cos(radX) * Math.cos(radY) * 0.50 - Math.sin(radY) * 0.42
 }
 
 function shake(world, strength = 6.5) {
@@ -187,6 +220,6 @@ function step(world) {
 }
 
 module.exports = {
-  W, H, CX, TOP_Y, BOT_Y, BODY_RX, NECK_RX, WALL_PAD, DEFAULT_COLORS,
-  maxHalfWidthAt, targetHeartCount, createWorld, syncCount, dropHeart, setGravityFromTilt, shake, kineticEnergy, step
+  W, H, CX, TOP_Y, BOT_Y, BODY_RX, NECK_RX, WALL_PAD, DEFAULT_COLORS, MEMBER_PALETTE, MAX_VISIBLE_HEARTS,
+  toneForColor, maxHalfWidthAt, targetHeartCount, createWorld, syncEntries, syncCount, dropHeart, setGravityFromTilt, shake, kineticEnergy, step
 }

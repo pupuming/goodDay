@@ -13,7 +13,7 @@
     </view>
   </view>
   <view wx:if="{{hydrated && !moments.length}}" class="dynamic-empty-wrap">
-    <cloud-companion class="dynamic-cloud-perch" compact="{{true}}" dark="{{!!themeClass}}" paused="{{composerOpen || commentSheetOpen}}" bind:tapcompanion="openAICompanion" />
+    <cloud-companion class="dynamic-cloud-perch" compact="{{true}}" skin="{{skin}}" dark="{{!!themeClass}}" paused="{{composerOpen || commentSheetOpen}}" bind:tapcompanion="openAICompanion" />
     <view class="dynamic-empty">
       <text class="empty-title">还没有新的动态</text>
       <text class="empty-copy">点击右下角的「＋」记录这一刻。</text>
@@ -21,7 +21,7 @@
   </view>
 
   <view wx:if="{{moments.length}}" class="dynamic-feed">
-    <cloud-companion class="dynamic-cloud-perch" compact="{{true}}" dark="{{!!themeClass}}" paused="{{composerOpen || commentSheetOpen}}" bind:tapcompanion="openAICompanion" />
+    <cloud-companion class="dynamic-cloud-perch" compact="{{true}}" skin="{{skin}}" dark="{{!!themeClass}}" paused="{{composerOpen || commentSheetOpen}}" bind:tapcompanion="openAICompanion" />
     <view wx:for="{{moments}}" wx:key="key" class="dynamic-post">
       <view class="post-header">
         <view class="post-avatar">

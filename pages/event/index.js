@@ -280,6 +280,7 @@ Page({
     this.cancelComposer()
     this.refreshPhase(saved.phaseAtCreation || phaseAtCreation)
     this.refreshMoments()
+    if (!editingId && event.id) ai.claimHeartTask({ eventId: event.id, taskType: 'social' }).catch(() => {})
     if (!saved.refreshRequired || saved.state) wx.showToast({ title: editingId ? '修改已保存' : '已发布动态', icon: 'none' })
   },
   async togglePreparation(event) {

@@ -14,18 +14,18 @@
     </view>
   </view>
   <theme-particles id="theme-particles" skin="{{skin}}" dark="{{isDark}}"
-    paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || greetingBoxOpen || envelopeOpen}}" />
+    paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || greetingBoxOpen || envelopeOpen || jarModalOpen}}" />
 
   <view class="group-card-viewport {{deckTotal > 1 ? 'has-stack' : ''}}">
     <cloud-companion id="home-companion" class="home-cloud-perch" dark="{{isDark}}" skin="{{skin}}"
-      paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || greetingBoxOpen || envelopeOpen}}"
+      paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || greetingBoxOpen || envelopeOpen || jarModalOpen}}"
       bind:tapcompanion="openAICompanion" />
     <view wx:if="{{deckTotal > 2}}" class="deck-card-back deck-card-back-2" style="{{backCard2Style}}" aria-hidden="true"></view>
     <view wx:if="{{deckTotal > 1}}" class="deck-card-back deck-card-back-1" style="{{backCard1Style}}" aria-hidden="true"></view>
     <view class="meet-countdown editorial-card group-card-{{eventPhase}} skin-card-{{skin}} {{groupMotion}} {{cardDragging ? 'is-dragging' : ''}}" style="{{cardDragStyle}}" bindtap="openEvent"
       bindtouchstart="onCardTouchStart" bindtouchmove="onCardTouchMove" bindtouchend="onCardTouchEnd" bindtouchcancel="onCardTouchCancel">
       <view wx:if="{{skin !== 'default'}}" class="skin-card-ornament skin-ornament-{{skin}}" aria-hidden="true"></view>
-      <!-- 1. Top Row: Editorial Kicker + Headline + Date Pill (Left) & Crystal Wishing Bottle (Right) -->
+      <!-- 1. Top Row: Editorial Kicker + Headline + Date Pill (Left) & Live Multi-Color Wishing Bottle (Right) -->
       <view class="card-top-row">
         <view class="card-top-meta">
           <text class="editorial-kicker">{{eventPhase === 'before' ? 'DAYS TO MEET' : eventPhase === 'during' ? 'IN PROGRESS' : 'CHERISHED MEMORY'}}</text>
@@ -44,14 +44,28 @@
               <text class="count-days">已珍藏</text>
             </block>
           </view>
-          <view class="card-date-pill">
-            <text class="card-date-line">{{eventDate}}</text>
+          <view class="card-meta-pills">
+            <view class="card-date-pill">
+              <text class="card-date-line">{{eventDate}}</text>
+            </view>
+            <view class="card-postcard-pill {{unopenedCards.length ? 'is-unread' : ''}}" aria-role="button" aria-label="打开明信片" catchtap="openGreetingBox">
+              <view wx:if="{{unopenedCards.length}}" class="card-postcard-dot" aria-hidden="true"></view>
+              <text class="card-postcard-icon" aria-hidden="true">✉</text>
+              <text wx:if="{{unopenedCards.length}}" class="card-postcard-label">{{unopenedCards.length}} 新收</text>
+              <text wx:else class="card-postcard-label">明信片</text>
+            </view>
           </view>
         </view>
-        <view class="card-top-jar">
-          <wishing-jar id="wishing-jar" percent="{{displayAnticipation}}" colors="{{jarColors}}" skin="{{skin}}" dark="{{isDark}}"
-            paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || greetingBoxOpen || envelopeOpen}}"
-            bind:jartap="onJarTap" bind:jarinteract="startAnticipationMotion" />
+        <view class="card-top-jar {{jarPillBounce ? 'is-bounce' : ''}}" catchtap="openJarModal">
+          <view wx:if="{{claimableSkinCount || pendingTaskCount}}" class="card-jar-dot" aria-hidden="true"></view>
+          <text wx:if="{{jarFloatGain}}" class="card-jar-gain" style="color: {{ownMemberColor}};">+{{jarFloatGain}} 心</text>
+          <wishing-jar id="wishing-jar" useHeartMode="{{true}}" entries="{{jarEntries}}" totalHearts="{{jarTotalHearts}}" nextGoal="{{jarNextSkinGoal}}" caption="{{cardJarCaption}}" percent="{{displayAnticipation}}" colors="{{jarColors}}" skin="{{skin}}" dark="{{isDark}}"
+            paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || greetingBoxOpen || envelopeOpen || jarModalOpen}}"
+            bind:jartap="openJarModal" bind:jarinteract="startAnticipationMotion" />
+          <view wx:if="{{jarGuideVisible}}" class="card-jar-guide-tip" aria-role="button" catchtap="openJarGuideFromTip">
+            <text class="card-jar-guide-text">轻点漂流瓶 · 看看漂流瓶玩法 ›</text>
+            <text class="card-jar-guide-close" aria-role="button" aria-label="关闭提示" catchtap="dismissJarGuide">×</text>
+          </view>
         </view>
       </view>
 
@@ -73,14 +87,17 @@
                   <view class="story-avatar"><image wx:if="{{profileAvatars['u' + memberAvatars[0].id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + memberAvatars[0].id]}}" mode="aspectFill" /><text wx:else>{{memberAvatars[0].initial}}</text></view>
                   <text wx:if="{{memberAvatars[0].moodEmoji}}" class="avatar-mood-badge">{{memberAvatars[0].moodEmoji}}</text>
                 </view>
-                <text class="person-name">{{memberAvatars[0].name}}</text>
+                <view class="person-name-row">
+                  <view class="person-color-dot" style="background: {{memberAvatars[0].memberColor}};"></view>
+                  <text class="person-name">{{memberAvatars[0].name}}</text>
+                </view>
               </view>
               <view class="duo-bridge">
                 <elastic-string id="elastic-string" bind:pluck="onStringPluck" />
                 <view wx:if="{{noteFlying}}" class="note-fly-token" aria-hidden="true">✦</view>
               </view>
               <view class="companion-tile {{pattedMemberId === memberAvatars[1].id || stringPlucked ? 'is-patted' : ''}}" data-id="{{memberAvatars[1].id}}" catchtap="onAvatarTap">
-                <view wx:if="{{pattedMemberId === memberAvatars[1].id && !dialogueActive}}" class="pat-float-pill">+5%</view>
+                <view wx:if="{{pattedMemberId === memberAvatars[1].id && !dialogueActive}}" class="pat-float-pill">✦</view>
                 <view class="member-top-slot">
                   <view wx:if="{{patSpeechMemberId === memberAvatars[1].id && patSpeechText}}" class="pat-speech-bubble align-right {{dialogueActive ? 'is-dialogue' : ''}}">
                     <text class="pat-speech-text">{{patSpeechText}}</text>
@@ -94,17 +111,24 @@
                   <view class="story-avatar companion-avatar"><image wx:if="{{profileAvatars['u' + memberAvatars[1].id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + memberAvatars[1].id]}}" mode="aspectFill" /><text wx:else>{{memberAvatars[1].initial}}</text></view>
                   <text wx:if="{{memberAvatars[1].moodEmoji}}" class="avatar-mood-badge">{{memberAvatars[1].moodEmoji}}</text>
                 </view>
-                <text class="person-name">{{memberAvatars[1].name}}</text>
+                <view class="person-name-row">
+                  <view class="person-color-dot" style="background: {{memberAvatars[1].memberColor}};"></view>
+                  <text class="person-name">{{memberAvatars[1].name}}</text>
+                </view>
               </view>
             </view>
           </block>
 
           <block wx:elif="{{companionLayout === 'many'}}">
             <view class="many-stage">
+              <view class="many-stage-head">
+                <text class="many-stage-label">同行 {{memberAvatars.length}} 人 · 左右滑动拍一拍</text>
+                <text class="many-stage-arrow" aria-hidden="true">›</text>
+              </view>
               <scroll-view class="many-scroll" scroll-x show-scrollbar="{{false}}">
                 <view class="many-row">
                   <view wx:for="{{memberAvatars}}" wx:key="id" class="companion-tile many-tile {{pattedMemberId === item.id ? 'is-patted' : ''}}" data-id="{{item.id}}" catchtap="onAvatarTap">
-                    <view wx:if="{{pattedMemberId === item.id && !item.isSelf}}" class="pat-float-pill">+5%</view>
+                    <view wx:if="{{pattedMemberId === item.id && !item.isSelf}}" class="pat-float-pill">✦</view>
                     <view class="member-top-slot">
                       <view wx:if="{{item.isSelf && selfSpeechText}}" class="pat-speech-bubble is-self-speech is-sending">
                         <text class="pat-speech-text">{{selfSpeechText}}</text>
@@ -122,7 +146,10 @@
                       <view class="story-avatar {{item.isSelf ? '' : 'companion-avatar'}}"><image wx:if="{{profileAvatars['u' + item.id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.id]}}" mode="aspectFill" /><text wx:else>{{item.initial}}</text></view>
                       <text wx:if="{{item.moodEmoji}}" class="avatar-mood-badge">{{item.moodEmoji}}</text>
                     </view>
-                    <text class="person-name">{{item.name}}</text>
+                    <view class="person-name-row">
+                      <view class="person-color-dot" style="background: {{item.memberColor}};"></view>
+                      <text class="person-name">{{item.name}}</text>
+                    </view>
                   </view>
                 </view>
               </scroll-view>
@@ -132,7 +159,7 @@
           <block wx:else>
             <view class="grid-stage grid-{{companionLayout}}">
               <view wx:for="{{memberAvatars}}" wx:key="id" class="companion-tile {{pattedMemberId === item.id ? 'is-patted' : ''}}" data-id="{{item.id}}" catchtap="onAvatarTap">
-                <view wx:if="{{pattedMemberId === item.id && !item.isSelf}}" class="pat-float-pill">+5%</view>
+                <view wx:if="{{pattedMemberId === item.id && !item.isSelf}}" class="pat-float-pill">✦</view>
                 <view class="member-top-slot">
                   <view wx:if="{{item.isSelf && selfSpeechText}}" class="pat-speech-bubble is-self-speech is-sending">
                     <text class="pat-speech-text">{{selfSpeechText}}</text>
@@ -150,24 +177,13 @@
                   <view class="story-avatar {{item.isSelf ? '' : 'companion-avatar'}}"><image wx:if="{{profileAvatars['u' + item.id]}}" class="profile-avatar-image" src="{{profileAvatars['u' + item.id]}}" mode="aspectFill" /><text wx:else>{{item.initial}}</text></view>
                   <text wx:if="{{item.moodEmoji}}" class="avatar-mood-badge">{{item.moodEmoji}}</text>
                 </view>
-                <text class="person-name">{{item.name}}</text>
+                <view class="person-name-row">
+                  <view class="person-color-dot" style="background: {{item.memberColor}};"></view>
+                  <text class="person-name">{{item.name}}</text>
+                </view>
               </view>
             </view>
           </block>
-        </view>
-        <view class="home-ritual-row">
-          <view class="bottle-album-trigger {{unopenedCards.length ? 'is-unread' : ''}}" aria-role="button" catchtap="openGreetingBox">
-            <text class="ai-spark">✉</text>
-            <text wx:if="{{unopenedCards.length}}" class="ritual-copy">远方来信 · {{unopenedCards.length}} 封未拆</text>
-            <text wx:elif="{{receivedCards.length}}" class="ritual-copy">远方来信 · {{receivedCards.length}}</text>
-            <text wx:else class="ritual-copy">远方来信</text>
-            <text class="bottle-album-arrow">›</text>
-          </view>
-          <view wx:if="{{groupQuest}}" class="group-quest-pill {{groupQuest.mineCompleted ? 'is-done' : ''}}" aria-role="button" catchtap="completeHomeGroupQuest">
-            <text class="group-quest-dot">🎲</text>
-            <text class="group-quest-copy">{{groupQuest.title}}</text>
-            <text class="group-quest-stat">{{groupQuest.completedCount}}/{{groupQuest.targetCount}}</text>
-          </view>
         </view>
       </view>
 
@@ -345,38 +361,50 @@
   <view class="gallery-deck-wrap greeting-box-wrap" catchtap="noop">
     <view class="gallery-deck-head">
       <view class="gallery-head-left">
-        <text class="gallery-deck-title">远方来信</text>
+        <text class="gallery-deck-title">明信片</text>
       </view>
       <text class="gallery-deck-close" aria-role="button" bindtap="closeGreetingBox">×</text>
     </view>
 
     <view class="greeting-box-tabs">
-      <view class="greeting-tab {{greetingBoxTab === 'today' ? 'is-active' : ''}}" data-tab="today" bindtap="switchGreetingTab">今日来信</view>
+      <view class="greeting-tab {{greetingBoxTab === 'today' ? 'is-active' : ''}}" data-tab="today" bindtap="switchGreetingTab">今日明信片</view>
       <view class="greeting-tab {{greetingBoxTab === 'received' ? 'is-active' : ''}}" data-tab="received" bindtap="switchGreetingTab">
-        <text>收到的信</text>
+        <text>收到的</text>
         <text wx:if="{{receivedCards.length}}" class="greeting-tab-badge">{{receivedCards.length}}</text>
       </view>
     </view>
 
-    <!-- Tab 1: Today's Async Ghibli Letter -->
+    <!-- Tab 1: Today's Pure-Text Postcard -->
     <view wx:if="{{greetingBoxTab === 'today'}}" class="greeting-today-stage">
-      <view class="art-ticket-card is-single">
+      <view class="postcard-sheet is-single">
+        <view class="postcard-inner-frame" aria-hidden="true"></view>
         <view wx:if="{{dailyCardLoading && !dailyCard}}" class="ai-card-loading">
           <view class="ai-breathe-dot"></view>
-          <text class="ai-loading-text">正在折好今天的远方来信…</text>
+          <text class="ai-loading-text">正在写好今天的明信片…</text>
         </view>
         <block wx:elif="{{dailyCard}}">
-          <view class="art-ticket-frame curated-art-{{dailyCard.artStyle || 'twilight'}}">
-            <image class="art-ticket-img" src="{{dailyCard.displayImage || dailyCard.imageUrl || '/assets/greeting-cards/ghibli-twilight.jpg'}}" mode="aspectFill" data-src="{{dailyCard.displayImage || dailyCard.imageUrl || '/assets/greeting-cards/ghibli-twilight.jpg'}}" bindtap="previewGreetingArt" />
-            <text class="art-stamp-code">{{dailyCard.day || 'TODAY'}}</text>
-            <text class="art-stamp-seal">{{dailyCardArtPainting ? '宫崎骏手绘绘制中…' : (dailyCard.tag || '远方来信')}}</text>
+          <view class="postcard-head">
+            <view class="postcard-meta">
+              <text class="postcard-eyebrow">POSTCARD</text>
+              <text class="postcard-date">{{dailyCard.day || 'TODAY'}}</text>
+            </view>
+            <view class="postcard-stamp-wrap">
+              <view class="postcard-postmark" aria-hidden="true">
+                <text class="postcard-postmark-top">GOODDAYS</text>
+                <text class="postcard-postmark-mid">POST</text>
+              </view>
+              <view class="postcard-stamp">
+                <text class="postcard-stamp-mark">✦</text>
+                <text class="postcard-stamp-tag">{{dailyCard.tag || '明信片'}}</text>
+              </view>
+            </view>
           </view>
-          <view class="art-ticket-seam"><view class="art-seam-line"></view></view>
-          <view class="art-ticket-body">
+          <view class="postcard-divider"></view>
+          <view class="postcard-body">
             <view class="sb-accent-bar"></view>
             <text wx:if="{{dailyCard.title}}" class="greeting-card-title">「{{dailyCard.title}}」</text>
             <text class="sb-quote">{{dailyCard.text}}</text>
-            <text class="sb-sign">— gooddays · 远方来信</text>
+            <text class="sb-sign">— gooddays · 明信片</text>
           </view>
 
           <view class="greeting-peer-section">
@@ -389,50 +417,58 @@
                 </view>
               </view>
             </scroll-view>
-            <text wx:else class="greeting-peer-empty">邀请搭子加入这场相聚后，就可以把这封远方来信寄给 TA 啦</text>
+            <text wx:else class="greeting-peer-empty">邀请搭子加入这场相聚后，就可以把这张明信片寄给 TA 啦</text>
           </view>
 
-          <view class="art-ticket-foot">
-            <text class="sb-link" aria-role="button" bindtap="refreshDailyCard">{{dailyCardLoading ? '写信中…' : '换一封'}}</text>
-            <button wx:if="{{memberPeers.length}}" class="sb-pill-btn is-brand" loading="{{cardSending}}" disabled="{{cardSending || dailyCardLoading}}" bindtap="sendDailyGreetingCard">✉ 寄给 {{selectedCardTargetName}}</button>
+          <view class="postcard-foot">
+            <text class="sb-link" aria-role="button" bindtap="refreshDailyCard">{{dailyCardLoading ? '写卡中…' : '换一张'}}</text>
+            <button wx:if="{{memberPeers.length}}" class="sb-pill-btn is-brand" loading="{{cardSending}}" disabled="{{cardSending || dailyCardLoading}}" bindtap="sendDailyGreetingCard">寄给 {{selectedCardTargetName}}</button>
             <button wx:else class="sb-pill-btn" bindtap="closeGreetingBox">收好</button>
           </view>
         </block>
         <view wx:else class="ai-card-loading">
-          <text class="ai-loading-text">今日远方来信准备中</text>
-          <button class="sb-pill-btn is-brand" bindtap="refreshDailyCard">生成今日来信</button>
+          <text class="ai-loading-text">今日明信片准备中</text>
+          <button class="sb-pill-btn is-brand" bindtap="refreshDailyCard">生成今日明信片</button>
         </view>
       </view>
     </view>
 
-    <!-- Tab 2: Received Letters Gallery -->
+    <!-- Tab 2: Received Pure-Text Postcards -->
     <block wx:else>
       <view wx:if="{{!receivedCards.length}}" class="greeting-empty-card">
-        <text class="greeting-empty-icon">✉</text>
-        <text class="greeting-empty-title">信箱里还没有远方来信</text>
-        <text class="greeting-empty-copy">先寄一封远方来信给搭子吧，对方打开屏幕时会收到带火漆印的信封，收到的每一封信都会永久珍藏在这里。</text>
-        <button class="sb-pill-btn is-brand" data-tab="today" bindtap="switchGreetingTab">去寄一封远方来信</button>
+        <view class="greeting-empty-stamp">
+          <text class="greeting-empty-icon">✦</text>
+          <text class="greeting-empty-stamp-label">POSTCARD</text>
+        </view>
+        <text class="greeting-empty-title">还没有收到明信片</text>
+        <text class="greeting-empty-copy">先寄一张文字明信片给搭子吧，对方打开时会收到一次你的心意，收到的每一张都会珍藏在这里。</text>
+        <button class="sb-pill-btn is-brand" data-tab="today" bindtap="switchGreetingTab">去寄一张明信片</button>
       </view>
       <block wx:else>
         <swiper class="gallery-swiper greeting-received-swiper" current="{{receivedIndex}}" previous-margin="36rpx" next-margin="36rpx" bindchange="onReceivedCardChange">
           <swiper-item wx:for="{{receivedCards}}" wx:key="id" class="gallery-swiper-item">
-            <view class="art-ticket-card {{receivedIndex === index ? 'is-active' : 'is-side'}}">
-              <view class="art-ticket-frame curated-art-{{item.artStyle || 'twilight'}}">
-                <image class="art-ticket-img" src="{{item.displayImage || item.imageUrl || '/assets/greeting-cards/ghibli-twilight.jpg'}}" mode="aspectFill" data-src="{{item.displayImage || item.imageUrl || '/assets/greeting-cards/ghibli-twilight.jpg'}}" bindtap="previewGreetingArt" />
-                <text class="art-stamp-code">来自 {{item.fromName}}</text>
-                <text class="art-stamp-seal">{{item.openedAt ? (item.tag || '远方来信') : '未拆封 ✦'}}</text>
+            <view class="postcard-sheet {{receivedIndex === index ? 'is-active' : 'is-side'}}">
+              <view class="postcard-inner-frame" aria-hidden="true"></view>
+              <view class="postcard-head">
+                <view class="postcard-meta">
+                  <text class="postcard-eyebrow">POSTCARD · {{item.day}}</text>
+                  <text class="postcard-from">来自 {{item.fromName}}</text>
+                </view>
+                <view class="postcard-stamp">
+                  <text class="postcard-stamp-mark">✦</text>
+                  <text class="postcard-stamp-tag">{{item.openedAt ? (item.tag || '明信片') : '新收到'}}</text>
+                </view>
               </view>
-              <view class="art-ticket-seam"><view class="art-seam-line"></view></view>
-              <view class="art-ticket-body">
+              <view class="postcard-divider"></view>
+              <view class="postcard-body">
                 <view class="sb-accent-bar"></view>
                 <text wx:if="{{item.title}}" class="greeting-card-title">「{{item.title}}」</text>
                 <text class="sb-quote">{{item.text}}</text>
                 <text class="sb-sign">— {{item.fromName}} 寄给 {{item.toName || '我'}} · {{item.day}}</text>
               </view>
-              <view class="art-ticket-foot">
-                <text class="sb-link" aria-role="button" data-index="{{index}}" bindtap="reopenReceivedEnvelope">✉ 拆信封重温</text>
-                <text wx:if="{{item.displayImage || item.imageUrl}}" class="sb-link is-brand" aria-role="button" data-src="{{item.displayImage || item.imageUrl}}" bindtap="previewGreetingArt">保存大图</text>
-                <text wx:else class="sb-link is-brand" aria-role="button" data-id="{{item.fromUserId}}" bindtap="replyToReceivedCard">回寄一封 ›</text>
+              <view class="postcard-foot">
+                <text class="sb-link" aria-role="button" data-index="{{index}}" bindtap="reopenReceivedEnvelope">展开重温</text>
+                <text class="sb-link is-brand" aria-role="button" data-id="{{item.fromUserId}}" bindtap="replyToReceivedCard">回寄一张 ›</text>
               </view>
             </view>
           </swiper-item>
@@ -442,6 +478,167 @@
         </view>
       </block>
     </block>
+  </view>
+</view>
+
+<!-- Shared Event Wishing Jar Hub Modal (3D Multi-Color Jar + Daily Heart Tasks + Collaborative Skin Unlock) -->
+<view wx:if="{{jarModalOpen}}" class="ai-card-backdrop jar-hub-backdrop {{themeClass}}" catchtap="closeJarModal">
+  <view class="jar-hub-sheet" catchtap="noop">
+    <view class="jar-hub-head">
+      <view class="jar-hub-head-copy">
+        <text class="jar-hub-title">{{eventTitleDisplay || '这场相聚'}} · 共同漂流瓶</text>
+        <text class="jar-hub-sub">每人一种心色，一起把心意收进漂流瓶</text>
+      </view>
+      <view class="jar-hub-head-right">
+        <text class="jar-hub-help-btn" aria-role="button" data-tab="rules" bindtap="switchJarTab">? 玩法</text>
+        <text class="jar-hub-total-pill">{{jarTotalHearts}} 颗心</text>
+        <text class="jar-hub-close" aria-role="button" aria-label="关闭漂流瓶" bindtap="closeJarModal">×</text>
+      </view>
+    </view>
+
+    <view class="jar-hub-stage">
+      <wishing-jar id="wishing-jar-modal" useHeartMode="{{true}}" entries="{{jarEntries}}" totalHearts="{{jarTotalHearts}}" nextGoal="{{jarNextSkinGoal}}" percent="{{displayAnticipation}}" colors="{{jarColors}}" skin="{{skin}}" dark="{{isDark}}"
+        paused="{{!jarModalOpen}}" bind:jartap="onJarTap" bind:jarinteract="startAnticipationMotion" />
+      <view wx:if="{{jarColorSegments.length}}" class="jar-color-bar" aria-hidden="true">
+        <view wx:for="{{jarColorSegments}}" wx:key="id" class="jar-color-seg" style="width: {{item.percent}}%; background: {{item.color}};"></view>
+      </view>
+      <view wx:if="{{jarMembers.length}}" class="jar-member-legend">
+        <view wx:for="{{jarMembers}}" wx:key="id" class="jar-member-chip {{item.isSelf ? 'is-self' : ''}}">
+          <view class="jar-member-dot" style="background: {{item.color}};"></view>
+          <text class="jar-member-name">{{item.name}}</text>
+          <text class="jar-member-count">{{item.count}}心</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="jar-hub-tabs">
+      <view class="jar-hub-tab {{jarModalTab === 'tasks' ? 'is-active' : ''}}" data-tab="tasks" bindtap="switchJarTab">
+        <text>今日心意</text>
+        <text wx:if="{{pendingTaskCount}}" class="jar-hub-tab-badge">{{pendingTaskCount}}</text>
+      </view>
+      <view class="jar-hub-tab {{jarModalTab === 'skins' ? 'is-active' : ''}}" data-tab="skins" bindtap="switchJarTab">
+        <text>主题皮肤</text>
+        <text wx:if="{{claimableSkinCount}}" class="jar-hub-tab-badge is-brand">{{claimableSkinCount}}</text>
+      </view>
+      <view class="jar-hub-tab {{jarModalTab === 'rules' ? 'is-active' : ''}}" data-tab="rules" bindtap="switchJarTab">
+        <text>玩法</text>
+      </view>
+    </view>
+
+    <scroll-view class="jar-hub-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+      <view wx:if="{{jarModalTab === 'tasks'}}" class="jar-tab-pane">
+        <view wx:if="{{!jarRulesViewed}}" class="jar-first-guide-banner" aria-role="button" data-tab="rules" bindtap="switchJarTab">
+          <text class="jar-first-guide-copy">✦ 初次遇见漂流瓶？看看心意与皮肤玩法</text>
+          <text class="jar-first-guide-link">查看 ›</text>
+        </view>
+        <view class="jar-streak-card">
+          <view class="jar-streak-head">
+            <text class="jar-streak-title">✦ 连续来访 {{heartStreak.days}} 天</text>
+            <text class="jar-streak-hint">再坚持 {{heartStreak.daysToNext}} 天额外投 +{{heartStreak.nextReward}} 心</text>
+          </view>
+          <view class="jar-streak-track">
+            <view wx:for="{{streakSlots}}" wx:key="day" class="jar-streak-node {{item.lit ? 'is-lit' : ''}} {{item.bonus ? 'is-milestone' : ''}}">
+              <view class="jar-streak-dot">{{item.lit ? '✓' : item.day}}</view>
+              <text class="jar-streak-cap">{{item.bonus ? '+' + item.bonus + '心' : 'D' + item.day}}</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="jar-resonance-card {{jarResonance.done ? 'is-done' : ''}}">
+          <view class="jar-resonance-row">
+            <text class="jar-resonance-title">今日搭子同频加成</text>
+            <text class="jar-resonance-stat">{{jarResonance.done ? (jarResonance.activeCount + '/' + (jarResonance.memberTotal || jarResonance.targetCount) + ' 人同频 ✓') : (jarResonance.activeCount + '/' + jarResonance.targetCount + ' 人已投心')}}</text>
+          </view>
+          <text class="jar-resonance-copy">{{jarResonance.done ? '本场搭子今日已同频，参与成员已各向瓶内额外掉落 +1 颗专属心 ✦' : '今天和搭子一起在本场投心，双方各向瓶内额外掉落 +1 颗专属色心'}}</text>
+        </view>
+
+        <view class="jar-task-list">
+          <view wx:for="{{heartTasks}}" wx:key="id" class="jar-task-row {{item.done ? 'is-done' : ''}}">
+            <view class="jar-task-info">
+              <view class="jar-task-title-line">
+                <text class="jar-task-title">{{item.title}}</text>
+                <text class="jar-task-reward">+{{item.reward}} 心</text>
+              </view>
+              <text class="jar-task-desc">{{item.desc}}</text>
+            </view>
+            <text wx:if="{{item.done}}" class="jar-task-done-pill">✓ 已完成</text>
+            <view wx:else class="jar-task-go-btn" aria-role="button" data-task="{{item.id}}" bindtap="handleHeartTaskAction">{{item.actionLabel}}</view>
+          </view>
+        </view>
+      </view>
+
+      <view wx:elif="{{jarModalTab === 'skins'}}" class="jar-tab-pane">
+        <text class="jar-skin-tip">瓶中满对应心数即可永久领取皮肤，瓶里的心不会减少 ✦</text>
+        <view class="jar-skin-grid">
+          <view wx:for="{{skinCatalog}}" wx:key="id" class="jar-skin-card {{item.active ? 'is-active' : ''}}">
+            <view class="jar-skin-swatch" style="background: {{item.previewBg}};">
+              <view class="jar-skin-dot" style="background: {{item.previewAccent}};"></view>
+              <view class="jar-skin-dot is-sub" style="background: {{item.previewAccent2}};"></view>
+              <text class="jar-skin-badge" style="color: {{item.previewAccent}};">{{item.badge}}</text>
+            </view>
+            <text class="jar-skin-name">{{item.name}}</text>
+            <text class="jar-skin-tag">{{item.cost ? ('瓶中满 ' + item.cost + ' 颗心解锁') : item.desc}}</text>
+
+            <view wx:if="{{item.cost && !item.owned}}" class="jar-skin-progress-wrap">
+              <view class="jar-skin-bar"><view class="jar-skin-bar-fill" style="width: {{item.progressPercent}}%;"></view></view>
+              <text class="jar-skin-progress-text">{{item.progress}}/{{item.cost}} 心</text>
+            </view>
+
+            <view class="jar-skin-actions">
+              <text wx:if="{{item.active && item.owned}}" class="jar-skin-btn is-owned-active">使用中 ✓</text>
+              <view wx:elif="{{item.owned}}" class="jar-skin-btn is-equip" aria-role="button" data-skin="{{item.id}}" bindtap="equipSkinFromJar">立即换上</view>
+              <view wx:elif="{{item.canClaim}}" class="jar-skin-btn is-claim" aria-role="button" data-skin="{{item.id}}" bindtap="claimSkinFromJar">免费永久领取 ✦</view>
+              <block wx:elif="{{item.trialActive}}">
+                <text class="jar-skin-trial-note">{{item.trialLabel}}</text>
+                <view wx:if="{{!item.active}}" class="jar-skin-btn is-equip" aria-role="button" data-skin="{{item.id}}" bindtap="equipSkinFromJar">换上试穿</view>
+                <text wx:else class="jar-skin-btn is-trial-active">试穿使用中</text>
+              </block>
+              <block wx:else>
+                <text wx:if="{{item.needsOwnHeart}}" class="jar-skin-lock-note">投 1 颗你的心即可领取</text>
+                <view wx:else class="jar-skin-lock-row">
+                  <view wx:if="{{!item.trialUsed}}" class="jar-skin-btn is-try" aria-role="button" data-skin="{{item.id}}" bindtap="trySkinFromJar">试穿 24h</view>
+                  <text class="jar-skin-lock-pill">还差 {{item.remainingHearts}} 心</text>
+                </view>
+              </block>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view wx:else class="jar-tab-pane">
+        <view class="jar-rules-list">
+          <view class="jar-rule-card">
+            <text class="jar-rule-num">01</text>
+            <view class="jar-rule-body">
+              <text class="jar-rule-title">每人一色 · 共有一个漂流瓶</text>
+              <text class="jar-rule-desc">每场相聚都有独立的漂流瓶，每位搭子对应一种心色，彼此的每一次惦记都会落进同一个玻璃瓶。</text>
+            </view>
+          </view>
+          <view class="jar-rule-card">
+            <text class="jar-rule-num">02</text>
+            <view class="jar-rule-body">
+              <text class="jar-rule-title">日常互动 · 同频与连访礼遇</text>
+              <text class="jar-rule-desc">每天记录心情、拍一拍、寄明信片、更新状态或留下足迹，都会落入 +1 颗心；当天和搭子一起互动各多收 +1 颗同频心；连续来访 3 天 +2 颗、7 天 +5 颗。</text>
+            </view>
+          </view>
+          <view class="jar-rule-card">
+            <text class="jar-rule-num">03</text>
+            <view class="jar-rule-body">
+              <text class="jar-rule-title">解锁限定皮肤 · 瓶心只增不减</text>
+              <text class="jar-rule-desc">瓶内满 12 / 24 / 36 颗心且你也落过心意，即可永久领取限定主题皮肤，不会消耗瓶里的心；每套限定皮肤还可免费试穿 24 小时。</text>
+            </view>
+          </view>
+          <view class="jar-rule-card">
+            <text class="jar-rule-num">04</text>
+            <view class="jar-rule-body">
+              <text class="jar-rule-title">摇晃互动 · 满 20 心降心心雨</text>
+              <text class="jar-rule-desc">手指拖动瓶身或倾斜手机可摇晃瓶内彩心；瓶内满 20 颗心后，晃一晃手机或轻点上方大瓶身即可触发全屏心心雨 ✦</text>
+            </view>
+          </view>
+        </view>
+        <view class="jar-rules-cta" aria-role="button" data-tab="tasks" bindtap="switchJarTab">去点亮今日心意 ›</view>
+      </view>
+    </scroll-view>
   </view>
 </view>
 

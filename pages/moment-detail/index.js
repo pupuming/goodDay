@@ -6,6 +6,7 @@ const navigation = require('../../utils/navigation')
 const momentActions = require('../../utils/moment-actions')
 const commentView = require('../../utils/comment-view')
 const { renderEmoji, firstGrapheme } = require('../../utils/emoji')
+const ai = require('../../utils/ai')
 
 Page({
   data: { loading: true, syncFailed: false, event: {}, moment: {}, comments: [], profileAvatars: {}, commentCount: 0, imageIndex: 0, topInset: 32, themeClass: '', commentDraft: '', canSend: false, commentMode: '', commentTarget: '', targetLabel: '', commentFocus: false, keyboardHeight: 0, commentBusy: false },
@@ -85,7 +86,13 @@ Page({
       const saved = this.data.commentMode === 'edit'
         ? await store.updateMomentComment(this.eventId, this.momentId, this.data.commentTarget, user.id, text)
         : await store.addMomentComment(this.eventId, this.momentId, { id: user.id, name: user.name }, text, this.data.commentTarget || '', requestId)
-      if (saved) { this.resetCommentInput(); this.loadMoment() }
+      if (saved) {
+        this.resetCommentInput()
+        this.loadMoment()
+        if (this.data.commentMode !== 'edit' && this.eventId) {
+          ai.claimHeartTask({ eventId: this.eventId, taskType: 'social' }).catch(() => {})
+        }
+      }
       else wx.showToast({ title: '评论未能保存，请重试', icon: 'none' })
     } finally { this.setData({ commentBusy: false }) }
   },

@@ -120,7 +120,7 @@ test('V3 旗舰升级：杂志风大图首屏、1~5+人自适应搭子排布、�
   assert.doesNotMatch(homeWxml, /flying-heart/)
   assert.match(homeJs, /patMember\(/)
   assert.match(homeJs, /onJarTap\(/)
-  assert.match(homeJs, /increaseAnticipation\([^)]*5\)/)
+  assert.match(homeJs, /triggerHeartTask\('pat'/)
 
   // 文艺渐现心情页
   assert.match(homeWxml, /entry-stagger/)
@@ -210,6 +210,13 @@ test('V4 趣味交互与小红书1:1评论：拍一拍AI头顶气泡、弹性连
   for (const skin of ['default', 'christmas', 'disney', 'birthday']) {
     assert.ok(fs.existsSync(require.resolve(`../assets/companion/puppy-${skin}.png`)), `缺少 puppy-${skin}.png`)
   }
-  assert.match(homeWxml, /远方来信/, '送贺卡入口应更名为远方来信')
+  assert.match(homeWxml, /明信片/, '送贺卡/信封入口应升级为纯文字明信片')
+  assert.doesNotMatch(homeWxml, /远方来信|信封|火漆印|art-ticket-img|previewGreetingArt/, '明信片功能不应再包含信封文案或配图')
+  const postcardWxml = read('../components/greeting-envelope/index.wxml')
+  const postcardJs = read('../components/greeting-envelope/index.js')
+  assert.match(postcardWxml, /明信片/)
+  assert.doesNotMatch(postcardWxml, /<image\b|信封|火漆印/, '收信明信片组件不应包含图片或信封元素')
+  assert.match(postcardJs, /ai\.openGreetingCard\(card\.id\)/, '明信片首次展示应立即标记已收信避免每次开屏重复弹出')
+  assert.match(homeJs, /gooddays-seen-postcards:/, '首页应持久化记录已收明信片 ID，防止重复开屏展示')
   assert.match(dynamicWxml, /hydrated && !moments\.length/, '动态页空态需由 hydrated 守卫防首帧闪空')
 })

@@ -257,9 +257,27 @@ Component({
       this.setData({ messages: msgs.slice(-24), scrollAnchor: 'ai-bottom-anchor' })
 
       if (data.uiAction?.type === 'setSkin' && data.uiAction.skin) {
-        const nextSrc = PUPPY_SRC_MAP[data.uiAction.skin] || PUPPY_SRC_MAP.default
-        this.setData({ puppySrc: nextSrc })
-        this.triggerEvent('skinchange', { skin: data.uiAction.skin })
+        const targetSkin = data.uiAction.skin
+        const userId = store.getState?.()?.user?.id || ''
+        const access = targetSkin === 'default'
+          ? { owned: true, trialActive: false }
+          : themeManager.getSkinAccess(targetSkin, userId)
+        if (access.owned || access.trialActive) {
+          const nextSrc = PUPPY_SRC_MAP[targetSkin] || PUPPY_SRC_MAP.default
+          this.setData({ puppySrc: nextSrc })
+          this.triggerEvent('skinchange', { skin: targetSkin })
+        } else {
+          const meta = themeManager.getSkinMeta(targetSkin)
+          const tipMsgs = [
+            ...this.data.messages,
+            {
+              id: `sk-${Date.now()}`,
+              role: 'ai',
+              text: `「${meta.name}」还没解锁哦，点首页右上角漂流瓶可以免费试穿 24 小时，或漂流瓶满 ${meta.cost} 颗心永久领取 ✦`
+            }
+          ]
+          this.setData({ messages: tipMsgs.slice(-24), scrollAnchor: 'ai-bottom-anchor' })
+        }
       }
       if (data.easterEgg && data.easterEgg.eggType === 'pupu') {
         const eggPayload = { ...data.easterEgg, isRemote: false }
@@ -286,7 +304,11 @@ Component({
       }
       const nextQuest = res.data.quest
       this.setData({ [`messages[${msgIdx}].quest`]: nextQuest })
-      this.triggerEvent('questupdate', { quest: nextQuest, rewardUnlocked: Boolean(res.data.rewardUnlocked) })
+      this.triggerEvent('questupdate', {
+        quest: nextQuest,
+        rewardUnlocked: Boolean(res.data.rewardUnlocked),
+        heartAward: res.data.heartAward || null
+      })
       wx.showToast({ title: res.data.rewardUnlocked ? nextQuest.rewardText : '打卡成功，快叫其他搭子接力！', icon: 'none' })
     }
   }

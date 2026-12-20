@@ -1,6 +1,7 @@
 const store = require('../../utils/store')
 const date = require('../../utils/date')
 const { newRequestId } = require('../../utils/moment-actions')
+const ai = require('../../utils/ai')
 
 function commentRows(moment, userId) {
   const comments = moment?.comments || []
@@ -142,6 +143,9 @@ Component({
         if (saved && !this.detached) {
           this.resetCommentInput()
           this.applyWriteResult(saved, true)
+          if (commentMode !== 'edit' && commentEventId) {
+            ai.claimHeartTask({ eventId: commentEventId, taskType: 'social' }).catch(() => {})
+          }
         }
       } finally { if (!this.detached) this.setData({ commentBusy: false }) }
     },

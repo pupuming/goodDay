@@ -23,15 +23,31 @@ function makeTiltStyle(gammaDeg = 0, betaDeg = 0) {
   return `transform: perspective(460rpx) rotateY(${ry}deg) rotateX(${rx}deg) rotateZ(${rz}deg);`
 }
 
+function buildCaption(totalHearts, nextGoal, percent, useHeartMode, customCaption = '') {
+  if (customCaption) return customCaption
+  if (!useHeartMode) return `${Math.max(0, Math.min(100, Math.round(Number(percent) || 0)))}%`
+  const count = Math.max(0, Math.round(Number(totalHearts) || 0))
+  if (nextGoal && Number(nextGoal.cost) > 0) {
+    return count >= nextGoal.cost ? `已攒 ${count} 颗心 · 可领皮肤` : `下一皮肤目标 · ${count}/${nextGoal.cost} 心`
+  }
+  return count >= 20 ? `满瓶 · 已攒 ${count} 颗心` : `已攒 ${count} 颗心`
+}
+
 Component({
   properties: {
     percent: {
       type: Number,
       value: 0,
       observer(val) {
+        if (this.data.useHeartMode) return
         const clamped = Math.max(0, Math.min(100, Math.round(Number(val) || 0)))
         const mistOpacity = (0.16 + (clamped / 100) * 0.84).toFixed(2)
-        this.setData({ displayPercent: clamped, isFull: clamped >= 100, mistOpacity })
+        this.setData({
+          displayPercent: clamped,
+          isFull: clamped >= 100,
+          mistOpacity,
+          captionText: `${clamped}%`
+        })
         if (this.world) {
           const justDropped = this.lastDropAt && Date.now() - this.lastDropAt < 650
           if (!justDropped) {
@@ -39,6 +55,57 @@ Component({
             this.wake()
           }
         }
+      }
+    },
+    useHeartMode: {
+      type: Boolean,
+      value: false
+    },
+    entries: {
+      type: Array,
+      value: [],
+      observer(val) {
+        if (!this.data.useHeartMode) return
+        const list = Array.isArray(val) ? val : []
+        if (this.world) {
+          const prevIds = new Set(this.world.hearts.map(h => h.id))
+          const hasNewEntry = list.some((e, i) => !prevIds.has(e?.id || `e-${i}`))
+          physics.syncEntries(this.world, list, true)
+          if (hasNewEntry) {
+            clearTimeout(this.dropGlowTimer)
+            this.setData({ dropping: true, renderedHearts: formatHearts(this.world.hearts) })
+            this.dropGlowTimer = setTimeout(() => {
+              if (!this.detached) this.setData({ dropping: false })
+            }, 620)
+          } else {
+            this.setData({ renderedHearts: formatHearts(this.world.hearts) })
+          }
+          this.wake()
+        }
+      }
+    },
+    totalHearts: {
+      type: Number,
+      value: 0,
+      observer() {
+        if (!this.data.useHeartMode) return
+        this.refreshHeartCaption()
+      }
+    },
+    nextGoal: {
+      type: Object,
+      value: null,
+      observer() {
+        if (!this.data.useHeartMode) return
+        this.refreshHeartCaption()
+      }
+    },
+    caption: {
+      type: String,
+      value: '',
+      observer() {
+        if (!this.data.useHeartMode) return
+        this.refreshHeartCaption()
       }
     },
     colors: {
@@ -64,6 +131,7 @@ Component({
   },
   data: {
     displayPercent: 0,
+    captionText: '0%',
     isFull: false,
     mistOpacity: '0.24',
     dropping: false,
@@ -72,14 +140,21 @@ Component({
   },
   lifetimes: {
     ready() {
-      const clamped = Math.max(0, Math.min(100, Math.round(Number(this.data.percent) || 0)))
+      const useHearts = Boolean(this.data.useHeartMode)
+      const count = Math.max(0, Math.round(Number(this.data.totalHearts) || 0))
+      const clamped = useHearts
+        ? Math.min(100, Math.round((count / 20) * 100))
+        : Math.max(0, Math.min(100, Math.round(Number(this.data.percent) || 0)))
       const mistOpacity = (0.16 + (clamped / 100) * 0.84).toFixed(2)
-      this.world = physics.createWorld(clamped, this.data.colors)
+      this.world = useHearts
+        ? physics.createWorld(clamped, this.data.colors, Array.isArray(this.data.entries) ? this.data.entries : [])
+        : physics.createWorld(clamped, this.data.colors)
       this.quietFrames = 0
       this.setData({
         displayPercent: clamped,
-        isFull: clamped >= 100,
+        isFull: useHearts ? count >= 20 : clamped >= 100,
         mistOpacity,
+        captionText: buildCaption(count, this.data.nextGoal, clamped, useHearts, this.data.caption),
         renderedHearts: formatHearts(this.world.hearts)
       })
       if (!this.data.paused) this.wake()
@@ -91,6 +166,17 @@ Component({
     }
   },
   methods: {
+    refreshHeartCaption() {
+      const count = Math.max(0, Math.round(Number(this.data.totalHearts) || 0))
+      const ratio = Math.min(1, count / 20)
+      const mistOpacity = (0.16 + ratio * 0.84).toFixed(2)
+      this.setData({
+        displayPercent: Math.round(ratio * 100),
+        isFull: count >= 20,
+        mistOpacity,
+        captionText: buildCaption(count, this.data.nextGoal, 0, true, this.data.caption)
+      })
+    },
     wake() {
       if (this.detached || this.data.paused || !this.world) return
       this.quietFrames = 0
@@ -157,7 +243,7 @@ Component({
       if (!touch || !this.dragStart || !this.world) return
       const dx = touch.pageX - this.dragStart.x
       const dy = touch.pageY - this.dragStart.y
-      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) this.dragMoved = true
+      if (Math.abs(dx) > 12 || Math.abs(dy) > 12) this.dragMoved = true
       const gx = Math.max(-65, Math.min(65, dx * 0.95))
       const gy = Math.max(-45, Math.min(60, -dy * 0.75))
       physics.setGravityFromTilt(this.world, gx, gy)

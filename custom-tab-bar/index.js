@@ -98,6 +98,15 @@ Component({
     onAssistantSkinChange(event) {
       const skin = event.detail?.skin
       if (!skin) return
+      const userId = store.getState?.()?.user?.id || ''
+      if (skin !== 'default') {
+        const access = themeManager.getSkinAccess(skin, userId)
+        if (!access.owned && !access.trialActive) {
+          const meta = themeManager.getSkinMeta(skin)
+          wx.showToast({ title: `「${meta.name}」需漂流瓶满 ${meta.cost} 颗心解锁（可点漂流瓶免费试穿 24h）`, icon: 'none', duration: 2800 })
+          return
+        }
+      }
       const res = themeManager.setSkin(skin)
       const page = getCurrentPages().slice(-1)[0]
       if (page) {

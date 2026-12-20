@@ -44,6 +44,7 @@ function recordAnticipation(event, actionType, actionId) {
 }
 function getState() {
   if (cloudData) return cloudData.getState()
+  if (typeof wx === 'undefined' || typeof wx.getStorageSync !== 'function') return null
   return wx.getStorageSync(STORAGE_KEY) || null
 }
 
@@ -381,7 +382,10 @@ function deleteMomentComment(eventId, momentId, commentId, actorId) {
 }
 
 function getSettings() {
-  return { theme: 'light', ...(wx.getStorageSync(SETTINGS_KEY) || {}) }
+  const saved = (typeof wx !== 'undefined' && typeof wx.getStorageSync === 'function')
+    ? (wx.getStorageSync(SETTINGS_KEY) || {})
+    : {}
+  return { theme: 'light', ...saved }
 }
 
 function saveSettings(settings) {

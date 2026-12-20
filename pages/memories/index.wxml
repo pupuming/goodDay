@@ -5,7 +5,7 @@
     <text class="memory-heading">走过的地方</text>
 
     <view class="memory-map-stage">
-      <cloud-companion class="memory-cloud-perch" compact="{{true}}" dark="{{!!themeClass}}" bind:tapcompanion="openAICompanion" />
+      <cloud-companion class="memory-cloud-perch" compact="{{true}}" skin="{{skin}}" dark="{{!!themeClass}}" bind:tapcompanion="openAICompanion" />
       <view class="memory-map-frame">
         <map id="memory-map" class="memory-map" latitude="{{center.latitude}}" longitude="{{center.longitude}}"
           scale="{{scale}}" min-scale="{{3}}" max-scale="{{20}}" markers="{{markers}}" polyline="{{polylines}}" circles="{{circles}}"

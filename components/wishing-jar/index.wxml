@@ -4,10 +4,7 @@
     <!-- Layer 0: Soft 3D caustic ground reflection -->
     <view class="bottle-caustic"></view>
 
-    <!-- Layer 1: 3D Spherical Crystal Ball Stopper (levitates softly when 100%) -->
-    <view class="bottle-orb-stopper"></view>
-
-    <!-- Layer 2: Back Volumetric 3D Hand-Blown Glass Shell + Thick Base Meniscus -->
+    <!-- Layer 1: Back Volumetric Wide-Mouth Open Drift Bottle Shell -->
     <view class="bottle-body bottle-shell-back"></view>
     <view class="bottle-ambient-mist" style="opacity: {{mistOpacity}};"></view>
     <view wx:if="{{dropping}}" class="neck-drop-glow"></view>
@@ -20,5 +17,5 @@
     <!-- Layer 4: Front 3D Curved Studio Specular Highlights, Rim & Thick Crystal Bottom Refraction -->
     <view class="bottle-shell-front"></view>
   </view>
-  <text class="jar-caption {{isFull ? 'is-full-text' : ''}}">{{displayPercent}}%</text>
+  <text class="jar-caption {{isFull ? 'is-full-text' : ''}}">{{captionText}}</text>
 </view>

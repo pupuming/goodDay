@@ -7,7 +7,6 @@ const root = path.resolve(__dirname, '..')
 const template = fs.readFileSync(path.join(root, 'pages/home/index.wxml'), 'utf8')
 const styles = fs.readFileSync(path.join(root, 'pages/home/index.wxss'), 'utf8')
 const pageSource = fs.readFileSync(path.join(root, 'pages/home/index.js'), 'utf8')
-const preview = fs.readFileSync(path.join(root, 'output/1217心情弹出页调整预览.html'), 'utf8')
 
 test('MUD-UI-001 页面保留六种心情并使用两列等宽网格', () => {
   assert.deepEqual([...template.matchAll(/data-mood="{{item\.label}}"/g)].length, 1)
@@ -21,11 +20,11 @@ test('MUD-UI-001 页面保留六种心情并使用两列等宽网格', () => {
   assert.match(styles, /\.entry-moods\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/)
   assert.match(styles, /\.entry-mood\s*\{[^}]*width:\s*auto[^}]*min-width:\s*0/)
   assert.match(styles, /\.entry-mood\s*\{[^}]*box-sizing:\s*border-box/)
-  assert.match(template, /class="entry-mood[^"]*" aria-role="button" aria-pressed=/)
+  assert.match(template, /class="entry-mood[^"]*"[^>]*aria-role="button" aria-pressed=/)
 })
 
 test('MUD-UI-002 跳过位于标题区右侧，页面删除入口已移除', () => {
-  assert.match(template, /class="entry-heading"[\s\S]*class="entry-skip[^\"]*"[\s\S]*跳过/)
+  assert.match(template, /class="entry-heading[^"]*"[\s\S]*class="entry-skip[^\"]*"[\s\S]*跳过/)
   assert.doesNotMatch(template, /clear-entry-mood/)
   assert.doesNotMatch(template, /清除今日心情/)
   assert.match(styles, /\.entry-heading\s*\{[^}]*display:\s*flex[^}]*justify-content:\s*space-between/)
@@ -35,7 +34,7 @@ test('MUD-UI-002 跳过位于标题区右侧，页面删除入口已移除', () 
 })
 
 test('MUD-UI-003 可见范围是整行可点击控件，默认开启状态有选中样式', () => {
-  assert.ok(template.includes("class=\"entry-visibility {{entryMoodShared ? 'checked' : ''}} {{entrySaving ? 'disabled' : ''}}\""))
+  assert.match(template, /class="entry-visibility[^"]*\{\{entryMoodShared \? 'checked' : ''\}\} \{\{entrySaving \? 'disabled' : ''\}\}"/)
   assert.ok(template.includes('aria-pressed="{{entryMoodShared}}"'))
   assert.ok(template.includes('bindtap="toggleEntryMoodSharing"'))
   assert.match(styles, /\.entry-visibility\.checked \.entry-visibility-icon/)
@@ -43,12 +42,12 @@ test('MUD-UI-003 可见范围是整行可点击控件，默认开启状态有选
   assert.match(pageSource, /entryMoodShared: user\?\.dailyMoodDate === day \? user\.dailyMoodShared !== false : true/)
 })
 
-test('MUD-UI-004 HTML 预览包含六项布局、共享开关和跳过交互', () => {
-  assert.match(preview, /data-mood="开心"/)
-  assert.match(preview, /data-mood="烦躁"/)
-  assert.match(preview, /id="visibility"[^>]*aria-pressed="true"/)
-  assert.match(preview, /id="skip"[^>]*>跳过/)
-  assert.match(preview, /moodButtons\.forEach/)
+test('MUD-UI-004 首页心情弹层包含六项布局、共享开关和跳过交互', () => {
+  assert.match(pageSource, /label: '开心'[\s\S]*label: '烦躁'/)
+  assert.match(template, /class="entry-moods"[\s\S]*wx:for="\{\{entryMoods\}\}"/)
+  assert.match(template, /class="entry-visibility[^"]*"[^>]*aria-pressed="\{\{entryMoodShared\}\}"/)
+  assert.match(template, /class="entry-skip[^"]*"[^>]*bindtap="skipEntry"[^>]*>跳过/)
+  assert.match(pageSource, /selectEntryMood\(event\)/)
 })
 
 test('MUD-FLOW-001 页面交互方法支持切换共享状态并将状态传入保存接口', () => {
@@ -88,7 +87,8 @@ test('MUD-ERR-001 保存失败保留当前选择和开关状态以便重试', ()
 })
 
 test('MUD-REG-001 页面样式使用项目语义色，不引入绿色状态色', () => {
-  const relevant = styles.slice(styles.indexOf('.daily-entry'), styles.indexOf('.dark-theme'))
+  const start = styles.indexOf('.daily-entry')
+  const relevant = styles.slice(start, styles.indexOf('.dark-theme', start))
   assert.doesNotMatch(relevant, /#[0-9a-fA-F]{3,8}/)
   assert.match(relevant, /var\(--color-brand\)/)
   assert.match(relevant, /var\(--color-border\)/)

@@ -8,6 +8,64 @@ const DAILY_VOICE_LIMIT = 30
 const DAILY_IMAGE_LIMIT = 10
 const VALID_EGGS = new Set(['fireworks', 'pupu', 'meteor', 'hug'])
 const VALID_SKINS = new Set(['default', 'christmas', 'disney', 'birthday'])
+const HEART_MEMBER_COLORS = ['#D83B68', '#833AB4', '#F77737', '#FCAF45', '#5B6CFF', '#3A8DDE', '#A05A7A', '#6F6F9B']
+const HEART_TASKS = [
+  { id: 'mood', title: '记录今日心情', desc: '点顶部「今日心情」选此刻状态', reward: 1, actionLabel: '去记录' },
+  { id: 'pat', title: '拍一拍搭子', desc: '轻点搭子头像或拨动弹性连线', reward: 1, actionLabel: '去拍一拍' },
+  { id: 'postcard', title: '寄出一张明信片', desc: '写一张纯文字明信片寄给搭子', reward: 1, actionLabel: '去寄出' },
+  { id: 'status', title: '更新此刻状态', desc: '点击自己头像上方状态胶囊', reward: 1, actionLabel: '去更新' },
+  { id: 'social', title: '留下互动足迹', desc: '发动态、点赞评论或完成盲盒打卡', reward: 1, actionLabel: '去互动' }
+]
+const VALID_HEART_TASKS = new Set(HEART_TASKS.map(t => t.id))
+const SKIN_UNLOCK_CATALOG = [
+  { id: 'default', cost: 0 },
+  { id: 'birthday', cost: 12 },
+  { id: 'christmas', cost: 24 },
+  { id: 'disney', cost: 36 }
+]
+const SKIN_UNLOCK_MAP = Object.fromEntries(SKIN_UNLOCK_CATALOG.map(s => [s.id, s]))
+const SKIN_TRIAL_MS = 24 * 60 * 60 * 1000
+
+function previousDayKey(day) {
+  const match = String(day || '').match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!match) return ''
+  const ms = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) - 86400000
+  const d = new Date(ms)
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
+}
+
+function stableColorIndex(value) {
+  let h = 0
+  for (const ch of String(value)) h = (h * 31 + ch.codePointAt(0)) >>> 0
+  return h % HEART_MEMBER_COLORS.length
+}
+
+function resolveEventMemberColors(event) {
+  const existing = event?.memberColors && typeof event.memberColors === 'object' ? event.memberColors : {}
+  const memberIds = Array.isArray(event?.memberIds) ? event.memberIds : []
+  const colors = {}
+  const used = new Set()
+  for (const uid of memberIds) {
+    const cur = existing[uid]
+    if (cur && HEART_MEMBER_COLORS.includes(cur) && !used.has(cur)) {
+      colors[uid] = cur
+      used.add(cur)
+      continue
+    }
+    const start = stableColorIndex(`${event?.id || ''}:${uid}`)
+    let chosen = HEART_MEMBER_COLORS[start]
+    for (let offset = 0; offset < HEART_MEMBER_COLORS.length; offset += 1) {
+      const candidate = HEART_MEMBER_COLORS[(start + offset) % HEART_MEMBER_COLORS.length]
+      if (!used.has(candidate)) {
+        chosen = candidate
+        break
+      }
+    }
+    colors[uid] = chosen
+    used.add(chosen)
+  }
+  return colors
+}
 
 const hash = value => crypto.createHash('sha256').update(String(value)).digest('hex')
 const cacheId = (...parts) => hash(JSON.stringify(parts)).slice(0, 32)
@@ -118,19 +176,26 @@ function createHandler(deps = {}) {
   }
 
   async function safePut(collection, id, data) {
+    const clean = {}
+    for (const [k, v] of Object.entries(data || {})) {
+      if (k === '_id' || k === '_openid' || v === undefined) continue
+      clean[k] = v
+    }
     try {
-      await getDb().collection(collection).doc(id).set({ data })
+      await getDb().collection(collection).doc(id).set({ data: clean })
       return true
     } catch (error) {
       if (isMissingCollectionError(error)) {
         await ensureCollection(collection)
         try {
-          await getDb().collection(collection).doc(id).set({ data })
+          await getDb().collection(collection).doc(id).set({ data: clean })
           return true
-        } catch (_) {
+        } catch (retryErr) {
+          console.warn(`shiguangAI safePut retry failed (${collection}/${id}):`, retryErr?.message || retryErr)
           return false
         }
       }
+      console.warn(`shiguangAI safePut failed (${collection}/${id}):`, error?.message || error)
       return false
     }
   }
@@ -807,7 +872,7 @@ function createHandler(deps = {}) {
     const picked = filtered[0]
     const docId = picked._id
     if (docId) {
-      await safePut('ai_easter_eggs', docId, { ...picked, _id: undefined, consumedAt: now })
+      await safePut('ai_easter_eggs', docId, { ...picked, consumedAt: now })
     }
     let fromName = picked.fromName || '搭子'
     if (picked.eventId) {
@@ -954,12 +1019,19 @@ function createHandler(deps = {}) {
     const nextIds = alreadyMine ? prevIds : [...prevIds, uid]
     const targetCount = Math.max(1, Number(existing.targetCount) || Math.min(3, profiles.length))
     const justReachedGoal = !alreadyMine && prevIds.length < targetCount && nextIds.length >= targetCount
-    const updated = { ...existing, _id: undefined, completedUserIds: nextIds, updatedAt: now }
+    const updated = { ...existing, completedUserIds: nextIds, updatedAt: now }
     await safePut('ai_group_quests', docId, updated)
+    let heartAward = null
+    if (!alreadyMine) {
+      try {
+        heartAward = await awardEventHeart(uid, event, 'social', day, now, profiles)
+      } catch (_) {}
+    }
     return {
       quest: formatQuestView(updated, profiles, uid),
       newlyCompleted: !alreadyMine,
-      rewardUnlocked: justReachedGoal
+      rewardUnlocked: justReachedGoal,
+      ...(heartAward ? { heartAward } : {})
     }
   }
 
@@ -1254,21 +1326,16 @@ function createHandler(deps = {}) {
     return nick || fallbackLabel(targetId)
   }
 
-  async function hydrateCardImageUrls(cards) {
-    const list = Array.isArray(cards) ? cards : []
-    const fileIds = [...new Set(list.map(c => c?.imageFileID).filter(Boolean))]
-    if (!fileIds.length) return list
-    const urlMap = new Map()
-    try {
-      const res = await getCloud().getTempFileURL({ fileList: fileIds })
-      for (const item of res?.fileList || []) {
-        if (item?.fileID && item?.tempFileURL) urlMap.set(item.fileID, item.tempFileURL)
-      }
-    } catch (_) {}
-    return list.map(card => ({
-      ...card,
-      imageUrl: (card.imageFileID && urlMap.get(card.imageFileID)) || card.imageUrl || card.imageFileID || ''
-    }))
+  function stripPostcardMedia(card) {
+    if (!card || typeof card !== 'object') return card
+    const next = { ...card }
+    delete next._id
+    delete next._openid
+    delete next.imageFileID
+    delete next.imageUrl
+    delete next.artScene
+    delete next.artError
+    return next
   }
 
   async function handleDailyGreetingCard(uid, params, now, day) {
@@ -1280,8 +1347,7 @@ function createHandler(deps = {}) {
     if (!params.forceRefresh) {
       const existing = await safeRead('ai_daily_cards', docId)
       if (existing?.text) {
-        const [hydrated] = await hydrateCardImageUrls([existing])
-        return { card: hydrated, cached: true }
+        return { card: stripPostcardMedia({ ...existing, id: existing.id || docId }), cached: true }
       }
     }
 
@@ -1306,39 +1372,9 @@ function createHandler(deps = {}) {
       parsed = ai.extractJson(res.text)
     } catch (_) {}
 
-    const validStyles = new Set(['twilight', 'sakura', 'castle', 'christmas', 'birthday', 'seaside'])
-    const defaultStyle = skin === 'christmas' ? 'christmas' : skin === 'disney' ? 'castle' : skin === 'birthday' ? 'birthday' : 'twilight'
-    const artStyle = validStyles.has(parsed?.artStyle) ? parsed.artStyle : defaultStyle
-    const title = String(parsed?.title || '今日来信').trim().slice(0, 14)
-    const text = String(parsed?.text || rawText || '把今天最柔软的一束光折进信封里，寄给想念的人。').replace(/^[“"「『]+|[”"」』]+$/g, '').trim().slice(0, 72)
+    const title = String(parsed?.title || '今日明信片').trim().slice(0, 14)
+    const text = String(parsed?.text || rawText || '把今天最柔软的一束光写进明信片里，寄给想念的人。').replace(/^[“"「『]+|[”"」』]+$/g, '').trim().slice(0, 72)
     const tag = String(parsed?.tag || '今日份温柔').trim().slice(0, 8)
-    const artScene = String(parsed?.artScene || '').trim()
-
-    let imageFileID = ''
-    let imageUrl = ''
-    let artSource = 'curated'
-    let artError = ''
-    try {
-      await checkAndBumpQuota(uid, day, 'image')
-      const artPrompt = prompts.greetingCardArtPrompt({
-        artScene,
-        eventTitle: event?.title || '',
-        placeName: placeSummary(event),
-        skin
-      })
-      const art = await ai.callImage({ prompt: artPrompt, aspectRatio: '4:3' })
-      const cloudPath = `ai-greeting-cards/${eventId}/${docId}-${now}.jpg`
-      const uploaded = await getCloud().uploadFile({ cloudPath, fileContent: art.buffer })
-      imageFileID = uploaded?.fileID || ''
-      if (imageFileID) {
-        const res = await getCloud().getTempFileURL({ fileList: [imageFileID] })
-        imageUrl = res?.fileList?.[0]?.tempFileURL || ''
-        artSource = 'minimax'
-      }
-    } catch (err) {
-      artError = err?.upstreamMessage || err?.message || 'minimax_image_unavailable'
-      console.warn('shiguangAI dailyGreetingCard image fallback:', artError)
-    }
 
     const record = {
       id: docId,
@@ -1349,16 +1385,12 @@ function createHandler(deps = {}) {
       title,
       text,
       tag,
-      artStyle,
-      artSource,
-      ...(artError ? { artError: String(artError).slice(0, 120) } : {}),
-      ...(artScene ? { artScene: artScene.slice(0, 200) } : {}),
-      ...(imageFileID ? { imageFileID } : {}),
+      artSource: 'text',
       createdAt: now
     }
     await safePut('ai_daily_cards', docId, record)
     return {
-      card: { ...record, imageUrl: imageUrl || imageFileID || '' },
+      card: stripPostcardMedia(record),
       cached: false
     }
   }
@@ -1366,43 +1398,12 @@ function createHandler(deps = {}) {
   async function handleDailyGreetingCardArt(uid, params, now, day) {
     const event = params.eventId ? await requireMemberEvent(params.eventId, uid) : null
     const eventId = event?.id || 'global'
-    const skin = VALID_SKINS.has(params.skin) ? params.skin : 'default'
     const docId = params.cardId ? validId(params.cardId) : cacheId('dailyGreetingCard', uid, eventId, day)
     const existing = await safeRead('ai_daily_cards', docId)
-    check(existing && existing.userId === uid, '未找到今日来信记录')
-    if (existing.imageFileID && !params.forceRefresh) {
-      const [hydrated] = await hydrateCardImageUrls([existing])
-      return { card: hydrated, cached: true }
-    }
-    await checkAndBumpQuota(uid, day, 'image')
-    const artPrompt = prompts.greetingCardArtPrompt({
-      artScene: existing.artScene || '',
-      eventTitle: event?.title || existing.eventTitle || '',
-      placeName: placeSummary(event),
-      skin
-    })
-    const art = await ai.callImage({ prompt: artPrompt, aspectRatio: '4:3' })
-    const cloudPath = `ai-greeting-cards/${eventId}/${docId}-${now}.jpg`
-    const uploaded = await getCloud().uploadFile({ cloudPath, fileContent: art.buffer })
-    const imageFileID = uploaded?.fileID || ''
-    check(imageFileID, '插画保存失败，请稍后重试')
-    let imageUrl = ''
-    try {
-      const tempRes = await getCloud().getTempFileURL({ fileList: [imageFileID] })
-      imageUrl = tempRes?.fileList?.[0]?.tempFileURL || ''
-    } catch (_) {}
-    const updated = {
-      ...existing,
-      _id: undefined,
-      imageFileID,
-      artSource: 'minimax',
-      artError: '',
-      updatedAt: now
-    }
-    await safePut('ai_daily_cards', docId, updated)
+    check(existing && existing.userId === uid, '未找到今日明信片记录')
     return {
-      card: { ...updated, imageUrl: imageUrl || imageFileID },
-      cached: false
+      card: stripPostcardMedia({ ...existing, id: existing.id || docId }),
+      cached: true
     }
   }
 
@@ -1414,7 +1415,7 @@ function createHandler(deps = {}) {
     check(targetId && targetId !== uid && event.memberIds.includes(targetId), '请选择要寄送的同行搭子')
 
     const text = String(params.text || '').trim().slice(0, 80)
-    check(text, '贺卡内容不能为空')
+    check(text, '明信片内容不能为空')
     const cardId = cacheId('rcvdCard', event.id, uid, targetId, now, Math.random())
     const record = {
       id: cardId,
@@ -1423,22 +1424,25 @@ function createHandler(deps = {}) {
       fromUserId: uid,
       fromName: self?.name || fallbackLabel(uid),
       toUserId: targetId,
-      title: String(params.title || '今日来信').trim().slice(0, 16),
+      title: String(params.title || '今日明信片').trim().slice(0, 16),
       text,
-      tag: String(params.tag || '暖心贺卡').trim().slice(0, 10),
-      artStyle: String(params.artStyle || 'twilight').slice(0, 20),
-      artSource: String(params.artSource || 'curated').slice(0, 20),
-      imageFileID: String(params.imageFileID || params.imageFileId || ''),
+      tag: String(params.tag || '明信片').trim().slice(0, 10),
+      artSource: 'text',
       day: String(params.day || day),
       createdAt: now,
       openedAt: 0
     }
     await safePut('ai_received_cards', cardId, record)
+    let heartAward = null
+    try {
+      heartAward = await awardEventHeart(uid, event, 'postcard', day, now, profiles)
+    } catch (_) {}
     const target = profiles.find(p => p.id === targetId)
     return {
       delivered: true,
-      card: record,
-      toName: target?.name || '搭子'
+      card: stripPostcardMedia(record),
+      toName: target?.name || '搭子',
+      ...(heartAward ? { heartAward } : {})
     }
   }
 
@@ -1454,16 +1458,15 @@ function createHandler(deps = {}) {
         .slice()
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
         .slice(0, 30)
-      const named = await Promise.all(sorted.map(async row => {
+      return Promise.all(sorted.map(async row => {
         const peerId = row[peerField]
         const peerName = await resolveDisplayNameForViewer(peerId, uid, remarkMap)
-        return {
+        return stripPostcardMedia({
           ...row,
           id: row.id || row._id,
           ...(peerField === 'fromUserId' ? { fromName: peerName } : { toName: peerName })
-        }
+        })
       }))
-      return hydrateCardImageUrls(named)
     }
 
     const [received, sent] = await Promise.all([
@@ -1477,12 +1480,306 @@ function createHandler(deps = {}) {
   async function handleOpenGreetingCard(uid, params, now) {
     const cardId = validId(params.cardId || '')
     const doc = await safeRead('ai_received_cards', cardId)
-    check(doc && doc.toUserId === uid, '未找到这张贺卡')
+    check(doc && doc.toUserId === uid, '未找到这张明信片')
+    const openedAt = doc.openedAt || now
     if (!doc.openedAt) {
-      await safePut('ai_received_cards', cardId, { ...doc, _id: undefined, openedAt: now })
+      const saved = await safePut('ai_received_cards', cardId, { ...doc, openedAt })
+      check(saved, '明信片状态更新失败，请稍后重试')
     }
-    const [hydrated] = await hydrateCardImageUrls([{ ...doc, id: cardId, openedAt: doc.openedAt || now }])
-    return { card: hydrated, openedAt: hydrated.openedAt }
+    return {
+      card: stripPostcardMedia({ ...doc, id: cardId, openedAt }),
+      openedAt
+    }
+  }
+
+  async function loadEventHeartJar(event) {
+    const existing = await safeRead('ai_event_hearts', event.id)
+    return {
+      eventId: event.id,
+      totalHearts: Math.max(0, Number(existing?.totalHearts) || 0),
+      memberCounts: existing?.memberCounts && typeof existing.memberCounts === 'object' ? { ...existing.memberCounts } : {},
+      entries: Array.isArray(existing?.entries) ? existing.entries.slice(-30) : [],
+      dailyClaims: existing?.dailyClaims && typeof existing.dailyClaims === 'object' ? { ...existing.dailyClaims } : {},
+      dailyContributors: existing?.dailyContributors && typeof existing.dailyContributors === 'object' ? { ...existing.dailyContributors } : {},
+      resonanceAwardedDays: existing?.resonanceAwardedDays && typeof existing.resonanceAwardedDays === 'object' ? { ...existing.resonanceAwardedDays } : {},
+      resonanceAwardedUsers: existing?.resonanceAwardedUsers && typeof existing.resonanceAwardedUsers === 'object' ? { ...existing.resonanceAwardedUsers } : {},
+      updatedAt: Number(existing?.updatedAt) || 0
+    }
+  }
+
+  async function loadHeartWallet(uid) {
+    const existing = await safeRead('ai_heart_wallets', uid)
+    const unlockedRaw = Array.isArray(existing?.unlockedSkins) ? existing.unlockedSkins : ['default']
+    const unlockedSet = new Set(['default', ...unlockedRaw.filter(id => VALID_SKINS.has(id))])
+    return {
+      userId: uid,
+      unlockedSkins: [...unlockedSet],
+      skinTrials: existing?.skinTrials && typeof existing.skinTrials === 'object' ? { ...existing.skinTrials } : {},
+      streakDays: Math.max(0, Number(existing?.streakDays) || 0),
+      lastActiveDay: String(existing?.lastActiveDay || ''),
+      streakBonusDays: existing?.streakBonusDays && typeof existing.streakBonusDays === 'object' ? { ...existing.streakBonusDays } : {},
+      updatedAt: Number(existing?.updatedAt) || 0
+    }
+  }
+
+  function buildHeartView(uid, event, profiles, jar, wallet, day, now) {
+    const colorMap = resolveEventMemberColors(event)
+    const profileMap = new Map((profiles || []).map(p => [p.id, p]))
+    const memberIds = Array.isArray(event?.memberIds) && event.memberIds.length ? event.memberIds : [uid]
+    const members = memberIds.map(id => {
+      const p = profileMap.get(id)
+      return {
+        id,
+        name: p?.name || fallbackLabel(id),
+        color: colorMap[id] || HEART_MEMBER_COLORS[0],
+        count: Math.max(0, Number(jar.memberCounts?.[id]) || 0),
+        isSelf: id === uid
+      }
+    })
+    const tasks = HEART_TASKS.map(task => ({
+      ...task,
+      done: Boolean(jar.dailyClaims?.[`${day}:${uid}:${task.id}`])
+    }))
+    const todayContributors = Array.isArray(jar.dailyContributors?.[day]) ? jar.dailyContributors[day] : []
+    const resonanceDone = Boolean(jar.resonanceAwardedDays?.[day])
+    const prevDay = previousDayKey(day)
+    const activeStreak = (wallet.lastActiveDay === day || wallet.lastActiveDay === prevDay) ? wallet.streakDays : 0
+    const cycleDay = activeStreak > 0 ? (((activeStreak - 1) % 7) + 1) : 0
+    const nextMilestone = cycleDay < 3 ? 3 : 7
+    const daysToNext = Math.max(1, nextMilestone - cycleDay)
+    const nextReward = nextMilestone === 3 ? 2 : 5
+
+    const ownContribution = Math.max(0, Number(jar.memberCounts?.[uid]) || 0)
+    const unlockedSet = new Set(wallet.unlockedSkins || ['default'])
+    const skins = SKIN_UNLOCK_CATALOG.map(meta => {
+      const owned = unlockedSet.has(meta.id)
+      const trialInfo = wallet.skinTrials?.[meta.id] || null
+      const trialActive = Boolean(!owned && trialInfo && Number(trialInfo.expiresAt) > now)
+      const trialRemainingMs = trialActive ? Math.max(0, Number(trialInfo.expiresAt) - now) : 0
+      const canClaim = Boolean(!owned && meta.cost > 0 && jar.totalHearts >= meta.cost && ownContribution >= 1)
+      const status = owned ? 'owned' : canClaim ? 'claimable' : trialActive ? 'trial' : 'locked'
+      return {
+        id: meta.id,
+        cost: meta.cost,
+        status,
+        owned,
+        canClaim,
+        trialActive,
+        trialUsed: Boolean(trialInfo),
+        trialExpiresAt: trialActive ? Number(trialInfo.expiresAt) : 0,
+        trialRemainingMs,
+        progress: Math.min(jar.totalHearts, meta.cost),
+        remainingHearts: Math.max(0, meta.cost - jar.totalHearts),
+        needsOwnHeart: Boolean(!owned && meta.cost > 0 && jar.totalHearts >= meta.cost && ownContribution < 1)
+      }
+    })
+    const nextSkinGoal = skins.find(s => !s.owned && s.cost > 0) || null
+    const entries = (jar.entries || []).slice(-30).map(item => ({
+      ...item,
+      color: colorMap[item.userId] || item.color || HEART_MEMBER_COLORS[0]
+    }))
+
+    return {
+      jar: {
+        eventId: event.id,
+        eventTitle: event.title || '',
+        totalHearts: jar.totalHearts,
+        ownContribution,
+        ownColor: colorMap[uid] || HEART_MEMBER_COLORS[0],
+        entries,
+        members,
+        resonance: {
+          activeCount: todayContributors.length,
+          targetCount: 2,
+          memberTotal: members.length,
+          done: resonanceDone,
+          mineContributed: todayContributors.includes(uid)
+        },
+        nextSkinGoal: nextSkinGoal ? { id: nextSkinGoal.id, cost: nextSkinGoal.cost, remainingHearts: nextSkinGoal.remainingHearts } : null
+      },
+      wallet: {
+        unlockedSkins: [...unlockedSet],
+        skinTrials: wallet.skinTrials || {},
+        streakDays: activeStreak,
+        lastActiveDay: wallet.lastActiveDay
+      },
+      streak: {
+        days: activeStreak,
+        cycleDay,
+        nextMilestone,
+        daysToNext,
+        nextReward,
+        doneToday: wallet.lastActiveDay === day
+      },
+      tasks,
+      skins,
+      claimableSkinCount: skins.filter(s => s.canClaim).length,
+      pendingTaskCount: tasks.filter(t => !t.done).length
+    }
+  }
+
+  async function awardEventHeart(uid, event, taskType, day, now, profilesObj = null) {
+    check(VALID_HEART_TASKS.has(taskType), '无效的任务类型')
+    const profiles = profilesObj || await loadMemberProfiles(event, uid)
+    const colorMap = resolveEventMemberColors(event)
+    const [jar, wallet] = await Promise.all([
+      loadEventHeartJar(event),
+      loadHeartWallet(uid)
+    ])
+
+    const claimKey = `${day}:${uid}:${taskType}`
+    if (jar.dailyClaims[claimKey]) {
+      return {
+        awarded: false,
+        addedHearts: 0,
+        ownColor: colorMap[uid] || HEART_MEMBER_COLORS[0],
+        resonanceAwarded: false,
+        streakBonus: 0,
+        state: buildHeartView(uid, event, profiles, jar, wallet, day, now)
+      }
+    }
+
+    const ownColor = colorMap[uid] || HEART_MEMBER_COLORS[0]
+    let addedHearts = 0
+    const pushHeart = (targetUid, typeTag, seq = 0) => {
+      const c = colorMap[targetUid] || HEART_MEMBER_COLORS[0]
+      jar.totalHearts += 1
+      jar.memberCounts[targetUid] = (Number(jar.memberCounts[targetUid]) || 0) + 1
+      jar.entries.push({
+        id: cacheId('heart', event.id, targetUid, typeTag, day, now, seq, jar.totalHearts),
+        userId: targetUid,
+        color: c,
+        taskType: typeTag,
+        day,
+        createdAt: now
+      })
+      addedHearts += 1
+    }
+
+    jar.dailyClaims[claimKey] = now
+    pushHeart(uid, taskType, 0)
+
+    // Update personal consecutive active streak & milestone bonus (3-day +2, 7-day +5)
+    let streakBonus = 0
+    const prevDay = previousDayKey(day)
+    if (wallet.lastActiveDay !== day) {
+      wallet.streakDays = wallet.lastActiveDay === prevDay ? wallet.streakDays + 1 : 1
+      wallet.lastActiveDay = day
+      const cyclePos = ((wallet.streakDays - 1) % 7) + 1
+      if (!wallet.streakBonusDays[day] && (cyclePos === 3 || cyclePos === 7)) {
+        streakBonus = cyclePos === 7 ? 5 : 2
+        wallet.streakBonusDays[day] = streakBonus
+        for (let i = 0; i < streakBonus; i += 1) {
+          pushHeart(uid, `streak_${cyclePos}`, i + 1)
+        }
+      }
+    }
+
+    // Check same-day duo/group resonance bonus (>= 2 distinct contributors today -> +1 each!)
+    const contributors = Array.isArray(jar.dailyContributors[day]) ? jar.dailyContributors[day].slice() : []
+    if (!contributors.includes(uid)) contributors.push(uid)
+    jar.dailyContributors[day] = contributors
+
+    // Fair multiplayer resonance: once >= 2 distinct contributors are active today,
+    // EVERY contributor today who hasn't yet received today's resonance heart gets +1 (once/day each).
+    let resonanceAwarded = false
+    if (contributors.length >= 2) {
+      jar.resonanceAwardedDays[day] = jar.resonanceAwardedDays[day] || now
+      const awardedSet = new Set(Array.isArray(jar.resonanceAwardedUsers?.[day]) ? jar.resonanceAwardedUsers[day] : [])
+      contributors.forEach((memberUid, idx) => {
+        if (!awardedSet.has(memberUid)) {
+          awardedSet.add(memberUid)
+          pushHeart(memberUid, 'resonance', 100 + idx)
+          if (memberUid === uid) resonanceAwarded = true
+        }
+      })
+      jar.resonanceAwardedUsers[day] = [...awardedSet]
+    }
+
+    if (jar.entries.length > 30) jar.entries = jar.entries.slice(-30)
+    jar.updatedAt = now
+    wallet.updatedAt = now
+    await Promise.all([
+      safePut('ai_event_hearts', event.id, jar),
+      safePut('ai_heart_wallets', uid, wallet)
+    ])
+
+    return {
+      awarded: true,
+      addedHearts,
+      ownColor,
+      resonanceAwarded,
+      streakBonus,
+      state: buildHeartView(uid, event, profiles, jar, wallet, day, now)
+    }
+  }
+
+  async function handleGetHeartState(uid, params, now, day) {
+    const event = await requireMemberEvent(params.eventId, uid)
+    const [profiles, userDoc, jar] = await Promise.all([
+      loadMemberProfiles(event, uid),
+      safeRead('users', uid),
+      loadEventHeartJar(event)
+    ])
+    // If user already recorded today's mood, automatically award today's mood heart for this event jar
+    if (userDoc?.dailyMoodDate === day && userDoc?.dailyMood && !jar.dailyClaims[`${day}:${uid}:mood`]) {
+      const awarded = await awardEventHeart(uid, event, 'mood', day, now, profiles)
+      return { ...awarded.state, autoAwardedMood: awarded.awarded }
+    }
+    const wallet = await loadHeartWallet(uid)
+    return buildHeartView(uid, event, profiles, jar, wallet, day, now)
+  }
+
+  async function handleClaimHeartTask(uid, params, now, day) {
+    const event = await requireMemberEvent(params.eventId, uid)
+    const taskType = String(params.taskType || '').trim()
+    return awardEventHeart(uid, event, taskType, day, now)
+  }
+
+  async function handleStartSkinTrial(uid, params, now, day) {
+    const skin = String(params.skin || '').trim()
+    const meta = SKIN_UNLOCK_MAP[skin]
+    check(meta && meta.cost > 0, '该皮肤无需试穿')
+    const wallet = await loadHeartWallet(uid)
+    check(!wallet.unlockedSkins.includes(skin), '你已永久拥有这套皮肤')
+    check(!wallet.skinTrials[skin], '这套皮肤已体验过 24 小时免费试穿')
+    wallet.skinTrials[skin] = { startedAt: now, expiresAt: now + SKIN_TRIAL_MS }
+    wallet.updatedAt = now
+    const saved = await safePut('ai_heart_wallets', uid, wallet)
+    check(saved, '试穿开启失败，请稍后重试')
+    const event = params.eventId ? await requireMemberEvent(params.eventId, uid) : null
+    if (event) {
+      const [profiles, jar] = await Promise.all([loadMemberProfiles(event, uid), loadEventHeartJar(event)])
+      return { started: true, skin, expiresAt: wallet.skinTrials[skin].expiresAt, state: buildHeartView(uid, event, profiles, jar, wallet, day, now) }
+    }
+    return { started: true, skin, expiresAt: wallet.skinTrials[skin].expiresAt, wallet }
+  }
+
+  async function handleClaimSkin(uid, params, now, day) {
+    const skin = String(params.skin || '').trim()
+    const meta = SKIN_UNLOCK_MAP[skin]
+    check(meta && meta.cost > 0, '请选择要领取的限定皮肤')
+    const event = await requireMemberEvent(params.eventId, uid)
+    const [profiles, jar, wallet] = await Promise.all([
+      loadMemberProfiles(event, uid),
+      loadEventHeartJar(event),
+      loadHeartWallet(uid)
+    ])
+    if (wallet.unlockedSkins.includes(skin)) {
+      return { claimed: false, alreadyOwned: true, skin, state: buildHeartView(uid, event, profiles, jar, wallet, day, now) }
+    }
+    check(jar.totalHearts >= meta.cost, `共同心愿瓶还差 ${meta.cost - jar.totalHearts} 颗心才能解锁这套皮肤`)
+    const ownContribution = Math.max(0, Number(jar.memberCounts?.[uid]) || 0)
+    check(ownContribution >= 1, '先往这个瓶子里投 1 颗你的心，就能和搭子一起领取皮肤啦')
+    wallet.unlockedSkins = [...new Set([...wallet.unlockedSkins, skin])]
+    wallet.updatedAt = now
+    const saved = await safePut('ai_heart_wallets', uid, wallet)
+    check(saved, '皮肤领取失败，请稍后重试')
+    return {
+      claimed: true,
+      skin,
+      state: buildHeartView(uid, event, profiles, jar, wallet, day, now)
+    }
   }
 
   return async function main(request = {}) {
@@ -1525,6 +1822,11 @@ function createHandler(deps = {}) {
         case 'sendGreetingCard': data = await handleSendGreetingCard(uid, params, now, day); break
         case 'getGreetingBox': data = await handleGetGreetingBox(uid, params); break
         case 'openGreetingCard': data = await handleOpenGreetingCard(uid, params, now); break
+        case 'getHeartState': data = await handleGetHeartState(uid, params, now, day); break
+        case 'claimHeartTask': data = await handleClaimHeartTask(uid, params, now, day); break
+        case 'startSkinTrial': data = await handleStartSkinTrial(uid, params, now, day); break
+        case 'claimSkin':
+        case 'redeemSkin': data = await handleClaimSkin(uid, params, now, day); break
         default: check(false, '未知的 AI 操作')
       }
       return { ok: true, data }

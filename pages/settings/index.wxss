@@ -85,5 +85,9 @@
 .skin-swatch-dot { width: 22rpx; height: 22rpx; border-radius: 50%; }
 .skin-swatch-dot.is-sub { width: 16rpx; height: 16rpx; opacity: .88; }
 .skin-swatch-badge { margin-left: auto; font-size: 24rpx; line-height: 1; }
+.skin-card.is-locked { opacity: .88; }
 .skin-card-name { font-size: 24rpx; font-weight: 600; color: var(--color-text); }
 .skin-card-tag { margin-top: 4rpx; font-size: 19rpx; color: var(--color-secondary); }
+.skin-card-status { display: inline-flex; align-self: flex-start; margin-top: 10rpx; padding: 3rpx 12rpx; border-radius: 999rpx; background: var(--color-surface); color: var(--color-secondary); font-size: 18rpx; font-weight: 600; }
+.skin-card-status.is-owned { background: var(--color-success-soft); color: var(--color-success); }
+.skin-card-status.is-trial { background: var(--color-brand-subtle); color: var(--color-brand); }

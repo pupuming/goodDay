@@ -7,6 +7,7 @@ const navigation = require('../../utils/navigation')
 const momentActions = require('../../utils/moment-actions')
 const commentView = require('../../utils/comment-view')
 const { renderEmoji, splitGraphemes, firstGrapheme } = require('../../utils/emoji')
+const ai = require('../../utils/ai')
 
 const PHASE_LABELS = { before: '期待中', during: '见面中', after: '回味中' }
 const BOOKMARKS_KEY = 'shiguang-bookmarked-moments'
@@ -279,7 +280,10 @@ Page({
     if (!editingId) this.setData({ onlyBookmarks: false })
     if (this.data.selectedGroupId) this.setData({ selectedGroupId: event.id })
     this.load()
-    if (!editingId) wx.pageScrollTo({ scrollTop: 0, duration: 0 })
+    if (!editingId) {
+      wx.pageScrollTo({ scrollTop: 0, duration: 0 })
+      ai.claimHeartTask({ eventId: event.id, taskType: 'social' }).catch(() => {})
+    }
     if (!saved.refreshRequired || saved.state) wx.showToast({ title: editingId ? '修改已保存' : '已发布动态', icon: 'none' })
   },
   changePhoto(event) {
@@ -340,7 +344,9 @@ Page({
   async toggleLike(event) {
     const { eventId, id } = event.currentTarget.dataset
     const moment = this.data.moments.find(item => item.id === id && item.eventId === eventId)
+    const wasLiked = Boolean(moment?.liked)
     await momentActions.setMomentLike(this, eventId, moment, () => this.load())
+    if (!wasLiked && eventId) ai.claimHeartTask({ eventId, taskType: 'social' }).catch(() => {})
   },
   addComment(event) {
     this.openCommentSheet(event)
@@ -465,6 +471,9 @@ Page({
       if (saved) {
         this.resetSheetCommentInput()
         this.load()
+        if (commentMode !== 'edit' && commentSheetEventId) {
+          ai.claimHeartTask({ eventId: commentSheetEventId, taskType: 'social' }).catch(() => {})
+        }
       } else {
         wx.showToast({ title: '评论未能保存，请重试', icon: 'none' })
       }

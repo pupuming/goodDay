@@ -1,55 +1,48 @@
-<view wx:if="{{visible && card}}" class="env-backdrop {{themeClass}} {{stage === 'closing' ? 'is-closing' : ''}}" catchtap="onBackdropTap">
-  <!-- Stage 1 & 2: Warm Wax-Sealed Linen Envelope -->
-  <view wx:if="{{stage !== 'revealed'}}" class="env-stage {{stage === 'opening' ? 'is-opening' : ''}}" catchtap="openEnvelope">
-    <view class="env-kicker">
-      <text class="env-spark">✦</text>
-      <text class="env-from">来自 {{card.fromName || '搭子'}} 的远方来信</text>
+<view wx:if="{{visible && card}}" class="pc-backdrop {{themeClass}} {{closing ? 'is-closing' : ''}}" catchtap="close">
+  <view class="pc-shell" catchtap="noop">
+    <view class="pc-kicker">
+      <text class="pc-kicker-mark">✦</text>
+      <text class="pc-kicker-text">来自 {{card.fromName || '搭子'}} 的明信片</text>
     </view>
 
-    <view class="env-box">
-      <view class="env-inner-liner"></view>
-      <!-- Rising inner card preview -->
-      <view class="env-inner-card">
-        <view class="env-inner-art curated-art-{{card.artStyle || 'twilight'}}">
-          <image wx:if="{{card.displayImage || card.imageUrl}}" class="env-inner-img" src="{{card.displayImage || card.imageUrl}}" mode="aspectFill" />
+    <view class="pc-card">
+      <view class="pc-inner-frame" aria-hidden="true"></view>
+      <text class="pc-close" aria-role="button" aria-label="关闭明信片" bindtap="close">×</text>
+
+      <view class="pc-head">
+        <view class="pc-meta">
+          <text class="pc-eyebrow">POSTCARD</text>
+          <text class="pc-date">{{card.day || 'TODAY'}}</text>
+          <text class="pc-to">TO · {{card.toName || '你'}}</text>
         </view>
-        <text class="env-inner-title">{{card.title || '今日来信'}}</text>
+        <view class="pc-stamp-cluster">
+          <view class="pc-postmark" aria-hidden="true">
+            <text class="pc-postmark-top">GOODDAYS</text>
+            <text class="pc-postmark-mid">POST</text>
+          </view>
+          <view class="pc-stamp">
+            <text class="pc-stamp-mark">✦</text>
+            <text class="pc-stamp-tag">{{card.tag || '明信片'}}</text>
+          </view>
+        </view>
       </view>
-      <!-- Envelope front pocket folds -->
-      <view class="env-pocket-left"></view>
-      <view class="env-pocket-right"></view>
-      <view class="env-pocket-bottom"></view>
-      <!-- Animated 3D top triangular flap -->
-      <view class="env-flap-wrap">
-        <view class="env-flap"></view>
-      </view>
-      <!-- Rose-Gold Wax Seal -->
-      <view class="env-wax-seal">
-        <view class="env-wax-halo"></view>
-        <text class="env-wax-mark">✦</text>
-      </view>
-    </view>
 
-    <text class="env-hint">{{stage === 'opening' ? '正在拆开温暖来信…' : '轻点火漆印 · 拆开信封'}}</text>
-  </view>
+      <view class="pc-divider"></view>
 
-  <!-- Stage 3: Unfolded Collectible Greeting Card -->
-  <view wx:else class="env-revealed-card" catchtap="noop">
-    <view class="env-card-frame curated-art-{{card.artStyle || 'twilight'}}">
-      <image wx:if="{{card.displayImage || card.imageUrl}}" class="env-card-img" src="{{card.displayImage || card.imageUrl}}" mode="aspectFill" data-src="{{card.displayImage || card.imageUrl}}" bindtap="previewImage" />
-      <text class="env-card-tag">{{card.tag || '远方来信'}}</text>
-      <text class="env-card-close" aria-role="button" bindtap="close">×</text>
-    </view>
-    <view class="env-card-seam"><view class="env-seam-dash"></view></view>
-    <view class="env-card-body">
-      <view class="env-card-rule"></view>
-      <text wx:if="{{card.title}}" class="env-card-title">「{{card.title}}」</text>
-      <text class="env-card-quote">{{card.text}}</text>
-      <text class="env-card-sign">— 来自 {{card.fromName || '搭子'}} · {{card.day}}</text>
-    </view>
-    <view class="env-card-foot">
-      <text class="env-foot-link" aria-role="button" bindtap="close">收进信箱</text>
-      <view class="env-foot-btn" aria-role="button" bindtap="replyCard">✉ 回寄一封远方来信</view>
+      <view class="pc-body">
+        <view class="pc-accent-rule"></view>
+        <text wx:if="{{card.title}}" class="pc-title">「{{card.title}}」</text>
+        <text class="pc-quote">{{card.text}}</text>
+        <view class="pc-sign-block">
+          <view class="pc-sign-line"></view>
+          <text class="pc-sign">— 来自 {{card.fromName || '搭子'}} · {{card.day}}</text>
+        </view>
+      </view>
+
+      <view class="pc-foot">
+        <text class="pc-foot-link" aria-role="button" bindtap="close">收进明信片盒</text>
+        <view class="pc-foot-btn" aria-role="button" bindtap="replyCard">回寄一张明信片</view>
+      </view>
     </view>
   </view>
 </view>
