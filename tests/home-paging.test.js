@@ -167,3 +167,31 @@ test('刷新移除当前事件后选中最新排序中的下一场可见事件',
   assert.equal(page.data.eventPhase, 'before')
   assert.equal(selections.at(-1), 'next')
 })
+
+test('首页期待值按当前相聚切换，漂流瓶心数独立显示', async t => {
+  const { page, state } = setup(t)
+  const next = state.events.find(item => item.id === 'next')
+  const now = state.events.find(item => item.id === 'now')
+  next.anticipationCount = 68
+  now.anticipationCount = 101
+
+  await page.onShow()
+  assert.equal(page.data.displayAnticipation, 68)
+  page.applyHeartStateData(next.id, { jar: { totalHearts: 9 } })
+  page.openJarModal({})
+  assert.equal(page.data.jarModalOpen, true)
+  assert.equal(page.data.displayAnticipation, 68)
+  assert.equal(page.data.jarTotalHearts, 9)
+  page.closeJarModal()
+
+  page.changeGroup(1)
+  t.mock.timers.tick(180)
+  t.mock.timers.tick(300)
+  assert.equal(page.data.displayAnticipation, 100)
+  assert.equal(page.data.jarTotalHearts, 0)
+
+  page.changeGroup(1)
+  t.mock.timers.tick(180)
+  t.mock.timers.tick(300)
+  assert.equal(page.data.displayAnticipation, 0)
+})

@@ -64,10 +64,8 @@
   filter: drop-shadow(0 6rpx 14rpx rgba(0,0,0,.46));
 }
 
-/* ============================================================================
- * PIXEL-ALIGNED EYELIDS FOR BLINKING, SLEEPY EYES & HEART-EARNED WINK
- * Coordinates measured directly from the 240x240 sprites of all 4 skins.
- * ============================================================================ */
+/* Per-skin eye crops preserve the fur texture while the lids close.
+ * The two columns are the image's left and right eyes. Each row is a pose. */
 .cc-eyes-layer {
   position: absolute;
   inset: 0;
@@ -75,138 +73,58 @@
 }
 .cc-eye {
   position: absolute;
-  transform: translate(-50%, -50%);
-  overflow: visible;
+  width: 16.666667%;
+  height: 20%;
+  overflow: hidden;
 }
-/* Default & Christmas skin eye coordinates */
-.skin-default .cc-eye.left,
-.skin-christmas .cc-eye.left {
-  left: 35.6%;
-  top: 34.6%;
-  width: 11.4%;
-  height: 10.6%;
-}
-.skin-default .cc-eye.right,
-.skin-christmas .cc-eye.right {
-  left: 64.1%;
-  top: 34.7%;
-  width: 11.8%;
-  height: 11.0%;
-}
-/* Birthday skin (shifted down for golden crown) */
-.skin-birthday .cc-eye.left {
-  left: 36.0%;
-  top: 41.9%;
-  width: 11.2%;
-  height: 10.4%;
-}
-.skin-birthday .cc-eye.right {
-  left: 62.9%;
-  top: 41.9%;
-  width: 11.6%;
-  height: 10.8%;
-}
-/* Disney skin (shifted down for starry wizard hat) */
-.skin-disney .cc-eye.left {
-  left: 37.5%;
-  top: 51.9%;
-  width: 10.0%;
-  height: 9.4%;
-}
-.skin-disney .cc-eye.right {
-  left: 62.1%;
-  top: 52.3%;
-  width: 10.6%;
-  height: 9.8%;
-}
-
-/* Soft cream-fur eyelid patch blended seamlessly into surrounding Maltese fur */
-.cc-lid {
+.cc-eye-sprite {
   position: absolute;
-  inset: -10% -14%;
-  border-radius: 50%;
-  background: radial-gradient(circle at 48% 36%, #F6EFE6 0%, #EADFD2 64%, rgba(226,210,194,0) 100%);
+  top: 0;
+  left: 0;
+  width: 200%;
+  height: 700%;
   opacity: 0;
-  transform-origin: center top;
-  transform: scaleY(0);
-  transition: transform .085s cubic-bezier(.4,0,.2,1), opacity .06s ease;
 }
-.cc-eye.right .cc-lid {
-  background: radial-gradient(circle at 52% 36%, #EFE6DC 0%, #DFD0C1 64%, rgba(212,194,178,0) 100%);
-}
-/* Curved lash line (downward gentle curve for blink/sleep, upward smiling arc for wink/happy!) */
-.cc-lash {
-  position: absolute;
-  left: 10%;
-  right: 10%;
-  top: 38%;
-  height: 44%;
-  border-bottom: 2.6rpx solid #3D2B24;
-  border-radius: 0 0 50% 50% / 0 0 90% 90%;
-  opacity: 0;
-  transform: scaleY(.35);
-  transition: opacity .08s ease, transform .10s ease;
-}
-.cc-host.is-compact .cc-lash {
-  border-bottom-width: 2rpx;
+.cc-eye.right .cc-eye-sprite {
+  left: -100%;
 }
 
-/* Natural Blink: both lids sweep down swiftly */
-.cc-eyes-layer.eye-blink .cc-lid {
-  opacity: 1;
-  transform: scaleY(1);
+.eye-blink .cc-eye-sprite {
+  animation: cc-eye-blink 218ms step-end both;
 }
-.cc-eyes-layer.eye-blink .cc-lash {
-  opacity: .92;
-  transform: scaleY(.85);
+.eye-blink .cc-eye.right .cc-eye-sprite {
+  animation-delay: 7ms;
+}
+.eye-wink-left .cc-eye.left .cc-eye-sprite,
+.eye-wink-right .cc-eye.right .cc-eye-sprite {
+  animation: cc-eye-wink 285ms step-end both;
+}
+.eye-closed .cc-eye-sprite {
+  opacity: 1;
+  transform: translateY(-71.428571%);
+}
+.eye-happy-squint .cc-eye-sprite {
+  opacity: 1;
+  transform: translateY(-85.714286%);
 }
 
-/* Sleepy / Cozy closed eyes: gentle resting lids */
-.cc-eyes-layer.eye-closed .cc-lid {
-  opacity: 1;
-  transform: scaleY(1);
-  transition: transform .22s ease, opacity .18s ease;
+@keyframes cc-eye-blink {
+  0%, 100% { opacity: 0; transform: translateY(0); }
+  8%, 89% { opacity: 1; transform: translateY(0); }
+  14%, 81% { opacity: 1; transform: translateY(-14.285714%); }
+  19%, 73% { opacity: 1; transform: translateY(-28.571429%); }
+  23%, 66% { opacity: 1; transform: translateY(-42.857143%); }
+  28%, 58% { opacity: 1; transform: translateY(-57.142857%); }
+  34% { opacity: 1; transform: translateY(-71.428571%); }
 }
-.cc-eyes-layer.eye-closed .cc-lash {
-  opacity: .88;
-  transform: scaleY(.95);
-}
-
-/* Heart-earned WINK (right eye winks into a cute smiling arc ◠, left eye stays wide & glossy!) */
-.cc-eyes-layer.eye-wink-right .cc-eye.right .cc-lid,
-.cc-eyes-layer.eye-wink-left .cc-eye.left .cc-lid {
-  opacity: 1;
-  transform: scaleY(1);
-  transition: transform .14s cubic-bezier(.22,1,.36,1), opacity .10s ease;
-}
-.cc-eyes-layer.eye-wink-right .cc-eye.right .cc-lash,
-.cc-eyes-layer.eye-wink-left .cc-eye.left .cc-lash {
-  top: 26%;
-  height: 52%;
-  border-bottom: 0;
-  border-top: 2.8rpx solid #3D2B24;
-  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-  opacity: 1;
-  transform: scaleY(1);
-}
-.cc-host.is-compact .cc-eyes-layer.eye-wink-right .cc-eye.right .cc-lash,
-.cc-host.is-compact .cc-eyes-layer.eye-wink-left .cc-eye.left .cc-lash {
-  border-top-width: 2.2rpx;
-}
-
-/* Happy Squint (both smiling arcs ◠ ◠ during full-screen heart rain!) */
-.cc-eyes-layer.eye-happy-squint .cc-lid {
-  opacity: 1;
-  transform: scaleY(1);
-}
-.cc-eyes-layer.eye-happy-squint .cc-lash {
-  top: 26%;
-  height: 52%;
-  border-bottom: 0;
-  border-top: 2.8rpx solid #3D2B24;
-  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-  opacity: 1;
-  transform: scaleY(1);
+@keyframes cc-eye-wink {
+  0%, 100% { opacity: 0; transform: translateY(0); }
+  7%, 91% { opacity: 1; transform: translateY(0); }
+  12%, 85% { opacity: 1; transform: translateY(-14.285714%); }
+  16%, 79% { opacity: 1; transform: translateY(-28.571429%); }
+  20%, 73% { opacity: 1; transform: translateY(-42.857143%); }
+  25%, 67% { opacity: 1; transform: translateY(-57.142857%); }
+  32% { opacity: 1; transform: translateY(-71.428571%); }
 }
 
 /* Soft rose cheek blush overlay aligned per skin */

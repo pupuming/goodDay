@@ -157,7 +157,6 @@ Page({
     envelopeOpen: false,
     jarModalOpen: false, jarModalTab: 'tasks',
     jarTotalHearts: 0, jarEntries: [], jarMembers: [], jarColorSegments: [], jarNextSkinGoal: null,
-    cardJarCaption: '0 颗心 · 玩法 ›',
     jarResonance: { activeCount: 0, targetCount: 2, memberTotal: 2, done: false, mineContributed: false },
     heartStreak: { days: 0, cycleDay: 0, nextMilestone: 3, daysToNext: 3, nextReward: 2, doneToday: false },
     streakSlots: buildStreakSlots(0),
@@ -436,7 +435,7 @@ Page({
       todayMood: ownMood, todayMoodDisplay: ownMood || '未记录',
       hasOwnDailyMood: Boolean(ownMood), ownStatus, buddyStatus, currentUserId: state.user.id,
       companionLayout, displayAnticipation, jarColors, ownMemberColor,
-      ...(!sameEvent && !cachedHeart ? { jarTotalHearts: 0, jarEntries: [], jarMembers: jarMembersFallback, jarColorSegments: [], cardJarCaption: '0 颗心 · 玩法 ›', miniJarFillPercent: 12 } : {}),
+      ...(!sameEvent && !cachedHeart ? { jarTotalHearts: 0, jarEntries: [], jarMembers: jarMembersFallback, jarColorSegments: [], miniJarFillPercent: 12 } : {}),
       ...(!sameEvent || !this.data.patActive ? { patNotice: defaultPatNotice } : {}),
       anticipationHearts: anticipationHearts(current.anticipationCount, memberAvatars), heartOffset: this.data.heartOffset || 0,
       entryTimeKicker: poeticTimeKicker(now),
@@ -1196,20 +1195,12 @@ Page({
       : []
     const claimableSkinCount = Number(stateData.claimableSkinCount) || 0
     const pendingTaskCount = Number(stateData.pendingTaskCount) || 0
-    const cardJarCaption = claimableSkinCount > 0
-      ? `${totalHearts} 颗心 · 可换肤 ✦`
-      : totalHearts >= 20
-        ? `${totalHearts} 颗心 · 满瓶 ›`
-        : totalHearts === 0
-          ? '0 颗心 · 玩法 ›'
-          : `${totalHearts} 颗心 ›`
     this.setData({
       jarTotalHearts: totalHearts,
       jarEntries: Array.isArray(jar.entries) ? jar.entries : [],
       jarMembers: jarMembers.length ? jarMembers : this.data.jarMembers,
       jarColorSegments,
       jarNextSkinGoal: jar.nextSkinGoal || null,
-      cardJarCaption,
       jarResonance: jar.resonance || { activeCount: 0, targetCount: 2, memberTotal: jarMembers.length || 2, done: false, mineContributed: false },
       ownMemberColor: jar.ownColor || this.data.ownMemberColor || '#D83B68',
       miniJarFillPercent,

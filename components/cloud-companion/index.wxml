@@ -3,15 +3,9 @@
   <view class="cc-aura" aria-hidden="true"></view>
   <view class="cc-puppy-rig {{currentAction ? 'act-' + currentAction : ''}} {{celebrateVariant ? 'act-' + celebrateVariant : ''}}">
     <image class="cc-puppy-img" src="{{puppySrc}}" mode="aspectFit" />
-    <!-- Pixel-aligned eyelids for organic blinking, sleepy closed eyes & heart-earned WINK -->
     <view class="cc-eyes-layer eye-{{eyeState}}" aria-hidden="true">
-      <view class="cc-eye left">
-        <view class="cc-lid"></view>
-        <view class="cc-lash"></view>
-      </view>
-      <view class="cc-eye right">
-        <view class="cc-lid"></view>
-        <view class="cc-lash"></view>
+      <view wx:for="{{eyePatches}}" wx:key="side" class="cc-eye {{item.side}}" style="{{item.style}}">
+        <image class="cc-eye-sprite" src="{{eyeSpriteSrc}}" mode="scaleToFill" />
       </view>
     </view>
     <view wx:if="{{showBlush}}" class="cc-blush-pair" aria-hidden="true">

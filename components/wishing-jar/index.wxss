@@ -171,6 +171,7 @@
   letter-spacing: .5rpx;
   white-space: nowrap;
 }
+.jar-caption.has-custom-caption { padding-right: 10rpx; padding-left: 10rpx; }
 .jar-caption.is-full-text {
   border-color: var(--color-text, #171717);
   background: var(--color-text, #171717);

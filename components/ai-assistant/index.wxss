@@ -81,10 +81,10 @@
 .ai-drawer-sheet.is-closing { transform: translate3d(0, 100%, 0); opacity: .75; transition: transform .22s cubic-bezier(.4,0,1,1), opacity .2s ease; }
 .ai-drawer-sheet.is-dragging { transition: none; }
 
-.ai-drawer-drag-zone { flex: none; padding-top: 4rpx; }
-.ai-drawer-handle { width: 72rpx; height: 8rpx; margin: 0 auto 12rpx; border-radius: 999rpx; background: var(--color-border, #E8E8E8); }
-.ai-drawer-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12rpx; border-bottom: 1rpx solid var(--color-divider, #EFEFEF); }
-.ai-drawer-title-wrap { display: flex; align-items: center; gap: 14rpx; }
+.ai-drawer-handle-zone { flex: none; padding: 4rpx 0 12rpx; }
+.ai-drawer-handle { width: 72rpx; height: 8rpx; margin: 0 auto; border-radius: 999rpx; background: var(--color-border, #E8E8E8); }
+.ai-drawer-head { display: flex; flex: none; align-items: center; padding-bottom: 12rpx; border-bottom: 1rpx solid var(--color-divider, #EFEFEF); }
+.ai-drawer-title-wrap { display: flex; flex: 1; min-width: 0; align-items: center; gap: 14rpx; padding-right: 12px; }
 .ai-mini-puppy-wrap {
   display: flex;
   width: 64rpx;
@@ -103,7 +103,42 @@
 }
 .ai-drawer-title { display: block; font-size: 28rpx; font-weight: 700; color: var(--color-text, #171717); }
 .ai-drawer-sub { display: block; margin-top: 2rpx; font-size: 20rpx; color: var(--color-secondary, #737373); }
-.ai-drawer-close { width: 52rpx; height: 52rpx; border-radius: 50%; background: var(--color-surface, #F5F5F5); color: var(--color-secondary, #737373); text-align: center; line-height: 48rpx; font-size: 32rpx; }
+.ai-drawer-close-slot {
+  display: flex;
+  width: 52rpx;
+  height: 52rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+.ai-drawer-close {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+.ai-drawer-close::after { border: 0; }
+.ai-drawer-close-icon {
+  display: flex;
+  width: 52rpx;
+  height: 52rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--color-surface, #F5F5F5);
+  color: var(--color-secondary, #737373);
+  font-size: 32rpx;
+  font-weight: 400;
+  line-height: 1;
+}
 
 /* Multiplayer Target Selector */
 .ai-target-scroll { flex: none; margin-top: 10rpx; white-space: nowrap; }

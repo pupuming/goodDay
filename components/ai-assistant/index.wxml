@@ -2,19 +2,23 @@
   <!-- Half-Screen Silky AI Companion Drawer (Summoned via perched Maltese Puppy) -->
   <view wx:if="{{drawerVisible}}" class="ai-drawer-backdrop is-{{drawerPhase}}" style="{{backdropStyle}}" bindtap="closeDrawer">
     <view class="ai-drawer-sheet is-{{drawerPhase}} {{dragging ? 'is-dragging' : ''}}" style="{{sheetStyle}}" catchtap="noop">
-      <view class="ai-drawer-drag-zone" catchtouchstart="onSheetTouchStart" catchtouchmove="onSheetTouchMove" catchtouchend="onSheetTouchEnd" catchtouchcancel="onSheetTouchEnd">
+      <view class="ai-drawer-handle-zone" catchtouchstart="onSheetTouchStart" catchtouchmove="onSheetTouchMove" catchtouchend="onSheetTouchEnd" catchtouchcancel="onSheetTouchEnd">
         <view class="ai-drawer-handle"></view>
-        <view class="ai-drawer-head">
-          <view class="ai-drawer-title-wrap">
-            <view class="ai-mini-puppy-wrap" aria-hidden="true">
-              <image class="ai-mini-puppy" src="{{puppySrc}}" mode="aspectFit" />
-            </view>
-            <view>
-              <text class="ai-drawer-title">gooddays 奶油小狗</text>
-              <text class="ai-drawer-sub">{{eventTitle ? eventTitle + ' · ' + memberCount + '人相聚' : '问相聚进度 · 满屏噗噗 · 抽群任务'}}</text>
-            </view>
+      </view>
+      <view class="ai-drawer-head">
+        <view class="ai-drawer-title-wrap" catchtouchstart="onSheetTouchStart" catchtouchmove="onSheetTouchMove" catchtouchend="onSheetTouchEnd" catchtouchcancel="onSheetTouchEnd">
+          <view class="ai-mini-puppy-wrap" aria-hidden="true">
+            <image class="ai-mini-puppy" src="{{puppySrc}}" mode="aspectFit" />
           </view>
-          <text class="ai-drawer-close" aria-role="button" catchtap="closeDrawer">×</text>
+          <view>
+            <text class="ai-drawer-title">gooddays 奶油小狗</text>
+            <text class="ai-drawer-sub">{{eventTitle ? eventTitle + ' · ' + memberCount + '人相聚' : '问相聚进度 · 满屏噗噗 · 抽群任务'}}</text>
+          </view>
+        </view>
+        <view class="ai-drawer-close-slot">
+          <button class="ai-drawer-close" aria-label="关闭奶油小狗对话" hover-class="none" catchtap="closeDrawer">
+            <text class="ai-drawer-close-icon" aria-hidden="true">×</text>
+          </button>
         </view>
       </view>
 

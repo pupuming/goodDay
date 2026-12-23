@@ -1,25 +1,26 @@
 <brand-loading wx:if="{{loadState === 'loading'}}" variant="home" hint="正在翻开共同的记忆…" themeClass="{{themeClass}}" topInset="{{menuTop}}" />
 <view wx:elif="{{loadState === 'error'}}" class="retry-sync {{themeClass}}"><text class="retry-sync-title">{{accountDeleted ? '账号已删除' : signedOut ? '已退出当前设备' : '同步失败，请检查网络后重试'}}</text><button wx:if="{{signedOut}}" class="relogin-button" bindtap="resumeAccount">重新开始</button><text wx:elif="{{!accountDeleted}}" class="retry-sync-link" bindtap="onShow">点此重试</text></view>
 <block wx:else>
-<view wx:if="{{hasEvent && !entryVisible}}" class="page-shell home-page page-reveal {{themeClass}}">
-  <view class="home-header" style="padding-top: {{menuTop}}px; min-height: {{menuHeight}}px; padding-right: {{headerRightInset}}px;">
-    <view class="settings-entry" aria-role="button" aria-label="头像，进入设置" bindtap="openSettings">
-      <image wx:if="{{avatarSrc}}" class="user-portrait" src="{{avatarSrc}}" mode="aspectFill" />
-      <view wx:else class="user-portrait default-portrait"></view>
-    </view>
-    <view class="home-today-mood" aria-role="button" aria-label="编辑今日心情" bindtap="editTodayMood">
-      <text class="home-today-mood-label">今日心情 ·</text>
-      <text class="home-today-mood-value">{{todayMoodDisplay}}</text>
-      <text class="home-today-mood-arrow" aria-hidden="true">⌄</text>
-    </view>
-  </view>
+<view wx:if="{{hasEvent && !entryVisible}}" class="page-shell home-page page-reveal {{themeClass}}"
+  style="--home-menu-top: {{menuTop}}px; --home-menu-height: {{menuHeight}}px;">
   <theme-particles id="theme-particles" skin="{{skin}}" dark="{{isDark}}"
     paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || greetingBoxOpen || envelopeOpen || jarModalOpen}}" />
 
   <view class="group-card-viewport {{deckTotal > 1 ? 'has-stack' : ''}}">
-    <cloud-companion id="home-companion" class="home-cloud-perch" dark="{{isDark}}" skin="{{skin}}"
-      paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || greetingBoxOpen || envelopeOpen || jarModalOpen}}"
-      bind:tapcompanion="openAICompanion" />
+    <view class="home-card-header">
+      <view class="settings-entry" aria-role="button" aria-label="头像，进入设置" bindtap="openSettings">
+        <image wx:if="{{avatarSrc}}" class="user-portrait" src="{{avatarSrc}}" mode="aspectFill" />
+        <view wx:else class="user-portrait default-portrait"></view>
+      </view>
+      <view class="home-today-mood" aria-role="button" aria-label="编辑今日心情" bindtap="editTodayMood">
+        <text class="home-today-mood-label">今日心情 ·</text>
+        <text class="home-today-mood-value">{{todayMoodDisplay}}</text>
+        <text class="home-today-mood-arrow" aria-hidden="true">⌄</text>
+      </view>
+      <cloud-companion id="home-companion" class="home-cloud-perch" dark="{{isDark}}" skin="{{skin}}"
+        paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || greetingBoxOpen || envelopeOpen || jarModalOpen}}"
+        bind:tapcompanion="openAICompanion" />
+    </view>
     <view wx:if="{{deckTotal > 2}}" class="deck-card-back deck-card-back-2" style="{{backCard2Style}}" aria-hidden="true"></view>
     <view wx:if="{{deckTotal > 1}}" class="deck-card-back deck-card-back-1" style="{{backCard1Style}}" aria-hidden="true"></view>
     <view class="meet-countdown editorial-card group-card-{{eventPhase}} skin-card-{{skin}} {{groupMotion}} {{cardDragging ? 'is-dragging' : ''}}" style="{{cardDragStyle}}" bindtap="openEvent"
@@ -59,7 +60,7 @@
         <view class="card-top-jar {{jarPillBounce ? 'is-bounce' : ''}}" catchtap="openJarModal">
           <view wx:if="{{claimableSkinCount || pendingTaskCount}}" class="card-jar-dot" aria-hidden="true"></view>
           <text wx:if="{{jarFloatGain}}" class="card-jar-gain" style="color: {{ownMemberColor}};">+{{jarFloatGain}} 心</text>
-          <wishing-jar id="wishing-jar" useHeartMode="{{true}}" entries="{{jarEntries}}" totalHearts="{{jarTotalHearts}}" nextGoal="{{jarNextSkinGoal}}" caption="{{cardJarCaption}}" percent="{{displayAnticipation}}" colors="{{jarColors}}" skin="{{skin}}" dark="{{isDark}}"
+          <wishing-jar id="wishing-jar" useHeartMode="{{true}}" entries="{{jarEntries}}" totalHearts="{{jarTotalHearts}}" nextGoal="{{jarNextSkinGoal}}" caption="期待值 {{displayAnticipation}}% ›" percent="{{displayAnticipation}}" colors="{{jarColors}}" skin="{{skin}}" dark="{{isDark}}"
             paused="{{coverEditorOpen || groupChanging || groupRefreshing || statusEditorOpen || entryVisible || inviteModalOpen || createModalOpen || greetingBoxOpen || envelopeOpen || jarModalOpen}}"
             bind:jartap="openJarModal" bind:jarinteract="startAnticipationMotion" />
           <view wx:if="{{jarGuideVisible}}" class="card-jar-guide-tip" aria-role="button" catchtap="openJarGuideFromTip">

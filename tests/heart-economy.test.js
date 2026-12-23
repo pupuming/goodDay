@@ -265,9 +265,11 @@ test('streak 3-day bonus (+2), collaborative skin unlock (12 hearts), jar never 
 test('Card top-right renders live multi-color bottle, multiplayer layouts show member color dots & contribution bar, and AI CSS uses semantic vars only', () => {
   const homeWxml = fs.readFileSync(path.resolve(__dirname, '../pages/home/index.wxml'), 'utf8')
   const homeWxss = fs.readFileSync(path.resolve(__dirname, '../pages/home/index.wxss'), 'utf8')
-  const headerBlock = homeWxml.match(/<view class="home-header"[\s\S]*?<\/view>\s*<theme-particles/)?.[0] || ''
-  assert.match(headerBlock, /class="home-today-mood"/)
-  assert.doesNotMatch(headerBlock, /class="home-jar-pill\b/, '顶部应保持干净的头像与今日心情，瓶子回归主卡片右上角')
+  const headerBlock = homeWxml.match(/<view class="home-card-header">([\s\S]*?)<\/view>\s*<view wx:if="\{\{deckTotal/)?.[1] || ''
+  assert.match(headerBlock, /class="settings-entry"[^>]*bindtap="openSettings"/)
+  assert.match(headerBlock, /class="home-today-mood"[^>]*bindtap="editTodayMood"/)
+  assert.match(headerBlock, /<cloud-companion id="home-companion"[^>]*bind:tapcompanion="openAICompanion"/)
+  assert.doesNotMatch(headerBlock, /class="home-jar-pill\b/, '瓶子回归主卡片右上角')
   assert.match(homeWxml, /class="card-top-jar[\s\S]*?<wishing-jar id="wishing-jar"/, '主卡片右上角应展示实时多色 3D 心愿瓶')
   assert.match(homeWxml, /class="jar-hub-sheet"/, '首页应挂载共同漂流瓶互动面板')
   assert.match(homeWxml, /data-tab="rules"[^>]*bindtap="switchJarTab"[\s\S]*玩法/, '共同漂流瓶面板应提供玩法说明入口')

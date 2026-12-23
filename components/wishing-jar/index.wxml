@@ -17,5 +17,5 @@
     <!-- Layer 4: Front 3D Curved Studio Specular Highlights, Rim & Thick Crystal Bottom Refraction -->
     <view class="bottle-shell-front"></view>
   </view>
-  <text class="jar-caption {{isFull ? 'is-full-text' : ''}}">{{captionText}}</text>
+  <text class="jar-caption {{caption ? 'has-custom-caption' : ''}} {{isFull ? 'is-full-text' : ''}}">{{captionText}}</text>
 </view>

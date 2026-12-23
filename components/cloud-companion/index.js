@@ -1,19 +1,31 @@
 const themeManager = require('../../utils/theme-manager')
 const { createActionBag, pickCelebrateVariant, INTERACTION_REACTIONS } = require('../../utils/puppy-actions')
 
-const PUPPY_SRC_MAP = {
-  default: '/assets/companion/puppy-default.png',
-  christmas: '/assets/companion/puppy-christmas.png',
-  disney: '/assets/companion/puppy-disney.png',
-  birthday: '/assets/companion/puppy-birthday.png'
+// Top-left corners of the 40 × 48 eye crops in each 240 × 240 portrait.
+const EYE_POSITIONS = {
+  default: [[66, 60], [134, 60]],
+  christmas: [[66, 60], [134, 60]],
+  disney: [[70, 101], [129, 102]],
+  birthday: [[67, 77], [132, 77]]
 }
+const BLINK_DURATION = 225
+const WINK_DURATION = 285
 
 function resolveSkinId(skin) {
-  return PUPPY_SRC_MAP[skin] ? skin : 'default'
+  return Object.prototype.hasOwnProperty.call(EYE_POSITIONS, skin) ? skin : 'default'
 }
 
-function resolvePuppySrc(skin) {
-  return PUPPY_SRC_MAP[resolveSkinId(skin)]
+function getPortrait(skin) {
+  const stem = `/assets/companion/puppy-${skin}`
+  return {
+    activeSkin: skin,
+    puppySrc: `${stem}.png`,
+    eyeSpriteSrc: `${stem}-eyes.png`,
+    eyePatches: EYE_POSITIONS[skin].map(([x, y], index) => ({
+      side: index === 0 ? 'left' : 'right',
+      style: `left:${x / 2.4}%;top:${y / 2.4}%`
+    }))
+  }
 }
 
 Component({
@@ -26,7 +38,7 @@ Component({
       observer(next) {
         if (next) {
           const skinId = resolveSkinId(next)
-          this.setData({ activeSkin: skinId, puppySrc: resolvePuppySrc(skinId) })
+          if (skinId !== this.data.activeSkin) this.setData(getPortrait(skinId))
         }
       }
     },
@@ -44,7 +56,7 @@ Component({
   },
   data: {
     mood: 'resting', // resting | acting | happy | celebrate
-    activeSkin: 'default',
+    ...getPortrait('default'),
     currentAction: '',
     actionProp: '',
     actionPropTone: 'brand',
@@ -52,8 +64,7 @@ Component({
     eyeState: 'open', // open | blink | wink-left | wink-right | closed | happy-squint
     celebrateVariant: '',
     celebrateText: '',
-    celebrateColor: '',
-    puppySrc: PUPPY_SRC_MAP.default
+    celebrateColor: ''
   },
   lifetimes: {
     attached() {
@@ -84,10 +95,20 @@ Component({
   methods: {
     syncSkin() {
       const skinId = resolveSkinId(this.data.skin || themeManager.getSkin?.() || 'default')
-      const nextSrc = resolvePuppySrc(skinId)
-      if (nextSrc !== this.data.puppySrc || skinId !== this.data.activeSkin) {
-        this.setData({ activeSkin: skinId, puppySrc: nextSrc })
-      }
+      if (skinId !== this.data.activeSkin) this.setData(getPortrait(skinId))
+    },
+    scheduleEyeReset(eyeState, done) {
+      clearTimeout(this.blinkEndTimer)
+      this.blinkEndTimer = null
+      const duration = eyeState === 'blink' ? BLINK_DURATION
+        : eyeState === 'wink-left' || eyeState === 'wink-right' ? WINK_DURATION : 0
+      if (!duration) return
+      this.blinkEndTimer = setTimeout(() => {
+        this.blinkEndTimer = null
+        if (this.detached) return
+        if (this.data.eyeState === eyeState) this.setData({ eyeState: 'open' })
+        if (done) done()
+      }, duration)
     },
     stopCycle(resetVisual = false) {
       clearTimeout(this.actionTimer)
@@ -132,19 +153,14 @@ Component({
         this.scheduleNextBlink(1800)
         return
       }
-      clearTimeout(this.blinkEndTimer)
       this.setData({ eyeState: 'blink' })
-      this.blinkEndTimer = setTimeout(() => {
-        if (this.detached) return
-        if (this.data.eyeState === 'blink') {
-          this.setData({ eyeState: 'open' })
-        }
+      this.scheduleEyeReset('blink', () => {
         if (allowDouble && Math.random() < 0.24 && !this.data.paused) {
           this.blinkTimer = setTimeout(() => this.blinkOnce(false), 180)
         } else {
           this.scheduleNextBlink()
         }
-      }, 155)
+      })
     },
     scheduleNextAction(customDelay) {
       if (this.detached || this.data.paused) return
@@ -172,6 +188,7 @@ Component({
         showBlush: Boolean(action.blush),
         eyeState: nextEye
       })
+      this.scheduleEyeReset(nextEye)
       this.resetTimer = setTimeout(() => {
         if (this.detached) return
         if (this.data.mood === 'happy' || this.data.mood === 'celebrate') return
@@ -207,6 +224,7 @@ Component({
         celebrateText: text,
         celebrateColor: color
       })
+      this.scheduleEyeReset(winkEye)
       this.happyTimer = setTimeout(() => {
         if (this.detached) return
         this.setData({
@@ -231,23 +249,17 @@ Component({
       clearTimeout(this.actionTimer)
       clearTimeout(this.resetTimer)
       clearTimeout(this.blinkTimer)
-      clearTimeout(this.blinkEndTimer)
       const duration = options.duration || preset.duration || 1600
+      const eyeState = preset.eyeMode || 'open'
       this.setData({
         mood: 'acting',
         currentAction: preset.actionId,
         actionProp: options.prop !== undefined ? options.prop : preset.prop,
         actionPropTone: preset.propTone || 'brand',
         showBlush: Boolean(preset.blush),
-        eyeState: preset.eyeMode === 'blink' ? 'blink' : (preset.eyeMode || 'open')
+        eyeState
       })
-      if (preset.eyeMode === 'blink') {
-        this.blinkEndTimer = setTimeout(() => {
-          if (!this.detached && this.data.eyeState === 'blink') {
-            this.setData({ eyeState: 'open' })
-          }
-        }, 170)
-      }
+      this.scheduleEyeReset(eyeState)
       this.resetTimer = setTimeout(() => {
         if (this.detached || this.data.mood === 'celebrate' || this.data.mood === 'happy') return
         this.setData({
@@ -275,6 +287,7 @@ Component({
         celebrateVariant: '',
         celebrateText: ''
       })
+      this.scheduleEyeReset('wink-right')
       this.triggerEvent('tapcompanion')
       this.happyTimer = setTimeout(() => {
         if (this.detached) return
