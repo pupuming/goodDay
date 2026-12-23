@@ -124,7 +124,8 @@ test('今日个人心情按设备本地日期记录，并展示给所有共同�
   assert.equal((await call('甲', 'saveDailyMood', today, '忙碌', timezoneOffset)).ok, false)
   const tomorrow = businessDay(now + 86400000)
   assert.equal((await call('乙', 'completeDailyMoodPrompt', tomorrow, timezoneOffset)).state.dailyMoodPromptDate, tomorrow)
-  assert.equal((await call('甲', 'saveDailyMood', today, '忙碌', 0)).ok, false)
+  const staleUtcDay = new Date(now).toISOString().slice(0, 10)
+  assert.equal((await call('甲', 'saveDailyMood', staleUtcDay, '忙碌', 0)).ok, false)
   assert.equal((await call('甲', 'saveDailyMood', today, '忙碌', 841)).ok, false)
   assert.equal((await call('甲', 'saveDailyMood', today, '不开心', timezoneOffset)).ok, false)
   const noEventState = await call('丙', 'snapshot')
@@ -157,7 +158,7 @@ test('成员状态按 Unicode 最多 8 个字符，清除置空且快照不返�
   assert.equal((await call('甲', 'setMemberStatus', event.id, '')).ok, true)
   assert.equal((await call('甲', 'snapshot')).state.events[0].memberStatuses.length, 0)
 })
-test('期待值按成员动作首次发生计分，重复、取消和修改不重复计分', async () => {
+test('期待值按每次有效行为累计，同一请求重试不重复计分', async () => {
   const call = setup()
   await call('甲', 'upsertEvent', event)
   const invite = await call('甲', 'invite', event.id)
@@ -170,15 +171,107 @@ test('期待值按成员动作首次发生计分，重复、取消和修改不�
   const today = require('../utils/date').businessDay(Date.now())
   assert.equal((await call('甲', 'saveDailyMood', today, '开心', -480)).state.events[0].anticipationCount, baseline)
   assert.equal((await call('甲', 'saveDailyMood', today, '期待', -480)).state.events[0].anticipationCount, baseline)
-  assert.equal((await call('甲', 'setMemberStatus', event.id, '今天在期待')).state.events[0].anticipationCount, baseline + 1)
-  assert.equal((await call('甲', 'setMemberStatus', event.id, '准备出发')).state.events[0].anticipationCount, baseline + 1)
+  assert.equal((await call('甲', 'setMemberStatus', event.id, '甲', '今天在期待', 'status-1')).state.events[0].anticipationCount, baseline + 1)
+  assert.equal((await call('甲', 'setMemberStatus', event.id, '甲', '准备出发', 'status-2')).state.events[0].anticipationCount, baseline + 2)
+  assert.equal((await call('甲', 'setMemberStatus', event.id, '甲', '今天在期待', 'status-1')).state.events[0].memberStatuses[0].status, '准备出发')
+  assert.equal((await call('甲', 'snapshot')).state.events[0].anticipationCount, baseline + 2)
+  assert.equal((await call('甲', 'setMemberStatus', event.id, '甲', '准备出发', 'status-same')).state.events[0].anticipationCount, baseline + 2)
+  assert.equal((await call('甲', 'setMemberStatus', event.id, '甲', '', 'status-clear')).state.events[0].anticipationCount, baseline + 2)
   const posted = await call('甲', 'addMoment', event.id, { text: '出发了', images: [] })
   const momentId = posted.state.events[0].moments[0].id
-  assert.equal(posted.state.events[0].anticipationCount, baseline + 2)
-  assert.equal((await call('乙', 'toggleMomentLike', event.id, momentId)).state.events[0].anticipationCount, baseline + 3)
-  assert.equal((await call('乙', 'toggleMomentLike', event.id, momentId)).state.events[0].anticipationCount, baseline + 3)
-  assert.equal((await call('乙', 'toggleMomentLike', event.id, momentId)).state.events[0].anticipationCount, baseline + 3)
-  assert.equal((await call('乙', 'addMomentComment', event.id, momentId, null, '期待见面')).state.events[0].anticipationCount, baseline + 4)
+  assert.equal(posted.state.events[0].anticipationCount, baseline + 4)
+  assert.equal((await call('乙', 'toggleMomentLike', event.id, momentId)).state.events[0].anticipationCount, baseline + 5)
+  assert.equal((await call('乙', 'toggleMomentLike', event.id, momentId)).state.events[0].anticipationCount, baseline + 5)
+  assert.equal((await call('乙', 'toggleMomentLike', event.id, momentId)).state.events[0].anticipationCount, baseline + 6)
+  assert.equal((await call('乙', 'addMomentComment', event.id, momentId, null, '期待见面')).state.events[0].anticipationCount, baseline + 7)
+})
+
+test('新增站点、准备事项、完成状态和点赞按操作累计并在请求重放时幂等', async () => {
+  const call = setup()
+  const withStops = { ...event, stops: [{ id: 'one', name: '第一站' }, { id: 'two', name: '第二站' }] }
+  let result = await call('甲', 'upsertEvent', withStops, true, 'create-with-stops')
+  assert.equal(result.state.events[0].anticipationCount, 4)
+  const savedStops = result.state.events[0].stops
+  result = await call('甲', 'upsertEvent', withStops, true, 'create-with-stops')
+  assert.equal(result.state.events[0].anticipationCount, 4)
+  const addedStop = { ...withStops, stops: [...savedStops, { id: 'three', name: '第三站' }] }
+  result = await call('甲', 'upsertEvent', addedStop, false, 'add-stop-request')
+  assert.equal(result.state.events[0].anticipationCount, 6)
+  result = await call('甲', 'upsertEvent', addedStop, false, 'add-stop-request')
+  assert.equal(result.state.events[0].anticipationCount, 6)
+
+  const eventId = withStops.id
+  result = await call('甲', 'savePreparation', eventId, '', '买车票', 'prep-create-1')
+  assert.equal(result.state.events[0].anticipationCount, 7)
+  result = await call('甲', 'togglePreparation', eventId, result.state.events[0].prepItems[0].id, 'prep-complete-1')
+  assert.equal(result.state.events[0].anticipationCount, 8)
+  result = await call('甲', 'togglePreparation', eventId, result.state.events[0].prepItems[0].id, 'prep-complete-1')
+  assert.equal(result.state.events[0].prepItems[0].completed, true)
+  assert.equal(result.state.events[0].anticipationCount, 8)
+  result = await call('甲', 'togglePreparation', eventId, result.state.events[0].prepItems[0].id, 'prep-uncomplete-1')
+  assert.equal(result.state.events[0].anticipationCount, 8)
+  result = await call('甲', 'togglePreparation', eventId, result.state.events[0].prepItems[0].id, 'prep-complete-2')
+  assert.equal(result.state.events[0].anticipationCount, 9)
+
+  const invite = await call('甲', 'invite', eventId)
+  await call('乙', 'join', invite.code)
+  const { file } = await call('甲', 'upload', eventId, '/9j/abc', 'photo-post')
+  const moment = await call('甲', 'addMoment', eventId, { id: 'photo-post', text: '照片记录', images: [file] })
+  assert.equal(moment.state.events[0].anticipationCount, 12)
+  const hearts = moment.state.events[0].anticipationHearts
+  assert.equal(hearts.length, 7)
+  assert.equal(hearts.at(-1).color, moment.state.events[0].memberColors[moment.state.user.id])
+  const momentId = moment.state.events[0].moments[0].id
+  result = await call('乙', 'setMomentLike', eventId, momentId, true, 'like-1')
+  assert.equal(result.state.events[0].anticipationCount, 13)
+  result = await call('乙', 'setMomentLike', eventId, momentId, false, 'unlike-1')
+  assert.equal(result.state.events[0].anticipationCount, 13)
+  result = await call('乙', 'setMomentLike', eventId, momentId, true, 'like-2')
+  assert.equal(result.state.events[0].anticipationCount, 14)
+  assert.equal(result.state.events[0].anticipationHearts.length, 9)
+})
+
+test('历史分数保留，批量站点逐个落心，并发触顶只落一颗', async () => {
+  const call = setup()
+  const { state } = await call('甲', 'upsertEvent', event)
+  const owner = state.user.id
+  const { code } = await call('甲', 'invite', event.id)
+  await call('乙', 'join', code)
+  const stored = call.tables.get('events').get(event.id)
+  stored.anticipationCount = 97
+  const stops = [{ name: '第一站' }, { name: '第二站' }, { name: '第三站' }]
+  let result = await call('甲', 'upsertEvent', { ...event, stops }, false, 'batch-stops')
+  let updated = result.state.events[0]
+  assert.equal(updated.anticipationCount, 100)
+  assert.equal(updated.anticipationLegacyHearts, 16)
+  assert.equal(updated.stops.length, 3)
+  assert.deepEqual(Array.from(updated.anticipationHearts, heart => heart.sequence), [1, 2])
+  assert.ok(updated.anticipationHearts.every(heart => heart.userId === owner && heart.color === updated.memberColors[owner]))
+  result = await call('甲', 'upsertEvent', { ...event, stops }, false, 'batch-stops')
+  assert.equal(result.state.events[0].anticipationHearts.length, 2)
+  result = await call('甲', 'addMoment', event.id, { id: 'after-full', text: '满分后仍可发' })
+  assert.equal(result.state.events[0].moments.length, 1)
+  assert.equal(result.state.events[0].anticipationHearts.length, 2)
+
+  const concurrent = { ...event, id: 'concurrent-group' }
+  await call('甲', 'upsertEvent', concurrent)
+  const secondInvite = await call('甲', 'invite', concurrent.id)
+  const joined = await call('乙', 'join', secondInvite.code)
+  call.tables.get('events').get(concurrent.id).anticipationCount = 99
+  const writes = await Promise.all([
+    call('甲', 'setMemberStatus', concurrent.id, '甲', '准备好了', 'ready-owner'),
+    call('乙', 'setMemberStatus', concurrent.id, '乙', '快出发了', 'ready-member')
+  ])
+  assert.ok(writes.every(write => write.ok))
+  result = await call('甲', 'snapshot')
+  updated = result.state.events.find(item => item.id === concurrent.id)
+  assert.equal(updated.anticipationCount, 100)
+  assert.equal(updated.anticipationHearts.length, 1)
+  const [heart] = updated.anticipationHearts
+  assert.equal(heart.color, updated.memberColors[heart.userId])
+  result = await call('甲', 'removeEventMember', concurrent.id, joined.state.user.id)
+  const retained = result.state.events.find(item => item.id === concurrent.id).anticipationHearts[0]
+  assert.deepEqual(retained, heart)
 })
 test('较旧的微信选图接口返回统一的照片路径', async () => {
   const actions = require('../utils/moment-actions')
@@ -220,11 +313,11 @@ test('体验版默认在微信审核返回 45009 时降级放行，关闭开关�
   strictReview = () => { throw Object.assign(new Error('api freq out of limit'), { errCode: 45009 }) }
   const blockedPost = await strict('甲', 'addMoment', event.id, { text: '新动态' })
   assert.equal(blockedPost.ok, false)
-  assert.match(blockedPost.error, /额度已用完/)
+  assert.match(blockedPost.error, /额度暂不可用/)
   strictReview = () => ({ errcode: 45009 })
   const blockedComment = await strict('甲', 'addMomentComment', event.id, strictMomentId, null, '新回应')
   assert.equal(blockedComment.ok, false)
-  assert.match(blockedComment.error, /额度已用完/)
+  assert.match(blockedComment.error, /额度暂不可用/)
   const beforeRetry = (await strict('甲', 'snapshot')).state.events[0].moments
   assert.equal(beforeRetry.length, 1)
   assert.equal(beforeRetry[0].comments.length, 0)
@@ -232,6 +325,20 @@ test('体验版默认在微信审核返回 45009 时降级放行，关闭开关�
   strictReview = () => ({ errCode: 0, result: { suggest: 'pass' } })
   assert.equal((await strict('甲', 'addMoment', event.id, { text: '新动态' })).ok, true)
   assert.equal((await strict('甲', 'addMomentComment', event.id, strictMomentId, null, '新回应')).ok, true)
+})
+test('微信审核接口短时限频后仅重试一次并成功保存', async () => {
+  let attempts = 0
+  const call = setup({ msgSecCheck: async () => {
+    attempts += 1
+    if (attempts === 1) return { errCode: 45009 }
+    return { errCode: 0, result: { suggest: 'pass' } }
+  } })
+  await call('甲', 'upsertEvent', event)
+  attempts = 0
+  const result = await call('甲', 'addMoment', event.id, { text: '限频后重试' })
+  assert.equal(result.ok, true)
+  assert.equal(attempts, 2)
+  assert.equal(result.state.events[0].moments.length, 1)
 })
 test('云端编辑和重新读取时保留区域及地点分类', async () => {
   const call = setup()
@@ -383,7 +490,7 @@ test('创建、发动态、评论和目标点赞重试不重复写入或计分',
   assert.equal(saved.moments.length, 1)
   assert.equal(saved.moments[0].comments.length, 1)
   assert.equal(saved.moments[0].likedBy.length, 1)
-  assert.equal(saved.anticipationCount, 3)
+  assert.equal(saved.anticipationCount, 4)
 })
 
 test('结束后旧成员仍可进详情和发回味，新成员不可用旧邀请加入', async () => {
@@ -717,4 +824,16 @@ test('拍一拍期待值支持 step 步进（上限 100 且非法步幅回退为
     latest = await call('甲', 'increaseAnticipation', 'pat-trip', 10)
   }
   assert.equal(latest.state.events[0].anticipationCount, 100)
+})
+
+test('恢复系统封面后可以重新保存并读回构图', async () => {
+  const call = setup()
+  await call('甲', 'upsertEvent', event)
+  const crop = { zoom: 1, x: 50, y: 50 }
+  const reset = await call('甲', 'saveEventCovers', event.id, [], '')
+  const { file } = await call('甲', 'uploadEventCover', event.id, '/9j/abc0')
+  const saved = await call('甲', 'saveEventCovers', event.id, [{ id: file, crop }], reset.coverRevision)
+  assert.equal(saved.ok, true)
+  const loaded = await call('甲', 'eventCover', event.id, saved.coverVersion, file)
+  assert.equal(loaded.crop.x, 50)
 })

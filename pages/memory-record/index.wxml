@@ -1,0 +1,86 @@
+<view class="memory-record {{themeClass}}" style="padding-top: {{topInset}}px">
+  <button class="record-back" bindtap="goBack" disabled="{{busy || choosing}}">{{mode === 'form' && editing ? '‹ 返回详情' : '‹ 记忆'}}</button>
+
+  <block wx:if="{{mode === 'form'}}">
+    <view class="record-heading">{{editing ? '编辑记忆' : '补记一次相聚'}}</view>
+    <view class="record-meta">仅自己可见</view>
+    <view class="record-form">
+      <view class="record-field">
+        <text class="record-label">标题</text>
+        <input class="record-input" aria-label="标题" placeholder="例如：昨晚的火锅" placeholder-class="record-placeholder" maxlength="40" value="{{title}}" data-field="title" bindinput="field" disabled="{{busy || uncertain}}" />
+      </view>
+      <view class="record-field">
+        <view class="record-field-heading">
+          <text class="record-label">发生日期</text>
+          <view class="record-segment">
+            <button class="{{!range ? 'is-current' : ''}}" aria-pressed="{{!range}}" data-range="single" bindtap="setRange" disabled="{{busy || uncertain}}">单日</button>
+            <button class="{{range ? 'is-current' : ''}}" aria-pressed="{{range}}" data-range="range" bindtap="setRange" disabled="{{busy || uncertain}}">日期范围</button>
+          </view>
+        </view>
+        <view class="record-dates">
+          <picker mode="date" aria-label="{{range ? '开始日期' : '发生日期'}}" value="{{startDate}}" end="{{today}}" data-field="startDate" bindchange="field" disabled="{{busy || uncertain}}">
+            <view class="record-input date-value"><text wx:if="{{range}}" class="record-meta">开始日期</text><text>{{startDate}}</text></view>
+          </picker>
+          <picker wx:if="{{range}}" mode="date" aria-label="结束日期" value="{{endDate}}" start="{{startDate}}" end="{{today}}" data-field="endDate" bindchange="field" disabled="{{busy || uncertain}}">
+            <view class="record-input date-value"><text class="record-meta">结束日期</text><text>{{endDate}}</text></view>
+          </picker>
+        </view>
+      </view>
+      <view class="record-field">
+        <view class="record-field-heading"><text class="record-label">地点 <text class="record-meta">选填</text></text><button class="record-link" bindtap="choosePlace" disabled="{{busy || choosing || uncertain}}">地图选点 ›</button></view>
+        <input class="record-input" aria-label="地点" placeholder="输入地点" placeholder-class="record-placeholder" maxlength="200" value="{{placeName}}" data-field="placeName" bindinput="field" disabled="{{busy || uncertain}}" />
+        <text wx:if="{{locatedPlace}}" class="record-meta">已选地图位置</text>
+      </view>
+      <view class="record-field">
+        <view class="record-field-heading"><text class="record-label">照片 <text class="record-meta">选填</text></text><text class="record-meta">{{draftPhotos.length}} / 9</text></view>
+        <view class="record-gallery">
+          <view wx:for="{{draftPhotos}}" wx:key="key" class="record-photo">
+            <image wx:if="{{item.src}}" src="{{item.src}}" mode="aspectFill" data-index="{{index}}" bindtap="preview" aria-label="预览照片" />
+            <button wx:else class="record-photo-retry" bindtap="retryPhotos">重试</button>
+            <button class="record-photo-remove" aria-label="移除照片" data-index="{{index}}" bindtap="removePhoto" disabled="{{busy || choosing || uncertain}}">×</button>
+          </view>
+          <button wx:if="{{draftPhotos.length < 9}}" class="record-add-photo" bindtap="addPhotos" disabled="{{busy || choosing || uncertain}}">＋ 添加照片</button>
+        </view>
+      </view>
+      <view class="record-field">
+        <text class="record-label">最想记住的一句话 <text class="record-meta">选填</text></text>
+        <textarea class="record-input record-note" aria-label="最想记住的一句话" placeholder="例如：说好吃一小时，结果聊到店打烊。" placeholder-class="record-placeholder" maxlength="200" value="{{note}}" data-field="note" bindinput="field" disabled="{{busy || uncertain}}" />
+      </view>
+      <text wx:if="{{message}}" class="record-message" role="alert">{{message}}</text>
+      <button wx:if="{{conflict}}" class="record-primary" bindtap="refreshRevision" loading="{{busy}}" disabled="{{busy}}">重新载入</button>
+      <button wx:else class="record-primary" bindtap="save" loading="{{busy}}" disabled="{{busy || choosing}}">{{uncertain ? '重试确认保存' : '保存记忆'}}</button>
+    </view>
+  </block>
+
+  <block wx:elif="{{mode === 'detail'}}">
+    <view class="record-field-heading"><text class="record-status">已完成</text><button class="record-link" bindtap="edit" disabled="{{busy}}">编辑</button></view>
+    <view class="record-heading">{{memory.title}}</view>
+    <view class="record-meta">{{dateLabel}} · 仅自己可见</view>
+    <view wx:if="{{photos.length}}" class="record-detail-section">
+      <view class="record-label">回忆照片</view>
+      <view class="record-gallery detail-gallery">
+        <view wx:for="{{photos}}" wx:key="id" class="record-photo">
+          <image wx:if="{{item.src}}" src="{{item.src}}" mode="aspectFill" data-index="{{index}}" bindtap="preview" aria-label="预览照片" />
+          <button wx:else class="record-photo-retry" bindtap="retryPhotos">查看照片</button>
+        </view>
+      </view>
+    </view>
+    <view wx:if="{{memory.place}}" class="record-detail-section">
+      <view class="record-label">地点</view>
+      <view>{{memory.place.name}}</view>
+      <view wx:if="{{memory.place.address && memory.place.address !== memory.place.name}}" class="record-meta">{{memory.place.address}}</view>
+    </view>
+    <view wx:if="{{memory.note}}" class="record-detail-section">
+      <view class="record-label">事件回忆</view>
+      <text class="record-reflection" user-select="{{true}}">{{memory.note}}</text>
+    </view>
+    <text wx:if="{{message}}" class="record-message" role="alert">{{message}}</text>
+    <button class="record-delete" bindtap="deleteMemory" loading="{{busy}}" disabled="{{busy}}">删除记忆</button>
+  </block>
+
+  <view wx:elif="{{mode === 'loading'}}" class="record-meta">正在读取记忆…</view>
+  <view wx:else class="record-field">
+    <text>{{message}}</text>
+    <button wx:if="{{mode === 'error'}}" class="record-link" bindtap="load">重试</button>
+  </view>
+</view>

@@ -87,8 +87,7 @@ test('local test fixture adds a moment exactly once per call', () => {
 
   assert.equal(store.togglePreparation(event.id, 'camera'), true)
   assert.equal(store.getEvent(event.id).prepItems.find(item => item.id === 'camera').completed, true)
-  assert.equal(store.increaseAnticipation(event.id), true)
-  assert.equal(store.getEvent(event.id).anticipationCount, 88)
+  assert.equal(store.getEvent(event.id).anticipationCount, 89)
   assert.equal(store.setMemberStatus(event.id, 'test-owner', '已经出门 ✈️'), true)
   assert.equal(store.getEvent(event.id).memberStatuses.find(item => item.userId === 'test-owner').status, '已经出门 ✈️')
   assert.equal(store.setMemberStatus(event.id, 'test-companion', '冒充状态'), false)
@@ -137,4 +136,33 @@ test('event invitations stop at eight members', () => {
   }
   assert.deepEqual(store.joinEvent(event.id), { ok: false, reason: 'full', count: 8 })
   assert.equal(store.getEvent(event.id).memberIds.length, 8)
+})
+
+test('本地照片只落一颗，取消和重试继续复用原爱心记录', () => {
+  const values = new Map()
+  global.wx = {
+    getStorageSync: key => structuredClone(values.get(key)),
+    setStorageSync: (key, value) => values.set(key, structuredClone(value))
+  }
+  const store = require('../utils/store')
+  seedLocalStore(store)
+  const userId = store.getState().user.id
+  const id = 'local-anticipation'
+  assert.equal(store.upsertEvent({ id, creatorId: userId, memberIds: [userId], moments: [] }, userId), true)
+  const moment = { id: 'picture', authorId: userId, images: ['photo.jpg'] }
+  assert.equal(store.addMoment(id, moment, userId), true)
+  assert.equal(store.getEvent(id).anticipationCount, 3)
+  assert.equal(store.getEvent(id).anticipationHearts.length, 1)
+  store.setMomentLike(id, moment.id, true, 'like-first')
+  store.setMomentLike(id, moment.id, false, 'unlike')
+  store.setMomentLike(id, moment.id, true, 'like-first')
+  assert.equal((store.getEvent(id).moments[0].likedBy || []).length, 0)
+  store.setMomentLike(id, moment.id, true, 'like-second')
+  store.deleteMoment(id, moment.id, userId)
+  store.addMoment(id, moment, userId)
+  const event = store.getEvent(id)
+  assert.equal(event.anticipationCount, 5)
+  assert.equal(event.moments.filter(item => !item.deletedAt).length, 0)
+  assert.deepEqual(event.anticipationHearts.map(heart => heart.sequence), [1, 2, 3])
+  assert.ok(event.anticipationHearts.every(heart => heart.color === event.memberColors[userId]))
 })

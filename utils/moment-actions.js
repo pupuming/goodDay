@@ -1,10 +1,10 @@
 const store = require('./store')
 const privacy = require('./privacy')
 
-const MODERATION_QUOTA_ERROR = '微信内容审核次数暂时用完，请保留这条动态，额度恢复后再试'
+const MODERATION_QUOTA_ERROR = '微信内容审核繁忙，请稍后重试，草稿已保留'
 
 function isModerationQuotaError(error) {
-  return /审核额度已用完|审核次数暂时用完/.test(error?.message || '')
+  return /审核请求频率受限|审核额度已用完|审核次数暂时用完|内容审核繁忙/.test(error?.message || '')
 }
 
 function publishError(error) {
@@ -42,15 +42,20 @@ function choosePhotos(options) {
     options.fail?.(error)
   }
   privacy.requirePrivacyAuthorization().then(allowed => {
-    if (!allowed) return wx.showToast({ title: '同意隐私保护指引后才能选择照片', icon: 'none' })
+    if (!allowed) {
+      wx.showToast({ title: '同意隐私保护指引后才能选择照片', icon: 'none' })
+      options.complete?.()
+      return
+    }
     const next = { ...options, fail: handleFailure }
     if (wx.chooseMedia) return wx.chooseMedia(next)
     wx.chooseImage({
-      count: options.count, sourceType: options.sourceType, sizeType: ['compressed'], fail: handleFailure,
+      count: options.count, sourceType: options.sourceType, sizeType: ['compressed'], fail: handleFailure, complete: options.complete,
       success: result => next.success({ tempFiles: result.tempFilePaths.map(tempFilePath => ({ tempFilePath })) })
     })
   }).catch(() => {
     wx.showToast({ title: '隐私授权失败，请重试', icon: 'none' })
+    options.complete?.()
   })
 }
 
@@ -58,19 +63,10 @@ async function saveImages(eventId, paths, requestId) {
   if (!paths.length) return []
   const { upload } = require('./cloud-data')
   const files = []
-  let index = 0
-  let failure
-  async function worker() {
-    while (!failure && index < paths.length) {
-      const i = index++
-      try {
-        if (!paths[i]) throw new Error('照片未加载')
-        files[i] = await upload(eventId, paths[i], requestId)
-      } catch (error) { failure = error }
-    }
+  for (const path of paths) {
+    if (!path) throw new Error('照片未加载')
+    files.push(await upload(eventId, path, requestId))
   }
-  await Promise.all([worker(), worker()])
-  if (failure) throw failure
   return [...new Set(files)]
 }
 

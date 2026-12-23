@@ -160,13 +160,33 @@ function saveProfile(field, value) {
 let active = new Set()
 let galleries = []
 
+// Points and hearts form one append-only snapshot for a single event.
+function newerAnticipation(previous, incoming) {
+  if (!previous) return incoming
+  const previousCount = previous.anticipationCount || 0
+  const incomingCount = incoming.anticipationCount || 0
+  if (previousCount > incomingCount ||
+      (previousCount === incomingCount &&
+       (previous.anticipationHearts?.length || 0) > (incoming.anticipationHearts?.length || 0))) return previous
+  return incoming
+}
+function copyAnticipation(target, source) {
+  target.anticipationCount = source.anticipationCount
+  target.anticipationHearts = source.anticipationHearts
+  target.anticipationLegacyHearts = source.anticipationLegacyHearts
+}
+
 function accept(next) {
   const firstSnapshot = !state?.user && Boolean(next.user)
   active = new Set()
   galleries = []
   memberAvatars = new Map()
+  const previousEvents = new Map(state?.user?.id === next.user?.id
+    ? (state?.events || []).map(event => [event.id, event]) : [])
   const companions = new Map((next.companions || []).map(user => [user.id, user]))
   for (const event of next.events) {
+    const current = newerAnticipation(previousEvents.get(event.id), event)
+    if (current !== event) copyAnticipation(event, current)
     for (const id of event.memberIds || []) {
       const user = companions.get(id)
       if (user?.avatarVersion) memberAvatars.set(id, { user, eventId: event.id })
@@ -349,7 +369,7 @@ async function recoverCommentThread(eventId, momentId) {
   const { actorId, thread } = await call('commentThread', eventId, momentId)
   if (actorId !== viewerId || thread?.eventId !== eventId || thread.momentId !== momentId) return false
   moment.comments = thread.comments
-  event.anticipationCount = thread.anticipationCount
+  copyAnticipation(event, newerAnticipation(event, thread))
   return true
 }
 
@@ -468,6 +488,11 @@ function write(action, ...args) {
     }
 
     if (result.refreshRequired) {
+      const receipt = result.anticipation
+      const event = receipt && state?.events.find(item => item.id === receipt.eventId)
+      if (event?.memberIds?.includes(actor) && result.actorId === actor) {
+        copyAnticipation(event, newerAnticipation(event, receipt))
+      }
       if (commentWrites.has(action)) {
         try {
           if (await recoverCommentThread(args[0], args[1])) return started === session && { ...result, refreshRequired: false }
@@ -503,8 +528,7 @@ function write(action, ...args) {
   })
 }
 
-async function upload(eventId, path, requestId) {
-  if (photoIds.has(path)) return photoIds.get(path)
+async function readUploadImage(path) {
   const fs = wx.getFileSystemManager()
   const readImage = filePath => new Promise((resolve, reject) => {
     fs.readFile({ filePath, encoding: 'base64', success: r => resolve(r.data), fail: reject })
@@ -518,6 +542,14 @@ async function upload(eventId, path, requestId) {
     content = await readImage(compressed.tempFilePath)
   }
   if (content.length >= 850000 || !/^(\/9j\/|iVBORw0KGgo)/.test(content)) throw new Error('请选择较小的 JPG 或 PNG 照片')
+  return content
+}
+
+async function upload(eventId, path, requestId) {
+  if (photoIds.has(path)) return photoIds.get(path)
+  const started = session
+  const content = await readUploadImage(path)
+  if (started !== session) throw new Error('账号已变更，请重新登录')
   return (await call('upload', eventId, content, requestId)).file
 }
 
@@ -538,4 +570,4 @@ function joinByCode(code) {
   })
 }
 
-module.exports = { showAvatar, showAvatars, showEventCover, saveEventCovers, saveProfile, getInviteQRCode, accountDeletionStatus, deleteAccount, clearSession, joinByCode, refresh, write, upload, loadPhotos, getState: () => state }
+module.exports = { showAvatar, showAvatars, showEventCover, saveEventCovers, saveProfile, getInviteQRCode, accountDeletionStatus, deleteAccount, clearSession, joinByCode, refresh, write, upload, loadPhotos, call, readUploadImage, getState: () => state }

@@ -17,6 +17,7 @@
         "dailyMoodPromptDate",
         "dailyMood",
         "dailyMoodDate",
+        "deletingAccount",
         "createdAt",
         "updatedAt"
       ],
@@ -189,7 +190,7 @@
     },
     {
       "name": "moment_media",
-      "description": "动态照片与独立封面记录，kind=cover 仅由相聚封面接口读写",
+      "description": "动态、封面与个人记忆照片",
       "fields": [
         "_id",
         "eventId",
@@ -197,6 +198,7 @@
         "momentId",
         "content",
         "kind",
+        "memoryKey",
         "bound",
         "securityVersion",
         "sortOrder",
@@ -207,6 +209,20 @@
           "keys": {
             "momentId": 1,
             "sortOrder": 1
+          },
+          "unique": false
+        },
+        {
+          "keys": {
+            "memoryKey": 1
+          },
+          "unique": false
+        },
+        {
+          "keys": {
+            "kind": 1,
+            "ownerId": 1,
+            "_id": 1
           },
           "unique": false
         }
@@ -331,6 +347,75 @@
             "tokenHash": 1
           },
           "unique": true
+        }
+      ]
+    },
+    {
+      "name": "memory_events",
+      "description": "仅所有者可访问的个人记忆",
+      "fields": [
+        "_id",
+        "memoryId",
+        "ownerId",
+        "title",
+        "startDate",
+        "endDate",
+        "place",
+        "note",
+        "photoIds",
+        "revision",
+        "createdAt",
+        "updatedAt",
+        "deletedAt",
+        "purgedAt"
+      ],
+      "indexes": [
+        {
+          "keys": {
+            "ownerId": 1,
+            "deletedAt": 1,
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "keys": {
+            "ownerId": 1,
+            "_id": 1
+          },
+          "unique": false
+        },
+        {
+          "keys": {
+            "deletedAt": 1,
+            "purgedAt": 1
+          },
+          "unique": false
+        }
+      ]
+    },
+    {
+      "name": "memory_requests",
+      "description": "个人记忆保存回执",
+      "fields": [
+        "_id",
+        "memoryKey",
+        "ownerId",
+        "createdAt"
+      ],
+      "indexes": [
+        {
+          "keys": {
+            "memoryKey": 1
+          },
+          "unique": false
+        },
+        {
+          "keys": {
+            "ownerId": 1,
+            "_id": 1
+          },
+          "unique": false
         }
       ]
     }

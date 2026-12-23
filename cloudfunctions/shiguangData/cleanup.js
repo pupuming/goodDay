@@ -1,3 +1,4 @@
+const { purgeMemories } = require('./memories')
 const DAY = 86400000
 const RETENTION = 30 * DAY
 const BATCH_SIZE = 8
@@ -53,6 +54,7 @@ async function cleanup(db, now, read) {
     })
   }
   await purgeDeleted(db, now, read)
+  await purgeMemories(db, now, { deletedAt: db.command.lte(now - RETENTION), purgedAt: db.command.exists(false) }, batch, clearChildren)
 }
 
 module.exports = { cleanup }

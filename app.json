@@ -9,6 +9,7 @@
     "pages/invite/index",
     "pages/dynamic/index",
     "pages/memories/index",
+    "pages/memory-record/index",
     "pages/event-list/index",
     "pages/companions/index",
     "pages/bookmarks/index",

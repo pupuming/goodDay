@@ -97,4 +97,4 @@ function destinationImage(event) {
   return '/assets/travel/travel-hero.jpg'
 }
 
-module.exports = { chooseEventPlace, samePlace, destinationImage }
+module.exports = { chooseEventPlace, samePlace, destinationImage, hasCoordinates }

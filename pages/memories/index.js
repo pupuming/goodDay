@@ -4,6 +4,7 @@ const themeManager = require('../../utils/theme-manager')
 const system = require('../../utils/system')
 const navigation = require('../../utils/navigation')
 const memoryMap = require('../../utils/memory-map')
+const memoryData = require('../../utils/memory-data')
 const { renderEmoji } = require('../../utils/emoji')
 const ai = require('../../utils/ai')
 
@@ -70,43 +71,60 @@ Page({
     const { themeClass } = themeManager.applyPageTheme(this)
     const tabBar = this.getTabBar()
     tabBar?.setSelected(2)
-    const synced = await store.refresh()
+    const token = this.refreshToken = {}
+    const [shared, personal] = await Promise.allSettled([store.refresh(), memoryData.list()])
     const stack = getCurrentPages()
-    if (stack[stack.length - 1] !== this) return
-    this.setData({ syncFailed: !synced, themeClass })
-    if (!synced) {
-      if (this.stopTimer) this.stopTimer()
-      return
-    }
+    if (stack[stack.length - 1] !== this || token !== this.refreshToken) return
+    const synced = shared.status === 'fulfilled' && shared.value
 
     const state = store.getState()
-    const events = memoryMap.buildMemoryEvents(store.getEvents(), state?.user?.id).map(decorateMemoryEvent)
-    const selectedEvent = events.find(event => event.id === this.data.selectedEventId)
-      || events.find(event => event.id === memoryMap.defaultSelectedEvent(events))
+    const events = memoryMap.mergeMemoryEvents(
+      synced ? memoryMap.buildMemoryEvents(store.getEvents(), state?.user?.id) : [],
+      personal.status === 'fulfilled' ? personal.value : []).map(decorateMemoryEvent)
+    const sharedEvents = events.filter(event => !event.memoryId)
+    const selectedEvent = sharedEvents.find(event => event.id === this.data.selectedEventId)
+      || sharedEvents.find(event => event.id === memoryMap.defaultSelectedEvent(sharedEvents))
       || null
     const { markers, polylines, circles, eventForMarker, pointsByEvent } = memoryMap.toMapOverlays(events)
     this.eventForMarker = eventForMarker
     this.pointsByEvent = pointsByEvent
 
     this.setData({
-      themeClass, events, markers, polylines, circles,
+      themeClass, events, markers, polylines, circles, syncFailed: !synced || personal.status === 'rejected',
       mapOverview: this.data.mapOverview || selectedEvent?.id !== this.data.selectedEventId,
       ...this.selectionData(selectedEvent)
     }, () => this.fitMap())
     invitation.prepare(this, selectedEvent?.id || '')
     this.loadSelectedPhotos(selectedEvent)
+    this.loadMemoryCovers(events, token)
   },
+
+  async loadMemoryCovers(events, token) {
+    const cards = events.filter(event => event.coverPhotoId)
+    for (const card of cards) {
+      if (this.refreshToken !== token || getCurrentPages().slice(-1)[0] !== this) return
+      try {
+        const src = await memoryData.photo(card.memoryId, card.revision, card.coverPhotoId)
+        if (this.refreshToken !== token || getCurrentPages().slice(-1)[0] !== this) return
+        const index = this.data.events.findIndex(event => event.id === card.id)
+        if (index >= 0) this.setData({ ['events[' + index + '].coverSrc']: src })
+      } catch (_) { /* Keep the text card if its thumbnail is unavailable. */ }
+    }
+  },
+
+  addMemory() { navigation.openPage('/pages/memory-record/index') },
 
   loadSelectedPhotos(event) {
     if (!event?.completed) return
     const source = store.getMemberEvent(event.id)
     if (!source) return
+    const token = this.refreshToken
     store.loadPhotos(this, source.moments, () => {
-      if (this.data.selectedEventId !== event.id) return
+      if (this.refreshToken !== token || this.data.selectedEventId !== event.id) return
       const [rawUpdated] = memoryMap.buildMemoryEvents([source], store.getState().user.id)
       const updated = decorateMemoryEvent(rawUpdated)
       const events = this.data.events.map(item => item.id === event.id ? updated : item)
-      this.setData({ events, selectedEvent: updated })
+      if (getCurrentPages().slice(-1)[0] === this) this.setData({ events, selectedEvent: updated })
     })
   },
 
@@ -125,6 +143,7 @@ Page({
   selectEvent(eventId, scrollToMap = false) {
     const event = this.data.events.find(item => item.id === eventId)
     if (!event) return
+    if (event.memoryId) return navigation.openPage(navigation.eventUrl('memory-record', event.memoryId))
     invitation.prepare(this, event.id)
     this.loadSelectedPhotos(event)
     this.setData({ ...this.selectionData(event), mapOverview: false }, () => {

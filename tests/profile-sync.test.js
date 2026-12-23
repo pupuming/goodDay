@@ -161,6 +161,7 @@ test('评论提交后整场快照不可用时，仅合并云端确认的单条�
   delete require.cache[cloudPath]
   const data = require(cloudPath)
   const calls = []
+  const heart = { id: 'comment-heart', userId: 'alice', color: '#D83B68', sequence: 1 }
   const snapshot = { user: { id: 'alice' }, events: [{
     id: 'group', anticipationCount: 2,
     moments: [{ id: 'post', images: [], comments: [] }, { id: 'other', images: [], comments: [{ id: 'old' }] }]
@@ -170,11 +171,12 @@ test('评论提交后整场快照不可用时，仅合并云端确认的单条�
     showToast() {},
     cloud: { callFunction: async ({ data: request }) => {
       calls.push(request.action)
-      if (request.action === 'snapshot') return { result: { ok: true, state: snapshot } }
+      if (request.action === 'snapshot') return { result: { ok: true, state: structuredClone(snapshot) } }
       if (request.action === 'addMomentComment') return { result: { ok: true, actorId: 'alice', refreshRequired: true } }
       assert.deepEqual(request.args, ['group', 'post'])
       return { result: { ok: true, actorId: 'alice', thread: {
-        eventId: 'group', momentId: 'post', anticipationCount: 3, comments: [{ id: 'new', text: '已发布' }]
+        eventId: 'group', momentId: 'post', anticipationCount: 3, anticipationLegacyHearts: 0,
+        anticipationHearts: [heart], comments: [{ id: 'new', text: '已发布' }]
       } } }
     } }
   }
@@ -183,9 +185,13 @@ test('评论提交后整场快照不可用时，仅合并云端确认的单条�
   assert.equal(result.refreshRequired, false)
   const event = data.getState().events[0]
   assert.equal(event.anticipationCount, 3)
+  assert.deepEqual(event.anticipationHearts, [heart])
   assert.equal(event.moments[0].comments[0].id, 'new')
   assert.equal(event.moments[1].comments[0].id, 'old')
   assert.deepEqual(calls, ['snapshot', 'addMomentComment', 'commentThread'])
+  assert.equal(await data.refresh(), true)
+  assert.equal(data.getState().events[0].anticipationCount, 3)
+  assert.deepEqual(data.getState().events[0].anticipationHearts, [heart])
 })
 
 test('自定义相聚封面按版本缓存，并忽略退出页面后的迟到图片', async t => {

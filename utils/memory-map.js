@@ -51,6 +51,8 @@ function buildMemoryEvents(events, userId, now = Date.now()) {
       title: event.title,
       completed,
       endAt: event.endAt,
+      endDay: date.businessDay(event.endAt),
+      createdAt: event.createdAt || 0,
       dateRange: Number.isFinite(event.startAt) && Number.isFinite(event.endAt) ? date.durationLabel(event.startAt, event.endAt) : '',
       statusLabel: completed ? '已完成' : '待完成',
       places,
@@ -65,6 +67,24 @@ function buildMemoryEvents(events, userId, now = Date.now()) {
       photos
     }
   })
+}
+
+function mergeMemoryEvents(events, memories) {
+  const personal = memories.map(memory => {
+    const point = memory.place ? coordinates(memory.place) : null
+    const day = value => value.replace(/-/g, '.')
+    return {
+      id: 'memory:' + memory.id, memoryId: memory.id, title: memory.title,
+      completed: true, statusLabel: '已完成',
+      endDay: memory.endDate, createdAt: memory.createdAt,
+      dateRange: memory.startDate === memory.endDate ? day(memory.startDate) : day(memory.startDate) + ' 至 ' + day(memory.endDate),
+      hasPoints: Boolean(point), places: memory.place ? [{ name: memory.place.name, point }] : [],
+      placesLabel: memory.place?.name || '', coverPhotoId: memory.coverPhotoId, revision: memory.revision
+    }
+  })
+  const completed = [...events.filter(event => event.completed), ...personal]
+  completed.sort((a, b) => b.endDay.localeCompare(a.endDay) || b.createdAt - a.createdAt || a.id.localeCompare(b.id))
+  return [...completed, ...events.filter(event => !event.completed)]
 }
 
 function defaultSelectedEvent(events) {
@@ -173,4 +193,4 @@ function toMapOverlays(events) {
   return { markers, polylines, circles, eventForMarker, pointsByEvent }
 }
 
-module.exports = { buildMemoryEvents, defaultSelectedEvent, eventMapNote, toMapOverlays, DEFAULT_CENTER }
+module.exports = { buildMemoryEvents, mergeMemoryEvents, defaultSelectedEvent, eventMapNote, toMapOverlays, DEFAULT_CENTER }

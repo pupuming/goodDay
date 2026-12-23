@@ -48,7 +48,7 @@ function setup(t) {
     wx.setStorageSync('shiguang-active-event-v1', id)
   })
   t.mock.method(store, 'getState', () => state)
-  t.mock.method(store, 'getEventMembers', item => item.memberIds.map(id => ({ id, name: id })))
+  t.mock.method(store, 'getEventMembers', item => item.memberIds.map(id => ({ id, name: id, memberColor: item.memberColors?.[id] })))
   t.mock.method(store, 'getDailyMood', () => null)
   t.mock.method(store, 'isDailyMoodPromptComplete', () => true)
   t.mock.method(invitation, 'prepare', (page, id) => page.setData({ shareEventId: id, canInvite: true }))
@@ -72,6 +72,24 @@ function swipe(page, x, y) {
   page.onCardTouchStart({ touches: [{ pageX: 100, pageY: 100 }] })
   page.onCardTouchEnd({ changedTouches: [{ pageX: 100 + x, pageY: 100 + y }] })
 }
+
+test('期待瓶为历史爱心恢复成员配色，并保留新爱心的入账颜色', async t => {
+  const { page, state } = setup(t)
+  const event = state.events.find(item => item.id === 'next')
+  Object.assign(event, {
+    anticipationCount: 20,
+    anticipationLegacyHearts: 2,
+    memberIds: ['me', 'buddy'],
+    memberColors: { me: '#D83B68', buddy: '#5B6CFF' },
+    anticipationHearts: [{ id: 'earned', userId: 'me', color: '#833AB4', sequence: 1 }]
+  })
+  await page.onShow()
+  assert.equal(page.data.event.anticipationCount, 20)
+  assert.deepEqual(page.data.jarEntries.map(heart => heart.color), ['#D83B68', '#5B6CFF', '#833AB4'])
+  page.applyHeartStateData(event.id, { jar: { totalHearts: 1, entries: [{ id: 'pat', color: '#F77737' }] } })
+  assert.equal(page.data.jarTotalHearts, 1)
+  assert.deepEqual(page.data.jarEntries.map(heart => heart.color), ['#D83B68', '#5B6CFF', '#833AB4', '#F77737'])
+})
 
 test('首页按相聚阶段翻页，动画期间拦截连点，垂直滑动和首尾手势不翻页', async t => {
   const { page, state, selections, coverReads, links, snapshots } = setup(t)

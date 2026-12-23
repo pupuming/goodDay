@@ -4,9 +4,12 @@
   background: var(--color-page);
   color: var(--color-text);
 }
-.memory-eyebrow, .memory-heading, .map-heading { display: block; }
-.memory-eyebrow { color: var(--color-secondary); font-size: 19rpx; font-weight: 500; letter-spacing: 4rpx; }
+.memory-heading, .map-heading { display: block; }
 .memory-heading { display: block; margin: 12rpx 0 0; font-size: 46rpx; font-weight: 750; line-height: 1.2; letter-spacing: -.5rpx; }
+.memory-title-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; margin-bottom: 22rpx; }
+.memory-title-row .memory-heading { margin: 0; }
+.memory-add { flex: none; margin: 0; padding: 0; width: 88rpx; height: 88rpx; line-height: 88rpx; border-radius: 18rpx; background: var(--color-brand-soft); color: var(--color-brand); font-size: 42rpx; }
+.memory-add::after { border: 0; }
 .map-heading { color: var(--color-secondary); font-size: 26rpx; font-weight: 650; }
 .map-legend {
   display: flex;
@@ -112,6 +115,9 @@
 }
 .memory-event-card.event-pending.is-selected::before { background: var(--color-brand); }
 .event-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12rpx; }
+.event-card-main { display: flex; align-items: center; gap: 16rpx; }
+.event-card-content { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 8rpx; }
+.event-card-cover { flex: none; width: 104rpx; height: 104rpx; border-radius: 12rpx; background: var(--color-surface); }
 .event-card-title { font-size: 27rpx; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .event-status { flex: none; padding: 3rpx 12rpx; border-radius: 999rpx; font-size: 19rpx; font-weight: 600; line-height: 29rpx; }
 .status-completed { background: var(--color-success-soft); color: var(--color-success); }
@@ -141,7 +147,7 @@
 .memory-photo { display: block; width: 100%; height: 224rpx; border-radius: 12rpx; background: var(--color-surface); }
 
 .dark-theme { background: var(--color-page); color: var(--color-text); }
-.dark-theme .memory-eyebrow, .dark-theme .map-heading, .dark-theme .map-legend,
+.dark-theme .map-heading, .dark-theme .map-legend,
 .dark-theme .memory-section-meta, .dark-theme .map-selection-note, .dark-theme .event-card-date,
 .dark-theme .event-card-hint, .dark-theme .event-card-route.route-empty, .dark-theme .reflection-author { color: var(--color-secondary); }
 .dark-theme .memory-map-frame { border-color: var(--color-border); }

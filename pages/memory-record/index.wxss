@@ -1,0 +1,41 @@
+.memory-record {
+  min-height: 100vh;
+  padding: 0 32rpx calc(44rpx + env(safe-area-inset-bottom));
+  background: var(--color-page);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.memory-record button { margin: 0; line-height: 1.35; }
+.memory-record button::after { border: 0; }
+.record-back, .record-link, .record-delete { background: transparent; padding: 14rpx 0; font-size: 26rpx; color: var(--color-brand); }
+.record-back { margin-bottom: 16rpx !important; color: var(--color-text); font-weight: 650; }
+.record-heading { font-size: 52rpx; font-weight: 750; line-height: 1.22; margin: 8rpx 0; }
+.record-meta { color: var(--color-secondary); font-size: 23rpx; font-weight: 400; line-height: 1.5; }
+.record-form { display: flex; flex-direction: column; gap: 30rpx; margin-top: 32rpx; }
+.record-field, .record-detail-section { display: flex; flex-direction: column; gap: 12rpx; }
+.record-label { font-size: 28rpx; font-weight: 680; }
+.record-field-heading { display: flex; justify-content: space-between; align-items: center; gap: 12rpx; }
+.record-input { box-sizing: border-box; display: block; width: 100%; min-height: 88rpx; padding: 18rpx 20rpx; color: var(--color-text); background: var(--color-card); border: 1rpx solid var(--color-border); border-radius: 18rpx; font-size: 29rpx; }
+.record-placeholder { color: var(--color-secondary); }
+.record-note { height: 168rpx; }
+.record-segment { display: flex; gap: 4rpx; padding: 4rpx; border-radius: 14rpx; background: var(--color-surface); }
+.record-segment button { padding: 10rpx 16rpx; border-radius: 10rpx; background: transparent; color: var(--color-secondary); font-size: 23rpx; }
+.record-segment .is-current { background: var(--color-card); color: var(--color-text); font-weight: 650; }
+.record-dates { display: flex; gap: 12rpx; }
+.record-dates picker { flex: 1; min-width: 0; }
+.date-value { display: flex; flex-direction: column; justify-content: center; }
+.record-gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12rpx; }
+.record-photo, .record-add-photo { width: 100%; aspect-ratio: 1; min-height: 120rpx; border-radius: 14rpx; background: var(--color-surface); color: var(--color-secondary); overflow: hidden; }
+.record-photo { position: relative; }
+.record-photo image { display: block; width: 100%; height: 100%; }
+.detail-gallery .record-photo:first-child { grid-column: 1 / -1; aspect-ratio: 1.65; }
+.record-add-photo { border: 1rpx dashed var(--color-border); font-size: 23rpx; }
+.record-photo-remove { position: absolute; top: 6rpx; right: 6rpx; padding: 4rpx 13rpx; border-radius: 8rpx; background: var(--color-card); color: var(--color-text); }
+.record-photo-retry { width: 100%; height: 100%; background: var(--color-surface); color: var(--color-secondary); font-size: 22rpx; }
+.record-primary { min-height: 88rpx; padding: 20rpx; border-radius: 18rpx; color: var(--color-inverse); background: var(--color-brand-pressed); font-weight: 700; font-size: 29rpx; }
+.record-primary[disabled], .record-delete[disabled] { opacity: .6; }
+.record-message { display: block; margin: 10rpx 0; color: var(--color-danger); font-size: 25rpx; }
+.record-status { padding: 6rpx 14rpx; border-radius: 10rpx; background: var(--color-success-soft); color: var(--color-success); font-size: 22rpx; font-weight: 650; }
+.record-detail-section { margin-top: 30rpx; padding-top: 24rpx; border-top: 1rpx solid var(--color-divider); font-size: 28rpx; }
+.record-reflection { white-space: pre-wrap; line-height: 1.6; }
+.memory-record .record-delete { margin-top: 36rpx; color: var(--color-danger); }

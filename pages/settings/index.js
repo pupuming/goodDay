@@ -289,7 +289,7 @@ Page({
         wx.showModal({ title: '暂不能注销账号', content: '当前版本不支持转交相聚，请先删除你创建的相聚，再重新申请注销。\n\n' + titles, showCancel: false, confirmText: '知道了' })
         return
       }
-      wx.showModal({ title: '永久删除账号？', content: '此操作不可撤销。你在他人相聚中发布的动态和评论会匿名保留，个人资料、点赞和搭子关系会删除。', confirmText: '删除账号', confirmColor: '#ED4956', cancelText: '取消', success: result => {
+      wx.showModal({ title: '永久删除账号？', content: '此操作不可撤销。你在他人相聚中发布的动态和评论会匿名保留。个人记忆及照片、个人资料、点赞和搭子关系会删除。', confirmText: '删除账号', confirmColor: '#ED4956', cancelText: '取消', success: result => {
         if (result.confirm) this.performDeleteAccount()
       } })
     } catch (error) { wx.showToast({ title: error.message || '暂时无法核对账号数据', icon: 'none' }) }

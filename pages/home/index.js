@@ -122,16 +122,17 @@ const HEART_POINTS = [
   [31, 57, .78], [49, 58, .9], [67, 56, .8], [84, 57, .76],
   [40, 44, .82], [58, 43, .78], [75, 45, .82], [52, 30, .74]
 ]
-function anticipationHearts(count, members) {
-  const amount = Math.max(0, Math.min(HEART_POINTS.length, Math.round((Number(count) || 0) * HEART_POINTS.length / 100)))
-  return HEART_POINTS.slice(0, amount).map(([left, top, scale], index) => ({
-    id: `heart-${index}`,
-    left,
-    top,
-    scale,
-    rotate: [-14, 10, -5, 14][index % 4],
-    color: members[index % Math.max(1, members.length)]?.memberColor || ['#D83B68', '#833AB4', '#F77737'][index % 3]
+function anticipationHearts(event, members) {
+  const count = Math.max(0, Math.min(100, Number(event.anticipationCount) || 0))
+  const legacy = event.anticipationLegacyHearts ?? Math.round(count * HEART_POINTS.length / 100)
+  const memberColors = members.map(member => member.memberColor).filter(Boolean)
+  const palette = memberColors.length ? memberColors : ['#D83B68', '#833AB4', '#F77737']
+  const records = Array.from({ length: legacy }, (_, index) => ({
+    id: `legacy-heart-${index}`, color: palette[index % palette.length]
   }))
+  const earned = new Map((event.anticipationHearts || []).map(heart => [heart.id, heart]))
+  records.push(...[...earned.values()].sort((left, right) => left.sequence - right.sequence))
+  return records
 }
 
 Page({
@@ -418,6 +419,7 @@ Page({
     const renderedRoute = (current.stops || []).map(stop => renderEmoji(stop.name)).join(' · ')
     const ownMemberColor = memberAvatars.find(m => m.isSelf)?.memberColor || '#D83B68'
     const cachedHeart = this.heartStateByEvent?.[current.id] || null
+    const eventHearts = anticipationHearts(current, memberAvatars)
     const jarMembersFallback = memberAvatars.map(m => ({ id: m.id, name: m.name, color: m.memberColor || '#D83B68', count: 0, isSelf: m.isSelf }))
     this.setData({
       ...(inviteChanged ? { canInvite: false, shareCode: '', shareFailed: false } : {}),
@@ -435,9 +437,9 @@ Page({
       todayMood: ownMood, todayMoodDisplay: ownMood || '未记录',
       hasOwnDailyMood: Boolean(ownMood), ownStatus, buddyStatus, currentUserId: state.user.id,
       companionLayout, displayAnticipation, jarColors, ownMemberColor,
-      ...(!sameEvent && !cachedHeart ? { jarTotalHearts: 0, jarEntries: [], jarMembers: jarMembersFallback, jarColorSegments: [], miniJarFillPercent: 12 } : {}),
+      ...(!sameEvent && !cachedHeart ? { jarTotalHearts: 0, jarMembers: jarMembersFallback, jarColorSegments: [], miniJarFillPercent: 12 } : {}),
       ...(!sameEvent || !this.data.patActive ? { patNotice: defaultPatNotice } : {}),
-      anticipationHearts: anticipationHearts(current.anticipationCount, memberAvatars), heartOffset: this.data.heartOffset || 0,
+      anticipationHearts: eventHearts, jarEntries: [...eventHearts, ...(cachedHeart?.jar?.entries || [])], heartOffset: this.data.heartOffset || 0,
       entryTimeKicker: poeticTimeKicker(now),
       canEditCover: current.memberIds.includes(state.user.id),
       customCoverVersion: current.customCoverVersion || '',
@@ -1197,7 +1199,7 @@ Page({
     const pendingTaskCount = Number(stateData.pendingTaskCount) || 0
     this.setData({
       jarTotalHearts: totalHearts,
-      jarEntries: Array.isArray(jar.entries) ? jar.entries : [],
+      jarEntries: [...this.data.anticipationHearts, ...(Array.isArray(jar.entries) ? jar.entries : [])],
       jarMembers: jarMembers.length ? jarMembers : this.data.jarMembers,
       jarColorSegments,
       jarNextSkinGoal: jar.nextSkinGoal || null,
@@ -1566,10 +1568,6 @@ Page({
       jarRotateY: 0,
       jarTiltZ: 0
     })
-  },
-  async increaseAnticipation() {
-    if (!await store.increaseAnticipation(this.data.event.id)) return
-    this.load()
   },
   openStatusEditor() {
     if (this.data.groupChanging || this.data.statusSaving || this.data.statusEditorOpen || !this.data.event?.id) return

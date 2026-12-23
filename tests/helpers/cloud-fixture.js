@@ -8,6 +8,7 @@ function setup(security = { msgSecCheck: async () => ({ errCode: 0, result: { su
   const db = {
     serverDate: () => Date.now(),
     command: {
+      set: value => ({ replaceValue: value }),
       in: ids => new Set(ids),
       lte: value => actual => actual <= value,
       exists: expected => actual => (actual !== undefined) === expected,
@@ -23,7 +24,14 @@ function setup(security = { msgSecCheck: async () => ({ errCode: 0, result: { su
             set: async ({ data }) => table.set(id, { ...data, _id: id }),
             update: async ({ data }) => {
               if (!table.has(id)) return { stats: { updated: 0 } }
-              table.set(id, { ...table.get(id), ...data })
+              const fields = { ...data }
+              for (const [key, value] of Object.entries(fields)) {
+                if (value && Object.hasOwn(value, 'replaceValue')) fields[key] = value.replaceValue
+                else if (key === 'customCoverCrop' && table.get(id)[key] === null && value) {
+                  throw Error('Cannot update nested fields of a null crop')
+                }
+              }
+              table.set(id, { ...table.get(id), ...fields })
               return { stats: { updated: 1 } }
             },
             remove: async () => table.delete(id)
@@ -41,6 +49,11 @@ function setup(security = { msgSecCheck: async () => ({ errCode: 0, result: { su
           }
         }
       }
+    },
+    async createCollection(name) {
+      if (tables.has(name)) throw new Error('collection already exists')
+      tables.set(name, new Map())
+      return { errMsg: 'createCollection:ok' }
     },
     // Simulate committed transactions in order, including competition for the last seat.
     runTransaction(fn) {
@@ -61,7 +74,7 @@ function setup(security = { msgSecCheck: async () => ({ errCode: 0, result: { su
     getWXContext: () => ({ APPID: 'wx3010a5fbe5e2a213', OPENID: identity.getStore() })
   }
   vm.runInNewContext(fs.readFileSync(require.resolve('../../cloudfunctions/shiguangData'), 'utf8'), {
-    exports: api, require: name => name === 'crypto' ? crypto : name.startsWith('./') ? require('../../cloudfunctions/shiguangData/' + name.slice(2)) : sdk, console, Buffer, Date: TestDate, process: { env }
+    exports: api, require: name => name === 'crypto' ? crypto : name.startsWith('./') ? require('../../cloudfunctions/shiguangData/' + name.slice(2)) : sdk, console, Buffer, Date: TestDate, process: { env }, setTimeout
   })
   const call = async (user, action, ...args) => {
     const id = crypto.createHash('sha256').update('wx3010a5fbe5e2a213:' + user).digest('hex')

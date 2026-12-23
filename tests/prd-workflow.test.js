@@ -254,7 +254,7 @@ test('T17 清单由其他成员编辑、勾选和删除，拒绝超长和空白'
   assert.equal((await api('B','savePreparation',data.id,item.id,'购票')).ok,true)
   const state=(await api('B','togglePreparation',data.id,item.id)).state.events[0]
   assert.equal(state.prepItems[0].completed,true)
-  assert.equal(state.anticipationCount,0)
+  assert.equal(state.anticipationCount,2)
   assert.equal((await api('A','deletePreparation',data.id,item.id)).state.events[0].prepItems.length,0)
 })
 test('T18 期待值 99→100，继续互动不超上限，删除不回扣',async ()=>{
@@ -263,7 +263,7 @@ test('T18 期待值 99→100，继续互动不超上限，删除不回扣',async
   const {momentId}=await api('A','addMoment',data.id,{text:'到达'})
   for(let i=1;i<=100;i++){
     const r=await api('A','addMomentComment',data.id,momentId,null,'第'+i+'条')
-    assert.equal(r.state.events[0].anticipationCount,Math.min(100,i+1))
+    assert.equal(r.state.events[0].anticipationCount,Math.min(100,i+2))
   }
   assert.equal((await api('A','deleteMoment',data.id,momentId)).state.events[0].anticipationCount,100)
 })

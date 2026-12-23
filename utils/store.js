@@ -9,6 +9,18 @@ const MAX_EVENT_MEMBERS = 8
 const MEMBER_COLORS = ['#D83B68', '#833AB4', '#F77737', '#FCAF45', '#5B6CFF', '#3A8DDE', '#A05A7A', '#6F6F9B']
 const DAILY_MOODS = ['开心', '期待', '平静', '疲惫', '低落', '烦躁']
 let cloudData
+const pendingWriteIds = new Map()
+function newRequestId() {
+  return Date.now() + '-' + Math.random().toString(36).slice(2, 12)
+}
+function writeWithRequest(key, action, args) {
+  const requestId = pendingWriteIds.get(key) || newRequestId()
+  pendingWriteIds.set(key, requestId)
+  return cloudData.write(action, ...args(requestId)).then(result => {
+    if (result !== false) pendingWriteIds.delete(key)
+    return result
+  }, error => { throw error })
+}
 function stableIndex(value) {
   let hash = 0
   for (const char of String(value)) hash = (hash * 31 + char.codePointAt(0)) >>> 0
@@ -34,12 +46,27 @@ function ensureMemberColors(event) {
   }
   return event.memberColors
 }
-function recordAnticipation(event, actionType, actionId) {
+function scoreKey(userId, actionType, actionId) {
+  return JSON.stringify([userId, actionType, actionId])
+}
+function handled(event, userId, actionType, actionId) {
+  return Boolean(event.anticipationScores?.[scoreKey(userId, actionType, actionId)] ||
+    event.anticipationScores?.[`${actionType}:${actionId}`])
+}
+function recordAnticipation(event, userId, actionType, actionId, points = 1) {
+  if (handled(event, userId, actionType, actionId)) return false
   event.anticipationScores = event.anticipationScores || {}
-  const scoreKey = `${actionType}:${actionId}`
-  if (event.anticipationScores[scoreKey]) return false
-  event.anticipationScores[scoreKey] = Date.now()
-  event.anticipationCount = Math.min(100, (event.anticipationCount || 0) + 1)
+  const id = scoreKey(userId, actionType, actionId)
+  const count = Math.max(0, Math.min(100, Number(event.anticipationCount) || 0))
+  const appliedPoints = Math.min(100 - count, points)
+  event.anticipationScores[id] = { createdAt: Date.now(), points, appliedPoints }
+  if (appliedPoints > 0) {
+    event.anticipationLegacyHearts ??= Math.round(count * 17 / 100)
+    event.anticipationHearts ||= []
+    const color = ensureMemberColors(event)[userId] || MEMBER_COLORS[stableIndex(`${event.id}:${userId}`)]
+    event.anticipationHearts.push({ id, userId, color, sequence: event.anticipationHearts.length + 1 })
+    event.anticipationCount = count + appliedPoints
+  }
   return true
 }
 function getState() {
@@ -107,16 +134,27 @@ function getMemberEvent(eventId, userId = getState()?.user?.id) {
   const event = getEvent(eventId)
   return event?.memberIds?.includes(userId) ? event : null
 }
-function upsertEvent(event, actorId) {
+function upsertEvent(event, actorId, creatingOnly = false, requestId = newRequestId()) {
   const state = getState() || { user: { id: actorId, name: '' }, companions: [], events: [], memories: [] }
   const index = state.events.findIndex(item => item.id === event.id)
+  const current = state.events[index]
   if (index < 0) {
     if (!actorId || event.creatorId !== actorId) return false
-    state.events.unshift(event)
   } else {
-    if (!actorId || state.events[index].creatorId !== actorId || event.creatorId !== actorId) return false
-    state.events[index] = event
+    if (!actorId || current.creatorId !== actorId || event.creatorId !== actorId) return false
+    if (creatingOnly || handled(current, actorId, 'event_save_request', requestId)) return true
   }
+  const next = { ...event, anticipationCount: current?.anticipationCount || 0,
+    anticipationHearts: current?.anticipationHearts && [...current.anticipationHearts],
+    anticipationLegacyHearts: current?.anticipationLegacyHearts,
+    anticipationScores: { ...current?.anticipationScores } }
+  const previousStops = new Set((current?.stops || []).map(stop => stop.id).filter(Boolean))
+  for (const [order, stop] of (next.stops || []).entries()) {
+    if (!stop.id || !previousStops.has(stop.id)) recordAnticipation(next, actorId, 'stop_add', `${requestId}:${order}`, 2)
+  }
+  recordAnticipation(next, actorId, 'event_save_request', requestId, 0)
+  if (index < 0) state.events.unshift(next)
+  else state.events[index] = next
   return saveState(state)
 }
 function deleteEvent(eventId, actorId) {
@@ -131,10 +169,11 @@ function deleteEvent(eventId, actorId) {
 function addMoment(eventId, moment, actorId) {
   return mutateEvent(eventId, event => {
     if (!event.memberIds.includes(actorId) || moment.authorId !== actorId) return false
+    if (handled(event, actorId, 'moment', moment.id)) return true
     event.moments = event.moments || []
     if (event.moments.some(item => item.id === moment.id)) return false
     event.moments.unshift(moment)
-    recordAnticipation(event, 'moment', moment.id)
+    recordAnticipation(event, actorId, 'moment', moment.id, 2 + (moment.images?.length ? 1 : 0))
   })
 }
 function updateMoment(eventId, momentId, updates, actorId) {
@@ -199,11 +238,11 @@ function mutateMoment(eventId, momentId, actorId, change) {
   return mutateEvent(eventId, event => {
     if (!actorId || !event.memberIds.includes(actorId)) return false
     const moment = (event.moments || []).find(item => item.id === momentId && !item.deletedAt)
-    return moment ? change(moment) : false
+    return moment ? change(moment, event) : false
   })
 }
 
-function savePreparation(eventId, itemId, title, actorId) {
+function savePreparation(eventId, itemId, title, actorId, requestId = newRequestId()) {
   const trimmed = (title || '').trim()
   if (!actorId || !trimmed || trimmed.length > 60) return false
   return mutateEvent(eventId, event => {
@@ -214,7 +253,10 @@ function savePreparation(eventId, itemId, title, actorId) {
       if (!item) return false
       item.title = trimmed
     } else {
-      event.prepItems.push({ id: 'prep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), title: trimmed, completed: false })
+      if (handled(event, actorId, 'preparation_add', requestId)) return
+      const id = 'prep-' + newRequestId()
+      event.prepItems.push({ id, title: trimmed, completed: false })
+      recordAnticipation(event, actorId, 'preparation_add', requestId)
     }
   })
 }
@@ -227,19 +269,14 @@ function deletePreparation(eventId, itemId, actorId) {
   })
 }
 
-function togglePreparation(eventId, itemId, actorId = getState()?.user?.id) {
+function togglePreparation(eventId, itemId, actorId = getState()?.user?.id, requestId = newRequestId()) {
   return mutateEvent(eventId, event => {
     if (!actorId || !event.memberIds.includes(actorId)) return false
+    if (handled(event, actorId, 'preparation_complete', requestId)) return
     const item = (event.prepItems || []).find(entry => entry.id === itemId)
     if (!item) return false
     item.completed = !item.completed
-  })
-}
-
-function increaseAnticipation(eventId, step = 1) {
-  const delta = Number.isInteger(step) && step >= 1 && step <= 10 ? step : 1
-  return mutateEvent(eventId, event => {
-    event.anticipationCount = Math.min(100, (event.anticipationCount || 0) + delta)
+    recordAnticipation(event, actorId, 'preparation_complete', requestId, item.completed ? 1 : 0)
   })
 }
 
@@ -289,44 +326,41 @@ function removeEventMember(eventId, memberId, actorId) {
   })
 }
 
-function setMemberStatus(eventId, userId, status) {
+function setMemberStatus(eventId, userId, status, requestId = newRequestId()) {
   const state = getState()
   const event = getEvent(eventId)
   const value = typeof status === 'string' ? status.trim() : ''
   if (!state || !event || userId !== state.user?.id || !event.memberIds.includes(userId) || Array.from(value).length > 8) return false
   return mutateEvent(eventId, item => {
+    if (handled(item, userId, 'status', requestId)) return
     item.memberStatuses = item.memberStatuses || []
+    const current = item.memberStatuses.find(entry => entry.userId === userId)
+    recordAnticipation(item, userId, 'status', requestId, value && (current?.status || '').trim() !== value ? 1 : 0)
     if (!value) {
       item.memberStatuses = item.memberStatuses.filter(entry => entry.userId !== userId)
       return
     }
-    const current = item.memberStatuses.find(entry => entry.userId === userId)
-    if (!current || !current.status?.trim()) recordAnticipation(item, 'status', localDateKey())
     if (current) Object.assign(current, { status: value, updatedAt: Date.now() })
     else item.memberStatuses.push({ userId, status: value, updatedAt: Date.now() })
   })
 }
 
-function toggleMomentLike(eventId, momentId, userId) {
-  return mutateMoment(eventId, momentId, userId, moment => {
-    const likedBy = moment.likedBy || []
-    if (likedBy.includes(userId)) moment.likedBy = likedBy.filter(id => id !== userId)
-    else {
-      moment.likedBy = likedBy.concat(userId)
-      recordAnticipation(getEvent(eventId), 'like', momentId + ':' + userId)
-    }
-  })
+function toggleMomentLike(eventId, momentId, userId, requestId = newRequestId()) {
+  return changeMomentLike(eventId, momentId, userId, requestId)
 }
 
-function setMomentLike(eventId, momentId, liked) {
-  const userId = getState()?.user?.id
-  return mutateMoment(eventId, momentId, userId, moment => {
+function setMomentLike(eventId, momentId, liked, requestId = newRequestId()) {
+  return changeMomentLike(eventId, momentId, getState()?.user?.id, requestId, liked)
+}
+function changeMomentLike(eventId, momentId, userId, requestId, desired) {
+  return mutateMoment(eventId, momentId, userId, (moment, event) => {
+    if (handled(event, userId, 'like', requestId)) return
     const current = (moment.likedBy || []).includes(userId)
+    const liked = desired ?? !current
+    recordAnticipation(event, userId, 'like', requestId, liked && !current ? 1 : 0)
     if (current === liked) return
-    if (liked) {
-      moment.likedBy = (moment.likedBy || []).concat(userId)
-      recordAnticipation(getEvent(eventId), 'like', momentId + ':' + userId)
-    } else moment.likedBy = moment.likedBy.filter(id => id !== userId)
+    if (liked) moment.likedBy = (moment.likedBy || []).concat(userId)
+    else moment.likedBy = moment.likedBy.filter(id => id !== userId)
   })
 }
 
@@ -346,12 +380,13 @@ function commentText(text) {
   return typeof text === 'string' ? text.trim() : ''
 }
 
-function addMomentComment(eventId, momentId, user, text, replyToId) {
+function addMomentComment(eventId, momentId, user, text, replyToId, requestId = newRequestId()) {
   const trimmed = commentText(text)
   if (!trimmed || trimmed.length > 500) return false
-  return mutateMoment(eventId, momentId, user?.id, moment => {
+  return mutateMoment(eventId, momentId, user?.id, (moment, event) => {
+    if (handled(event, user.id, 'comment', requestId)) return
     moment.comments = moment.comments || []
-    const id = 'comment-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7)
+    const id = 'comment-' + newRequestId()
     const target = replyToId && moment.comments.find(item => item.id === replyToId)
     if (replyToId && !target) return false
     moment.comments.push({
@@ -359,7 +394,7 @@ function addMomentComment(eventId, momentId, user, text, replyToId) {
       id,
       authorId: user.id, authorName: user.name, text: trimmed, createdAt: Date.now()
     })
-    recordAnticipation(getEvent(eventId), 'comment', id)
+    recordAnticipation(event, user.id, 'comment', requestId)
   })
 }
 
@@ -523,17 +558,11 @@ function completeDailyMoodPrompt(date, timezoneOffset = new Date().getTimezoneOf
   }
 }
 
-function localDateKey(value = new Date()) {
-  const month = String(value.getMonth() + 1).padStart(2, '0')
-  const day = String(value.getDate()).padStart(2, '0')
-  return `${value.getFullYear()}-${month}-${day}`
-}
-
 module.exports = {
   ensureSeedData, getState, saveState, getEvents, getEvent, getMemberEvents, getMemberEvent, upsertEvent, deleteEvent,
   addMoment, updateMoment, deleteMoment, getCompanions, getMemories, saveCompanion, removeCompanion,
   getDailyMood, saveDailyMood, removeDailyMood, isDailyMoodPromptComplete, completeDailyMoodPrompt, getActiveEventId, setActiveEventId, togglePreparation, savePreparation, deletePreparation,
-  increaseAnticipation, joinEvent, removeEventMember, ensureInviteCode, getEventMembers, MAX_EVENT_MEMBERS,
+  joinEvent, removeEventMember, ensureInviteCode, getEventMembers, MAX_EVENT_MEMBERS,
   setMemberStatus, toggleMomentLike, setMomentLike, setCommentLike, addMomentComment, updateMomentComment, deleteMomentComment, getSettings, saveSettings
 }
 
@@ -543,7 +572,7 @@ function useCloud() {
   const actions = [
     'upsertEvent', 'deleteEvent', 'saveCompanion', 'removeCompanion', 'removeEventMember',
     'addMoment', 'updateMoment', 'deleteMoment', 'toggleMomentLike', 'setMomentLike', 'setMemberStatus',
-    'setCommentLike', 'addMomentComment', 'updateMomentComment', 'deleteMomentComment', 'increaseAnticipation',
+    'setCommentLike', 'addMomentComment', 'updateMomentComment', 'deleteMomentComment',
     'saveDailyMood', 'removeDailyMood', 'completeDailyMoodPrompt', 'togglePreparation', 'savePreparation', 'deletePreparation'
   ]
   for (const action of actions) {
@@ -568,8 +597,20 @@ function useCloud() {
     cloudData.write('completeDailyMoodPrompt', day, timezoneOffset)
   module.exports.upsertEvent = (event, actorId, creatingOnly) => {
     const { id, title, subtitle, startAt, endAt, coverImage, stops } = event
-    return cloudData.write('upsertEvent', { id, title, subtitle, startAt, endAt, coverImage, stops }, creatingOnly === true)
+    const operationKey = 'upsertEvent:' + id + ':' + JSON.stringify([title, subtitle, startAt, endAt, stops])
+    return writeWithRequest(operationKey, 'upsertEvent', requestId =>
+      [{ id, title, subtitle, startAt, endAt, coverImage, stops }, creatingOnly === true, requestId])
   }
+  module.exports.setMemberStatus = (eventId, userId, status) =>
+    writeWithRequest(`setMemberStatus:${eventId}:${userId}:${status}`, 'setMemberStatus', requestId => [eventId, userId, status, requestId])
+  module.exports.savePreparation = (eventId, itemId, title, actorId) =>
+    writeWithRequest(`savePreparation:${eventId}:${itemId || title}`, 'savePreparation', requestId => [eventId, itemId, title, requestId])
+  module.exports.togglePreparation = (eventId, itemId, actorId) =>
+    writeWithRequest(`togglePreparation:${eventId}:${itemId}`, 'togglePreparation', requestId => [eventId, itemId, requestId])
+  module.exports.setMomentLike = (eventId, momentId, liked) =>
+    writeWithRequest(`setMomentLike:${eventId}:${momentId}:${liked}`, 'setMomentLike', requestId => [eventId, momentId, liked, requestId])
+  module.exports.toggleMomentLike = (eventId, momentId, userId) =>
+    writeWithRequest(`toggleMomentLike:${eventId}:${momentId}:${userId}`, 'toggleMomentLike', requestId => [eventId, momentId, userId, requestId])
   module.exports.showAvatar = cloudData.showAvatar
   module.exports.showEventCover = cloudData.showEventCover
   module.exports.saveEventCovers = cloudData.saveEventCovers
@@ -581,7 +622,11 @@ function useCloud() {
   module.exports.getInviteQRCode = (...args) => cloudData.getInviteQRCode(...args)
   module.exports.accountDeletionStatus = (...args) => cloudData.accountDeletionStatus(...args)
   module.exports.deleteAccount = (...args) => cloudData.deleteAccount(...args)
-  module.exports.clearCloudSession = () => cloudData.clearSession()
+  module.exports.clearCloudSession = () => {
+    pendingWriteIds.clear()
+    require('./memory-data').clear()
+    cloudData.clearSession()
+  }
   module.exports.joinByCode = cloudData.joinByCode
   module.exports.getDailyMood = (eventId, date) => {
     const state = getState()

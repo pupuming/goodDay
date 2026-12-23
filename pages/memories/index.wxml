@@ -1,8 +1,10 @@
-<view wx:if="{{syncFailed}}" class="retry-sync {{themeClass}}" bindtap="onShow">同步失败，点此重试</view>
-<block wx:else>
 <view class="page-shell memories-page page-reveal {{themeClass}}" style="padding-top: {{topInset}}px">
   <view class="memory-map-section">
-    <text class="memory-heading">走过的地方</text>
+    <view class="memory-title-row">
+      <text class="memory-heading">走过的地方</text>
+      <button class="memory-add" bindtap="addMemory" aria-label="补记一次相聚">＋</button>
+    </view>
+    <view wx:if="{{syncFailed}}" class="retry-sync" bindtap="onShow">部分记忆暂未同步，点此重试</view>
 
     <view class="memory-map-stage">
       <cloud-companion class="memory-cloud-perch" compact="{{true}}" skin="{{skin}}" dark="{{!!themeClass}}" bind:tapcompanion="openAICompanion" />
@@ -28,18 +30,21 @@
     <view wx:if="{{events.length}}" class="memory-events">
       <view wx:for="{{events}}" wx:key="id" class="memory-event-card {{item.id === selectedEventId ? 'is-selected' : ''}} {{item.completed ? 'event-completed' : 'event-pending'}}"
         role="button" aria-label="{{item.title}}，{{item.statusLabel}}" data-id="{{item.id}}" bindtap="selectCard">
-        <view class="event-card-heading">
-          <text class="event-card-title">{{item.title}}</text>
-          <text class="event-status {{item.completed ? 'status-completed' : 'status-pending'}}">{{item.statusLabel}}</text>
-        </view>
-        <view class="event-card-foot">
-          <view class="event-card-meta">
+        <view class="event-card-main">
+          <image wx:if="{{item.coverSrc}}" class="event-card-cover" src="{{item.coverSrc}}" mode="aspectFill" lazy-load="{{true}}" />
+          <view class="event-card-content">
+            <view class="event-card-heading">
+              <text class="event-card-title">{{item.title}}</text>
+              <text class="event-status {{item.completed ? 'status-completed' : 'status-pending'}}">{{item.statusLabel}}</text>
+            </view>
             <text wx:if="{{item.dateRange}}" class="event-card-date">{{item.dateRange}}</text>
             <text wx:if="{{item.placesLabel}}" class="event-card-route">{{item.placesLabel}}</text>
-            <text wx:elif="{{item.region}}" class="event-card-route">{{item.region.name}}</text>
+            <text wx:elif="{{item.region}}" class="event-card-route">{{item.region.name}} · {{item.region.point ? '区域覆盖' : '目的地区域'}}</text>
+            <text wx:elif="{{!item.memoryId}}" class="event-card-route route-empty">还没有添加地点</text>
+            <text wx:if="{{!item.memoryId && ((item.placesLabel && !item.hasPoints) || (item.region && !item.region.point))}}" class="event-card-hint">暂无地图定位</text>
           </view>
-          <text wx:if="{{item.id === selectedEventId}}" class="event-card-detail-link" role="button" catchtap="openEvent">详情 ›</text>
         </view>
+        <text wx:if="{{item.id === selectedEventId}}" class="event-card-detail-link" role="button" catchtap="openEvent">详情 ›</text>
       </view>
     </view>
     <view wx:else class="memory-empty">还没有相聚记录，点击右下角「＋」创建你的第一场相聚吧。</view>
@@ -56,4 +61,3 @@
     </view>
   </view>
 </view>
-</block>

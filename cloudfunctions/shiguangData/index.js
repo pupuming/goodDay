@@ -2,6 +2,7 @@ const cloud = require('wx-server-sdk')
 const crypto = require('crypto')
 const { publicProfile, profileAction } = require('./profile')
 const { cleanup } = require('./cleanup')
+const { memoryActions } = require('./memories')
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const db = cloud.database()
 const hash = value => crypto.createHash('sha256').update(value).digest('hex')
@@ -48,13 +49,36 @@ function memberColor(eventId, userId, used) {
   }
   return MEMBER_COLORS[start]
 }
-async function awardAnticipation(tx, event, userId, actionType, actionId, now) {
+function anticipationState(event) {
+  const anticipationCount = Math.max(0, Math.min(100, Number(event.anticipationCount) || 0))
+  return {
+    anticipationCount,
+    anticipationLegacyHearts: event.anticipationLegacyHearts ?? Math.round(anticipationCount * 17 / 100),
+    anticipationHearts: event.anticipationHearts || []
+  }
+}
+async function awardAnticipation(tx, event, userId, actionType, actionId, points, now, stopIds = null) {
   const scoreId = key(event._id, userId, actionType, validActionId(actionId))
   if (await read(tx, 'anticipation_scores', scoreId)) return false
-  await put(tx, 'anticipation_scores', scoreId, { eventId: event._id, userId, actionType, actionId, createdAt: now })
-  const count = Number.isFinite(event.anticipationCount) ? event.anticipationCount : 0
-  if (count < 100) await change(tx, 'events', event._id, { anticipationCount: Math.min(100, count + 1) })
-  event.anticipationCount = Math.min(100, count + 1)
+  const value = Number.isInteger(points) && points >= 0 ? points : 1
+  const state = anticipationState(event)
+  const appliedPoints = Math.min(100 - state.anticipationCount, value)
+  await put(tx, 'anticipation_scores', scoreId, {
+    eventId: event._id, userId, actionType, actionId, points: value, appliedPoints, createdAt: now
+  })
+  if (!appliedPoints) return true
+  const member = await read(tx, 'event_members', key(event._id, userId))
+  const color = member?.memberColor || memberColor(event._id, userId, new Set())
+  const behaviorIds = stopIds
+    ? stopIds.slice(0, Math.ceil(appliedPoints / 2)).map(stopId => key(scoreId, stopId))
+    : [scoreId]
+  state.anticipationHearts = [...state.anticipationHearts]
+  for (const id of behaviorIds) {
+    state.anticipationHearts.push({ id, userId, color, sequence: state.anticipationHearts.length + 1 })
+  }
+  state.anticipationCount += appliedPoints
+  await change(tx, 'events', event._id, { ...state, anticipationHearts: db.command.set(state.anticipationHearts) })
+  Object.assign(event, state)
   return true
 }
 async function read(tx, collection, id) {
@@ -200,7 +224,7 @@ async function snapshot(uid, requesterTimezoneOffset = -480) {
       }
     }
     event.memberColors = colorByUser
-    event.anticipationCount = Math.max(0, Math.min(100, Number(event.anticipationCount) || 0))
+    Object.assign(event, anticipationState(event))
     event.stops = stopsFor(event.id).map(asItem)
     event.location = event.stops[0] || null
     event.prepItems = prepFor(event.id).map(asItem)
@@ -285,7 +309,7 @@ async function saveEventCover(tx, uid, args, now) {
   else check(typeof content === 'string' && content.length > 0, '请先选择封面照片')
   await change(tx, 'events', eventId, {
     ...(mode === 'image' ? { customCoverContent: content } : {}),
-    customCovers: [], customCoverVersion: coverRevision, customCoverCrop: crop, coverRevision, updatedAt: now
+    customCovers: [], customCoverVersion: coverRevision, customCoverCrop: db.command.set(crop), coverRevision, updatedAt: now
   })
   return { coverVersion: coverRevision, coverRevision, crop }
 }
@@ -325,7 +349,7 @@ async function saveEventCovers(tx, uid, args, now) {
   const coverRevision = randomId()
   const coverVersion = items.length ? coverRevision : ''
   const crop = customCovers[0]?.crop || null
-  await change(tx, 'events', eventId, { customCovers, customCoverContent: '', customCoverCrop: crop,
+  await change(tx, 'events', eventId, { customCovers, customCoverContent: '', customCoverCrop: db.command.set(crop),
     customCoverVersion: coverVersion, coverRevision, updatedAt: now })
   return { customCovers, coverRevision, coverVersion, crop }
 }
@@ -367,22 +391,29 @@ async function readCommentThread(uid, eventId, momentId) {
   const displayAuthor = authorFor(currentEvent, members, id => profiles.get(id)?.displayName || aliasNames.get(id) || label(id))
   return {
     eventId, momentId,
-    anticipationCount: Math.max(0, Math.min(100, Number(currentEvent.anticipationCount) || 0)),
+    ...anticipationState(currentEvent),
     comments: publicComments(thread.sort((left, right) => left.createdAt - right.createdAt), displayAuthor)
   }
 }
 
-async function saveEvent(tx, uid, input, now, creatingOnly) {
+async function saveEvent(tx, uid, input, now, creatingOnly, requestId = '') {
   const id = validId(input.id)
   const current = await read(tx, 'events', id)
   check(!current || (current.creatorId === uid && (creatingOnly || !current.deletedAt)))
   if (current && creatingOnly) return { eventId: id }
+  if (requestId) {
+    const scoreId = key(id, uid, 'event_save_request', validActionId(requestId))
+    if (await read(tx, 'anticipation_scores', scoreId)) return { eventId: id }
+  }
   const { startAt, endAt, stops = [] } = input
   check(Number.isSafeInteger(startAt) && Number.isSafeInteger(endAt) && startAt <= endAt && Math.abs(startAt) < 8640000000000000 && Math.abs(endAt) < 8640000000000000)
   check(Array.isArray(stops) && stops.length <= 30, '最多保存 30 个地点')
   const stopIds = []
   for (const [order, stop] of stops.entries()) {
-    const stopId = current && current.stopIds.includes(stop.id) ? stop.id : randomId()
+    const preservedStopId = current && current.stopIds.includes(stop.id) ? stop.id : ''
+    const stopId = preservedStopId || (requestId
+      ? key(id, uid, 'stop', requestId, String(order))
+      : randomId())
     check(!stopIds.includes(stopId))
     stopIds.push(stopId)
     check(stop.type == null || ['区域', '地点'].includes(stop.type), '地点类型无效')
@@ -405,6 +436,14 @@ async function saveEvent(tx, uid, input, now, creatingOnly) {
     await put(tx, 'events', id, { ...fields, memberIds: [uid], creatorId: uid, createdAt: now, anticipationCount: 0, inviteVersion: 0 })
     await put(tx, 'event_members', key(id, uid), { eventId: id, userId: uid, role: 'owner', status: 'active', memberColor: memberColor(id, uid, new Set()), joinedAt: now })
   }
+  const addedStopIds = stopIds.filter(stopId => !current?.stopIds?.includes(stopId))
+  const points = addedStopIds.length * 2
+  const operationId = requestId || randomId()
+  if (points) await awardAnticipation(tx, { ...current, _id: id, anticipationCount: current?.anticipationCount || 0 }, uid,
+    'stop_add', operationId, points, now, addedStopIds)
+  if (requestId) await put(tx, 'anticipation_scores', key(id, uid, 'event_save_request', validActionId(requestId)), {
+    eventId: id, userId: uid, actionType: 'event_save_request', actionId: requestId, points: 0, createdAt: now
+  })
   return { eventId: id }
 }
 async function join(tx, uid, code, now) {
@@ -443,7 +482,7 @@ async function mutate(tx, uid, request, legacyPhotos) {
   const { action, args } = request
   const [eventId, id, third, fourth, fifth] = args
   const now = Date.now()
-  if (action === 'upsertEvent') return saveEvent(tx, uid, eventId, now, id === true)
+  if (action === 'upsertEvent') return saveEvent(tx, uid, eventId, now, id === true, typeof third === 'string' ? third : '')
   if (action === 'saveEventCovers') return saveEventCovers(tx, uid, args, now)
   if (action === 'uploadEventCover') {
     await memberEvent(tx, validId(eventId), uid)
@@ -528,22 +567,42 @@ async function mutate(tx, uid, request, legacyPhotos) {
     const status = unicodeText(typeof third === 'string' ? third : id, 8, true, '状态最多 8 个字符')
     const member = await read(tx, 'event_members', key(eventId, uid))
     check(member?.status === 'active', '你已不是该事件成员')
-    const wasEmpty = !member.statusText?.trim()
+    const requestId = typeof fourth === 'string' && fourth && fourth !== uid ? fourth : randomId()
+    if (typeof fourth === 'string' && fourth !== uid &&
+        await read(tx, 'anticipation_scores', key(eventId, uid, 'status', requestId))) return {}
+    const previousStatus = member.statusText?.trim() || ''
     // 保留 statusText 字段以兼容历史记录；清除时置空，读取端会过滤空状态。
     await change(tx, 'event_members', key(eventId, uid), { statusText: status, updatedAt: now })
-    if (status && wasEmpty) await awardAnticipation(tx, event, uid, 'status', dateKey(now), now)
+    await awardAnticipation(tx, event, uid, 'status', requestId,
+      status && status !== previousStatus ? 1 : 0, now)
   } else if (action === 'increaseAnticipation') {
     const step = Number.isInteger(id) && id >= 1 && id <= 10 ? id : 1
-    await change(tx, 'events', eventId, { anticipationCount: Math.min(100, event.anticipationCount + step) })
+    await awardAnticipation(tx, event, uid, 'legacy_manual', randomId(), step, now)
   } else if (['savePreparation','deletePreparation','togglePreparation'].includes(action)) {
+    const requestId = action === 'togglePreparation'
+      ? (typeof third === 'string' && third && third !== uid ? third : randomId())
+      : action === 'savePreparation'
+        ? (typeof fourth === 'string' && fourth && fourth !== uid ? fourth : randomId())
+        : randomId()
+    if (action === 'togglePreparation' && typeof third === 'string' && third !== uid &&
+        await read(tx, 'anticipation_scores', key(eventId, uid, 'preparation_complete', requestId))) return {}
     if (id) {
       const prep = await read(tx, 'preparations', id)
       check(prep && prep.eventId === eventId)
       if (action === 'deletePreparation') await tx.collection('preparations').doc(id).remove()
-      else await change(tx, 'preparations', id, action === 'savePreparation' ? { title: text(third, 60) } : { completed: !prep.completed })
+      else if (action === 'savePreparation') await change(tx, 'preparations', id, { title: text(third, 60) })
+      else {
+        await change(tx, 'preparations', id, { completed: !prep.completed })
+        await awardAnticipation(tx, event, uid, 'preparation_complete', requestId, prep.completed ? 0 : 1, now)
+      }
     } else {
       check(action === 'savePreparation')
-      await put(tx, 'preparations', randomId(), { eventId, title: text(third, 60), order: now, completed: false })
+      const preparationId = requestId ? key(eventId, uid, 'preparation', requestId) : randomId()
+      if (await read(tx, 'anticipation_scores', key(eventId, uid, 'preparation_add', validActionId(requestId)))) return {}
+      if (!await read(tx, 'preparations', preparationId)) {
+        await put(tx, 'preparations', preparationId, { eventId, title: text(third, 60), order: now, completed: false })
+        await awardAnticipation(tx, event, uid, 'preparation_add', requestId, 1, now)
+      }
     }
   } else if (action === 'upload') {
     check(typeof id === 'string' && id.length < 850000 && /^(\/9j\/|iVBORw0KGgo)[A-Za-z0-9+/=]+$/.test(id), '请选择较小的 JPG 或 PNG 照片')
@@ -557,7 +616,7 @@ async function mutate(tx, uid, request, legacyPhotos) {
     return { file }
   } else if (action === 'photo') {
     const photo = await read(tx, 'moment_media', id)
-    check(photo && photo.kind !== 'cover' && photo.eventId === eventId && photo.momentId)
+    check(photo && !photo.kind && photo.eventId === eventId && photo.momentId)
     const moment = await read(tx, 'moments', photo.momentId)
     check(moment && !moment.deletedAt && moment.images.includes(id))
     return { content: photo.content }
@@ -580,7 +639,7 @@ async function mutate(tx, uid, request, legacyPhotos) {
       check(content || images.length)
       for (const [sortOrder, file] of images.entries()) {
         const media = await read(tx, 'moment_media', file)
-        check(media && media.kind !== 'cover' && media.ownerId === uid && media.eventId === eventId && (!media.momentId || media.momentId === momentId))
+        check(media && !media.kind && media.ownerId === uid && media.eventId === eventId && (!media.momentId || media.momentId === momentId))
         check(media.securityVersion === 1 || legacyPhotos.get(file) === hash(media.content), '照片需要重新审核')
         await change(tx, 'moment_media', file, { momentId, sortOrder, securityVersion: 1 })
       }
@@ -590,7 +649,8 @@ async function mutate(tx, uid, request, legacyPhotos) {
         const phaseAtCreation = now < event.startAt ? 'before' : now < event.endAt ? 'during' : 'after'
         const profile = await read(tx, 'users', uid)
         await put(tx, 'moments', momentId, { ...fields, authorNameAtCreation: profile?.displayName || label(uid), createdAt: now, phaseAtCreation })
-        await awardAnticipation(tx, event, uid, 'moment', momentId, now)
+        const points = 2 + (images.length ? 1 : 0)
+        await awardAnticipation(tx, event, uid, 'moment', momentId, points, now)
         return { momentId, phaseAtCreation }
       }
       await change(tx, 'moments', momentId, fields)
@@ -609,10 +669,17 @@ async function mutate(tx, uid, request, legacyPhotos) {
       const previous = await read(tx, 'moment_likes', likeId)
       check(action === 'toggleMomentLike' || typeof third === 'boolean')
       const liked = action === 'toggleMomentLike' ? !previous : third
+      const requestId = typeof fourth === 'string' && fourth ? fourth : randomId()
+      if (typeof fourth === 'string' && fourth &&
+          await read(tx, 'anticipation_scores', key(eventId, uid, 'like', validActionId(requestId)))) return {}
       if (!liked && previous) await tx.collection('moment_likes').doc(likeId).remove()
       if (liked && !previous) {
         await put(tx, 'moment_likes', likeId, { eventId, momentId, userId: uid, createdAt: now })
-        await awardAnticipation(tx, event, uid, 'like', momentId, now)
+        await awardAnticipation(tx, event, uid, 'like', requestId, 1, now)
+      } else if (action === 'setMomentLike') {
+        await awardAnticipation(tx, event, uid, 'like', requestId, 0, now)
+      } else if (!liked && previous) {
+        await awardAnticipation(tx, event, uid, 'like', requestId, 0, now)
       }
     } else if (action === 'setCommentLike') {
       const comment = await read(tx, 'moment_comments', third)
@@ -634,7 +701,7 @@ async function mutate(tx, uid, request, legacyPhotos) {
         fields.replyToId = target._id
       }
       await put(tx, 'moment_comments', commentId, fields)
-      await awardAnticipation(tx, event, uid, 'comment', commentId, now)
+      await awardAnticipation(tx, event, uid, 'comment', commentId, 1, now)
       return { commentId }
     } else {
       check(action === 'updateMomentComment' || action === 'deleteMomentComment')
@@ -660,40 +727,47 @@ function allowQuotaFallback() {
   return true
 }
 
-async function securityCheck(method, payload) {
-  let result
-  try {
-    result = await cloud.openapi.security[method](payload)
-  } catch (error) {
-    const code = Number(error.errCode ?? error.errcode)
-    if (code === 45009 && allowQuotaFallback()) {
-      console.warn('content security quota fallback', method, code)
-      return
+async function securityCheck(method, payload, quotaFallback = true) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let result
+    try {
+      result = await cloud.openapi.security[method](payload)
+    } catch (error) {
+      const code = Number(error.errCode ?? error.errcode)
+      if (code === 45009 && attempt === 0) {
+        console.warn('content security retry', method, code)
+        await new Promise(resolve => setTimeout(resolve, 500))
+        continue
+      }
+      if (code === 45009 && quotaFallback && allowQuotaFallback()) return
+      console.warn('content security', method, code)
+      check(false, securityErrorMessage(code))
     }
-    console.warn('content security', method, code)
-    check(false, securityErrorMessage(code))
-  }
-  const code = Number(result?.errCode ?? result?.errcode)
-  if (code === 45009 && allowQuotaFallback()) {
-    console.warn('content security quota fallback', method, code)
+    const code = Number(result?.errCode ?? result?.errcode)
+    if (code === 45009 && attempt === 0) {
+      console.warn('content security retry', method, code)
+      await new Promise(resolve => setTimeout(resolve, 500))
+      continue
+    }
+    if (code === 45009 && quotaFallback && allowQuotaFallback()) return
+    check(code === 0, securityErrorMessage(code))
+    if (method === 'msgSecCheck') check(result.result?.suggest === 'pass', '文字未通过微信安全审核')
     return
   }
-  check(code === 0, securityErrorMessage(code))
-  if (method === 'msgSecCheck') check(result.result?.suggest === 'pass', '文字未通过微信安全审核')
 }
 
 function securityErrorMessage(code) {
   if (code === 87014) return '内容未通过微信安全审核'
-  if (code === 45009) return '微信审核额度已用完，请稍后重试'
+  if (code === 45009) return '微信内容审核请求频率受限或额度暂不可用，请稍后重试，草稿会保留'
   return '微信内容审核暂不可用，请稍后重试'
 }
 
-async function checkImage(content) {
+async function checkImage(content, quotaFallback = true) {
   check(typeof content === 'string' && content.length < 850000 && /^(\/9j\/|iVBORw0KGgo)[A-Za-z0-9+/=]+$/.test(content), '请选择较小的 JPG 或 PNG 照片')
   await securityCheck('imgSecCheck', { media: {
     contentType: content.startsWith('/9j/') ? 'image/jpeg' : 'image/png',
     value: Buffer.from(content, 'base64')
-  } })
+  } }, quotaFallback)
 }
 
 async function moderate(request, uid, openid) {
@@ -725,7 +799,7 @@ async function moderate(request, uid, openid) {
       check(Array.isArray(images) && images.length <= 9)
       for (const id of images) {
         const media = await read(db, 'moment_media', id)
-        check(media && media.kind !== 'cover' && media.eventId === args[0] && media.ownerId === uid)
+        check(media && !media.kind && media.eventId === args[0] && media.ownerId === uid)
         if (media.securityVersion !== 1) {
           await checkImage(media.content)
           legacyPhotos.set(id, hash(media.content))
@@ -796,6 +870,19 @@ async function existingCreation(request, uid) {
   return null
 }
 
+const anticipationWrites = new Set([
+  'upsertEvent', 'setMemberStatus', 'savePreparation', 'togglePreparation',
+  'addMoment', 'toggleMomentLike', 'setMomentLike', 'addMomentComment'
+])
+
+async function readAnticipationReceipt(request, result, uid) {
+  if (!anticipationWrites.has(request.action)) return {}
+  const eventId = result.eventId || request.args[0]
+  const event = await read(db, 'events', eventId)
+  if (!event || event.deletedAt || !event.memberIds.includes(uid)) return {}
+  return { anticipation: { eventId, ...anticipationState(event) } }
+}
+
 async function accountDeletionStatus(uid) {
   const events = await rows('events', { creatorId: uid, deletedAt: db.command.exists(false) })
   return events.map(({ _id, title }) => ({ id: _id, title: title || '未命名相聚' }))
@@ -803,6 +890,11 @@ async function accountDeletionStatus(uid) {
 
 async function deleteAccount(uid) {
   check((await accountDeletionStatus(uid)).length === 0, '请先删除你创建的所有相聚')
+  await db.runTransaction(async tx => {
+    if (await read(tx, 'users', uid)) await change(tx, 'users', uid, { deletingAccount: true })
+  })
+  await memories.ensureCollections()
+  await memories.deleteOwned(uid)
   const memberships = await rows('event_members', { userId: uid, status: 'active' })
   for (const membership of memberships) {
     const event = await read(db, 'events', membership.eventId)
@@ -835,16 +927,24 @@ async function deleteAccount(uid) {
   await db.collection('users').doc(uid).remove()
 }
 
+const memories = memoryActions({ db, read, rows, put, change, check, validId, key, hash, dateKey, checkImage, securityCheck })
+
 exports.main = async request => {
   const { APPID, OPENID } = cloud.getWXContext()
   try {
     if (!OPENID && request.Type === 'Timer' && request.TriggerName === 'shiguangCleanup') {
+      await memories.ensureCollections()
       await cleanup(db, Date.now(), read)
       return { ok: true }
     }
     check(APPID === 'wx3010a5fbe5e2a213' && OPENID, '请重新登录微信')
     const uid = hash(APPID + ':' + OPENID)
     check(Array.isArray(request.args))
+    if (memories.actions.has(request.action)) {
+      const result = await memories.run(request.action, request.args, uid, OPENID, Date.now())
+      if (request.action === 'saveMemory') console.info('memory save success')
+      return { ok: true, actorId: uid, ...result }
+    }
     if (request.action === 'accountDeletionStatus') return { ok: true, createdEvents: await accountDeletionStatus(uid) }
     if (request.action === 'deleteAccount') {
       await deleteAccount(uid)
@@ -903,11 +1003,16 @@ exports.main = async request => {
     } catch (error) {
       if (request.action === 'snapshot') throw error
       console.error('refresh', error.message)
-      return { ok: true, ...result, actorId: uid, refreshRequired: true }
+      const receipt = await readAnticipationReceipt(request, result, uid).catch(() => ({}))
+      return { ok: true, ...result, ...receipt, actorId: uid, refreshRequired: true }
     }
   } catch (error) {
+    if (memories.actions.has(request.action) && request.action !== 'getMemoryPhoto') {
+      const reason = error.code === 'MEMORY_CONFLICT' ? 'conflict' : /审核/.test(error.publicMessage || '') ? 'moderation' : error.publicMessage ? 'rejected' : 'unavailable'
+      console.warn('memory action failed', request.action, reason)
+    }
     if (!error.publicMessage) console.error(request.action, error.message)
     return { ok: false, error: error.publicMessage || '云端暂时不可用，请重试',
-      ...(error.code === 'COVER_CONFLICT' ? { code: error.code } : {}) }
+      ...(['COVER_CONFLICT', 'MEMORY_CONFLICT', 'MEMORY_GONE'].includes(error.code) ? { code: error.code } : {}) }
   }
 }
